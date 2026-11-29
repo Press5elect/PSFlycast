@@ -22,7 +22,7 @@ for f in Roboto-Medium Roboto-Bold fa-solid-900; do
 		"$repo/fonts/$f.ttf.zip" "$work/fonts"
 done
 imgui="$repo/core/deps/imgui"
-"${CXX:-clang++}" -std=c++20 -O2 -Wall -Wextra -Wno-unused-parameter \
+"${CXX:-clang++}" -std=c++20 -O2 -Wall -Wextra -Wno-unused-parameter -DPUI_PREVIEW \
 	-I "$repo/shell/ps5" -I "$repo/core" -I "$imgui" -I "$repo/core/deps/stb" \
 	"$here/preview.cpp" "$repo/shell/ps5/ui/ui.cpp" "$repo/shell/ps5/ui/ui_settings.cpp" \
 	"$imgui/imgui.cpp" "$imgui/imgui_draw.cpp" "$imgui/imgui_tables.cpp" "$imgui/imgui_widgets.cpp" \

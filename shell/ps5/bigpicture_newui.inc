@@ -429,6 +429,7 @@ void newSettings(ImDrawList *dl)
 	pin.accept = in.accept; pin.back = in.back; pin.triangle = in.triangle; pin.square = in.square;
 	pin.l1 = in.l1; pin.r1 = in.r1; pin.l2 = in.l2; pin.r2 = in.r2; pin.r3 = in.r3; pin.options = in.options;
 	pin.repeats = in.repeats;
+	pin.repeatsSide = in.repeatsSide;
 	pui::frame(ns.host, pin, dl);
 	savePins();
 	// Settings that need PSFlyCast started again: said at the bottom left, with Square.

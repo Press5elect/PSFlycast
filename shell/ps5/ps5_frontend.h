@@ -102,6 +102,9 @@ extern std::vector<std::string> usbDirs;	// game folders found on USB drives and
 // extended storage (/mnt/ext0, /mnt/ext1: an M.2 drive or a USB drive set as extended storage).
 // Only outside the sandbox (USB drives on); empty inside it.
 std::vector<std::string> externalDrives();
+// The USB drives among them (/mnt/usb0-7): what "on a USB drive" writes to (logs, texture dumps),
+// which keeps those writes off extended storage, the console's own M.2 drive among it.
+std::vector<std::string> usbDrives();
 
 // <root>/frontend.cfg: what the library looks like and what it may do.
 struct Options

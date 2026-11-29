@@ -200,10 +200,6 @@ void outline(ImDrawList *dl, float x, float y, float w, float h, ImU32 c, float 
 void gradientV(ImDrawList *dl, float x, float y, float w, float h, ImU32 top, ImU32 bottom) {
 	dl->AddRectFilledMultiColor(V(x, y), V(x + w, y + h), top, top, bottom, bottom);
 }
-void gradientH(ImDrawList *dl, float x, float y, float w, float h, ImU32 left, ImU32 right) {
-	dl->AddRectFilledMultiColor(V(x, y), V(x + w, y + h), left, right, right, left);
-}
-
 // A soft glow: concentric rounded rectangles, fading out.
 void glow(ImDrawList *dl, float x, float y, float w, float h, float r, ImU32 c, float spread = 18.f)
 {
@@ -1012,7 +1008,9 @@ struct Input
 {
 	bool up, down, left, right;
 	bool accept, back, triangle, square, l1, r1, l2, r2, r3, options;
-	int repeats;		// how many times in a row a held direction has repeated (Crux2's): lists and ranges speed up
+	int repeats;		// how many times in a row a held up or down has repeated (Crux2's): lists speed up
+	int repeatsSide;	// and a held left or right: ranges speed up
+	bool l2Pressed;		// L2 pressed this frame (l2 also repeats while held): for what must not repeat
 };
 Input in;
 
@@ -1034,6 +1032,7 @@ void readInput()
 	in.l1 = pad.pressed & ps5::pad::L1;
 	in.r1 = pad.pressed & ps5::pad::R1;
 	in.r3 = pad.pressed & ps5::pad::R3;
+	in.l2Pressed = pad.pressed & ps5::pad::L2;
 	in.options = pad.pressed & ps5::pad::Options;
 	if (pad.pressed || pad.buttons || std::fabs(pad.lx) > 0.3f || std::fabs(pad.ly) > 0.3f)
 		lastActivity = timeNow;
@@ -1066,7 +1065,10 @@ void readInput()
 			rep[i].next = timeNow + 0.075;
 			rep[i].count++;
 			*out[i] = true;
-			in.repeats = std::max(in.repeats, rep[i].count);
+			// Up and down's for the lists, left and right's for the ranges: a long hold of one
+			// does not speed the other's first press.
+			int& count = i < 2 ? in.repeats : in.repeatsSide;
+			count = std::max(count, rep[i].count);
 		}
 	}
 	// The triggers step through a list's letters and pages: held, they step on (as Crux2's).
@@ -1214,7 +1216,6 @@ void endScreen() {
 // after them.
 enum Source { Internal, Usb, Network, Disc, All };
 constexpr int SourceCount = 5;
-constexpr int SettingsTab = SourceCount;
 // The Home place of the top bar (a library tab is its Source).
 constexpr int HomeId = 10;
 
@@ -1657,6 +1658,10 @@ Source sourceOf(const std::string& path)
 		return Disc;
 	if (ps5::smb::isNetworkPath(path))
 		return Network;
+	// The title's own folder is "Console" wherever the title is installed (a homebrew store can
+	// put it on a USB drive or extended storage).
+	if (!ps5::rootDir.empty() && path.rfind(ps5::rootDir, 0) == 0)
+		return Internal;
 	// Extended storage (/mnt/ext0, /mnt/ext1) is with the USB drives.
 	if (path.rfind("/mnt/usb", 0) == 0 || path.rfind("/mnt/ext", 0) == 0)
 		return Usb;
@@ -2209,6 +2214,10 @@ bool sourceChosen;
 bool homeActive = false;
 // A game's page asked for from Home: opened once the library has it in focus.
 std::string openDetailsFor;
+// The Library's focus goes to the game played last: when PSFlyCast starts, and when a game is
+// left. Asked for here, done once the lists have the game (a scan may still be finding it), and
+// given up at the first button, so that the focus never moves under the player's hand.
+bool focusLastPlayed = true;
 int openDetailsTries = 0;
 
 // Whether a game of this source is in what the library shows: All shows every place the games are
@@ -3967,14 +3976,6 @@ void detailsInput(Game& g, bool selectDisk)
 	}
 }
 
-// A switch, as the settings draw it.
-void drawSwitch(ImDrawList *dl, float right, float cy, bool on, bool focused)
-{
-	const float sw = 68, sh = 36;
-	rect(dl, right - sw, cy - sh / 2, sw, sh, on ? (focused ? col::text : col::accent) : col::rgba(255, 255, 255, 40), sh / 2);
-	dl->AddCircleFilled(V(right - sw + (on ? sw - sh / 2 : sh / 2), cy), (sh / 2 - 5) * S, on && focused ? col::accent : col::text);
-}
-
 // A game's page (Triangle in the library): drawn by the new interface (pui::drawPage) from what
 // the details know (det), over the whole screen. detailsInput has the pad.
 void detailsPanel(ImDrawList *dl, Game& g, float t, bool selectDisk)
@@ -4204,6 +4205,8 @@ void gameStarted(const std::string& path)
 	lib.shelf = 0;
 	if (!lib.shelves.empty())
 		lib.shelves[0].focus = 0;
+	// Back in the Library, the focus is on this game, in every view.
+	focusLastPlayed = true;
 }
 
 namespace
@@ -4762,10 +4765,23 @@ bool leftState(const Game& g, int& slot, time_t& saved)
 {
 	slot = config::SavestateSlot;
 	const std::string base = get_file_basename(g.media.fileName);
-	struct stat st;
-	if (stat(ps5::folders::stateFile(base + (slot > 0 ? "_" + std::to_string(slot) : "") + ".state").c_str(), &st) != 0)
+	// Asked of the drive at most every 2 seconds for the same game and slot (Home asks each frame).
+	static std::string askedFor;
+	static double askedAt = -10;
+	static bool there = false;
+	static time_t when = 0;
+	const std::string key = base + "\n" + std::to_string(slot) + "\n" + ps5::folders::stateFile("");
+	if (key != askedFor || timeNow > askedAt + 2 || timeNow < askedAt)
+	{
+		askedFor = key;
+		askedAt = timeNow;
+		struct stat st;
+		there = stat(ps5::folders::stateFile(base + (slot > 0 ? "_" + std::to_string(slot) : "") + ".state").c_str(), &st) == 0;
+		when = there ? st.st_mtime : 0;
+	}
+	if (!there)
 		return false;
-	saved = st.st_mtime;
+	saved = when;
 	return true;
 }
 
@@ -6229,7 +6245,7 @@ void homeScreen(ImDrawList *dl)
 					+ (ps5::smb::gameFolders().size() == 1 ? " folder" : " folders") + "  \xC2\xB7  " + std::to_string(shared) + " games");
 		}
 		if (ps5::options().usb && ps5::elevated && !ps5::usbDirs.empty())
-			card(ICON_FA_PLUG, "USB drive", std::to_string(ps5::usbDirs.size()) + (ps5::usbDirs.size() == 1 ? " game folder" : " game folders"));
+			card(ICON_FA_PLUG, "USB and extended storage", std::to_string(ps5::usbDirs.size()) + (ps5::usbDirs.size() == 1 ? " game folder" : " game folders"));
 		const std::string covers = ps5::covers::status();
 		if (!covers.empty())
 			card(ICON_FA_DOWNLOAD, "Covers", covers);
@@ -6595,6 +6611,50 @@ void libraryScreen(bool selectDisk)
 	// The tab may have changed: its own shelves and list.
 	buildShelves(selectDisk);
 	buildFlat(selectDisk);
+	// The game played last has the focus when PSFlyCast starts and when a game is left
+	// (focusLastPlayed), unless a button was pressed first.
+	if (focusLastPlayed && !selectDisk)
+	{
+		if (in.up || in.down || in.left || in.right || in.accept || in.back || in.triangle || in.square || in.l1 || in.r1
+				|| in.l2 || in.r2 || in.r3 || in.options || lib.details || !openDetailsFor.empty())
+			focusLastPlayed = false;
+		else if (!recentPaths.empty())
+		{
+			// A disc of a set shown as one entry: the disc that stands for the set.
+			std::string path = recentPaths[0];
+			for (const Game& g : games)
+				if (g.media.path == path && setsGrouped && !g.set.empty() && !g.front)
+					for (const Game& other : games)
+						if (other.set == g.set && other.front)
+							path = other.media.path;
+			bool found = false;
+			for (size_t at = 0; at < lib.flat.size() && !found; at++)
+				found = lib.flat[at] < games.size() && games[lib.flat[at]].media.path == path;
+			// The shelves: on "Recently played" where it is the first shelf (the game is its
+			// first), else wherever the game is.
+			for (size_t si = 0; si < lib.shelves.size(); si++)
+				for (size_t i = 0; i < lib.shelves[si].items.size(); i++)
+					if (lib.shelves[si].items[i] < games.size() && games[lib.shelves[si].items[i]].media.path == path)
+						found = true;
+			if (found)
+			{
+				focusPath(path);
+				for (size_t si = 0; si < lib.shelves.size(); si++)
+					if (lib.shelves[si].name == "Recently played")
+						for (size_t i = 0; i < lib.shelves[si].items.size(); i++)
+							if (games[lib.shelves[si].items[i]].media.path == path)
+							{
+								lib.shelf = (int)si;
+								lib.shelves[si].focus = (int)i;
+							}
+				// In view at once, not scrolled to.
+				lib.flatScroll = (float)(view() == Grid ? lib.flatFocus / GridColumns : lib.flatFocus);
+				focusLastPlayed = false;
+			}
+		}
+		else if (recentLoaded)
+			focusLastPlayed = false;
+	}
 	focused = focusedGame();
 	// A favourite made or a game hidden in its details changed the lists under
 	// the panel: the focus stays on the panel's game, and the panel of a game
@@ -8549,12 +8609,29 @@ void settingsHome(ImDrawList *dl)
 
 void captureSettingDefaults()
 {
+	const ps5::Options kept = ps5::options();
+	// The options set below are put back exactly afterwards: load() keeps a value of its own for a
+	// key emu.cfg does not have, and these would then keep PSFlyCast's default.
+	std::vector<std::function<void()>> putBack;
+	// The user's settings come back whatever happens while the defaults are read: an exception
+	// in between must not leave the run (and the next save) on the defaults.
+	bool changed = false;
+	const auto restore = [&] {
+		if (!changed)
+			return;
+		changed = false;
+		ps5::options() = kept;
+		try {
+			config::Settings::instance().load(false);
+		} catch (const std::exception& e) {
+			ps5::diag::mark("settings: emu.cfg could not be read again (%s)", e.what());
+		}
+		for (const auto& back : putBack)
+			back();
+		ps5::applyFolders();
+	};
 	try {
-		const ps5::Options kept = ps5::options();
 		const int language = config::Language;
-		// The options set below are put back exactly afterwards: load() keeps a value of its own for a
-		// key emu.cfg does not have, and these would then keep PSFlyCast's default.
-		std::vector<std::function<void()>> putBack;
 		const auto keep = [&putBack](auto& option) {
 			const auto value = option.get();
 			putBack.push_back([&option, value] { option.set(value); });
@@ -8566,6 +8643,7 @@ void captureSettingDefaults()
 		keep(config::TextureFiltering); keep(config::AccurateMipmaps); keep(config::Original16Bit); keep(config::FlickerFilter);
 		keep(ps5::SidePicture); keep(ps5::VmuScreenSize); keep(ps5::Upscaling); keep(config::AudioBufferSize);
 		keep(config::VmuSound); keep(ps5::VmuSoundOutput); keep(config::Cable); keep(config::WidescreenGameHacks);
+		changed = true;
 		ps5::options() = ps5::Options();
 		config::Settings::instance().reset();
 		// PSFlyCast's defaults over Flycast's: the emu.cfg a new install is given and the defaults
@@ -8602,15 +8680,16 @@ void captureSettingDefaults()
 			for (const Row& r : c.rows)
 				if ((r.kind == Row::Toggle || r.kind == Row::Choice || r.kind == Row::Slider) && r.get)
 					settingDefaults.emplace(r.label, r.get());
-		ps5::options() = kept;
-		config::Settings::instance().load(false);
-		for (const auto& back : putBack)
-			back();
-		ps5::applyFolders();
+		restore();
 		ps5::diag::mark("settings: %d defaults read for the Settings' changed marks", (int)settingDefaults.size());
 	} catch (const std::exception& e) {
 		settingDefaults.clear();
+		restore();
 		ps5::diag::mark("settings: the defaults could not be read (%s)", e.what());
+	} catch (...) {
+		settingDefaults.clear();
+		restore();
+		ps5::diag::mark("settings: the defaults could not be read");
 	}
 }
 
@@ -8691,8 +8770,12 @@ void settings()
 		}
 		else if (keyboard == KeyboardSettings && ns.open)
 		{
+			// Nothing typed: no search (the screen it was asked from stays, or the Settings' home).
 			ns.host.query = trimmed(typed);
-			pui::show(pui::Screen::Search);
+			if (!ns.host.query.empty())
+				pui::show(pui::Screen::Search);
+			else if (pui::current() == pui::Screen::Search)
+				pui::show(pui::Screen::SettingsHome);
 		}
 		else if (keyboard == KeyboardSettings)
 		{
@@ -8753,7 +8836,8 @@ void settings()
 	// (classic_ui = 1 in frontend.cfg keeps the ones before).
 	if (!ps5::options().classicUi)
 	{
-		if (!dialog && !st.forGame && !st.restartFor.empty() && in.l2)
+		// (A press, not L2 still held from a page or a letter jump: in.l2 repeats while held.)
+		if (!dialog && !st.forGame && !st.restartFor.empty() && in.l2Pressed)
 		{
 			ps5::restartOnExit = true;
 			dc_exit();
@@ -11084,6 +11168,13 @@ void quickMenu()
 		qm.controls = false;
 		qm.controlsAnim = 0;
 		qm.listening = -1;
+		// The profiles dialog of the Controls page, left open when the touch pad resumed the game:
+		// closed, and what it changed saved, as its Circle does.
+		if (bindsUi.open)
+		{
+			bindsUi.open = false;
+			SaveSettings();
+		}
 		qm.rewind = false;
 		qm.rewindAnim = 0;
 		qm.trophies = false;

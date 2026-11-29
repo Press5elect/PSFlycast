@@ -76,6 +76,15 @@ bool variableRefresh;
 bool restartOnExit;
 std::vector<std::string> usbDirs;
 
+std::vector<std::string> usbDrives()
+{
+	std::vector<std::string> out;
+	for (const std::string& drive : externalDrives())
+		if (drive.rfind("/mnt/usb", 0) == 0)
+			out.push_back(drive);
+	return out;
+}
+
 std::vector<std::string> externalDrives()
 {
 	std::vector<std::string> out;
@@ -354,7 +363,7 @@ std::string usbLogFolder()
 {
 	if (!ps5::elevated)
 		return "";
-	for (const std::string& drive : ps5::externalDrives())
+	for (const std::string& drive : ps5::usbDrives())
 	{
 		mkdir((drive + "/PSFlyCast").c_str(), 0777);
 		const std::string logs = drive + "/PSFlyCast/logs";

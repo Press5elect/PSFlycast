@@ -100,7 +100,7 @@ bool makeFolders(const std::string& path)
 // The first USB drive that can be written to: /mnt/usbN/PSFlyCast/Texture dumps.
 std::string usbBase()
 {
-	for (const std::string& drive : ps5::externalDrives())
+	for (const std::string& drive : ps5::usbDrives())
 	{
 		const std::string base = drive + "/PSFlyCast/Texture dumps";
 		if (makeFolders(base))

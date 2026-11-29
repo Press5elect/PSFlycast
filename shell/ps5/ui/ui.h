@@ -107,7 +107,8 @@ struct Input
 	bool up = false, down = false, left = false, right = false;
 	bool accept = false, back = false, triangle = false, square = false;
 	bool l1 = false, r1 = false, l2 = false, r2 = false, l3 = false, r3 = false, options = false;
-	int repeats = 0;		// how many times in a row a held direction has repeated (long lists and ranges go faster)
+	int repeats = 0;		// how many times in a row a held up or down has repeated (long lists go faster)
+	int repeatsSide = 0;	// and a held left or right (ranges go faster)
 };
 
 enum class Screen { Home, Library, GamePage, Quick, SettingsHome, SettingsArea, Search, Found };
@@ -291,6 +292,10 @@ ImVec4 drawQuick(Host& host, const QuickView& quick, ImDrawList *target = nullpt
 void frame(Host& host, const Input& in, ImDrawList *target = nullptr);
 void show(Screen screen);
 Screen current();
-// For the pictures: put the focus somewhere and the level to see.
+// For the pictures (PUI_PREVIEW, the PC's shell/ps5/tests/ui): put the focus somewhere and the
+// level to see. The screens Home, Library, GamePage, Quick and Found are drawn in that build only:
+// on the console bigpicture.cpp draws its own with drawPage, drawQuick and the kit.
+#ifdef PUI_PREVIEW
 void focusForPicture(int home, int library, int area, int row, int level);
+#endif
 }

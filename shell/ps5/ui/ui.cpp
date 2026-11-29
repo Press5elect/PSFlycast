@@ -365,6 +365,7 @@ void clockAt(float right, float y)
 	text(reg(), 22, right - cw - 30 - measure(reg(), 22, pads).x, y + 2, col::sub, pads);
 }
 
+#ifdef PUI_PREVIEW	// a screen of the PC pictures only (shell/ps5/tests/ui): the console draws its own
 // The top bar: PSFlyCast, the places (Home, Library, Disc) in a frosted pill, the controllers
 // and the clock.
 void topBar(int place, bool disc = true)
@@ -403,6 +404,7 @@ void topBar(int place, bool disc = true)
 	}
 	clockAt(W - M, 44);
 }
+#endif
 
 // A rounded button, with an icon; returns its width.
 float button(float x, float y, const std::string& label, bool primary, bool focus, const char *icon = nullptr, float size = 23)
@@ -852,6 +854,7 @@ const Setting *settingRows(const std::vector<Item>& items, int& focus, float x, 
 
 // ---------------------------------------------------------------- Home
 
+#ifdef PUI_PREVIEW	// a screen of the PC pictures only (shell/ps5/tests/ui): the console draws its own
 const char *cardIcon(const std::string& title)
 {
 	std::string t;
@@ -864,6 +867,7 @@ const char *cardIcon(const std::string& title)
 	if (t.find("usb") != std::string::npos || t.find("drive") != std::string::npos) return ICON_FA_FOLDER_OPEN;
 	return ICON_FA_CIRCLE_INFO;
 }
+#endif
 
 // A game's picture as the ground of a screen: large at the right, fading into the skin's ground.
 void heroArt(const Game& g, float from = 560)
@@ -887,6 +891,7 @@ void heroArt(const Game& g, float from = 560)
 	gradient(0, HH * 0.48f, W, HH * 0.52f + 1, alpha(col::bg2, 0), col::bg2);
 }
 
+#ifdef PUI_PREVIEW	// a screen of the PC pictures only (shell/ps5/tests/ui): the console draws its own
 void homeScreen(const Input& in)
 {
 	Host& h = *H;
@@ -969,9 +974,11 @@ void homeScreen(const Input& in)
 	hints({ { { "circle" }, "Quit" }, { { "OPTIONS" }, "Settings" }, { { "triangle" }, "Game Page" },
 			{ { "cross" }, st.home == 0 ? "Resume" : st.home == 1 ? "Start" : st.home == 2 ? "Open" : "Play" } });
 }
+#endif
 
 // ---------------------------------------------------------------- the Library
 
+#ifdef PUI_PREVIEW	// a screen of the PC pictures only (shell/ps5/tests/ui): the console draws its own
 const char *chips[] = { "All", "Console", "USB", "Share", "Favourites", "Dreamcast", "Arcade", "Never Played" };
 const char *chipIcons[] = { ICON_FA_LAYER_GROUP, ICON_FA_FOLDER, ICON_FA_FOLDER_OPEN, ICON_FA_NETWORK_WIRED, ICON_FA_STAR,
 		ICON_FA_COMPACT_DISC, ICON_FA_GAMEPAD, ICON_FA_CIRCLE_PLAY };
@@ -1074,6 +1081,7 @@ void libraryScreen(const Input& in)
 	}
 	hints({ { { "circle" }, "Quit" }, { { "OPTIONS" }, "Settings" }, { { "triangle" }, "Game Page" }, { { "cross" }, "Play" } });
 }
+#endif
 
 // ---------------------------------------------------------------- a game's page
 
@@ -1185,6 +1193,7 @@ void pageView(const PageView& p)
 	hints(p.hints);
 }
 
+#ifdef PUI_PREVIEW	// a screen of the PC pictures only (shell/ps5/tests/ui): the console draws its own
 // The page of the preview's games, as the console's host would hand it over.
 void gamePage(const Input& in)
 {
@@ -1208,6 +1217,7 @@ void gamePage(const Input& in)
 	p.hints = { { { "circle" }, "Back" }, { { "dpad" }, "Choose" }, { { "cross" }, st.page == 0 ? "Play" : "Open" } };
 	pageView(p);
 }
+#endif
 
 // ---------------------------------------------------------------- the quick menu
 
@@ -1286,6 +1296,7 @@ ImVec4 quickView(const QuickView& q)
 	return ImVec4(px, top, pw, HH - 96 - top);
 }
 
+#ifdef PUI_PREVIEW	// a screen of the PC pictures only (shell/ps5/tests/ui): the console draws its own
 // The quick menu of the preview's game, as the console's host would hand it over.
 void quickMenu(const Input& in)
 {
@@ -1335,6 +1346,7 @@ void quickMenu(const Input& in)
 	q.hints = { { { "circle" }, "Resume" }, { { "triangle" }, "Arrange" }, { { "cross" }, "Select" } };
 	quickView(q);
 }
+#endif
 
 // ---------------------------------------------------------------- the settings
 
@@ -1532,7 +1544,7 @@ int listStep(const Input& in)
 // How far a held direction moves a range: one step, then 5, then 25 (as Crux2's sliders).
 int rangeSpeed(const Input& in)
 {
-	return in.repeats > 60 ? 25 : in.repeats > 25 ? 5 : 1;
+	return in.repeatsSide > 60 ? 25 : in.repeatsSide > 25 ? 5 : 1;
 }
 
 // A change by left or right: a range speeds up while held.
@@ -1778,6 +1790,7 @@ void searchScreen(const Input& in)
 
 // ---------------------------------------------------------------- Look For My Files
 
+#ifdef PUI_PREVIEW	// a screen of the PC pictures only (shell/ps5/tests/ui): the console draws its own
 void foundScreen(const Input& in)
 {
 	const int n = (int)H->found.size();
@@ -1828,6 +1841,7 @@ void foundScreen(const Input& in)
 	button(lx + bw + 20, y, "Cancel", false, false);
 	hints({ { { "circle" }, "Cancel" }, { { "triangle" }, "Use These Folders" }, { { "cross" }, "Switch" } });
 }
+#endif
 
 void setColours(const Palette& p)
 {
@@ -1861,6 +1875,7 @@ Screen current()
 	return st.screen;
 }
 
+#ifdef PUI_PREVIEW	// a screen of the PC pictures only (shell/ps5/tests/ui): the console draws its own
 void focusForPicture(int home, int library, int area, int row, int level)
 {
 	st.home = home;
@@ -1876,20 +1891,24 @@ void focusForPicture(int home, int library, int area, int row, int level)
 	st.result = 0;
 	st.found = 0;
 }
+#endif
 
 void frame(Host& host, const Input& in, ImDrawList *target)
 {
 	setUp(host, target);
 	switch (st.screen)
 	{
+#ifdef PUI_PREVIEW
 	case Screen::Home: homeScreen(in); break;
 	case Screen::Library: libraryScreen(in); break;
 	case Screen::GamePage: gamePage(in); break;
 	case Screen::Quick: quickMenu(in); break;
+	case Screen::Found: foundScreen(in); break;
+#endif
 	case Screen::SettingsHome: settingsHome(in); break;
 	case Screen::SettingsArea: settingsArea(in); break;
 	case Screen::Search: searchScreen(in); break;
-	case Screen::Found: foundScreen(in); break;
+	default: break;
 	}
 }
 
