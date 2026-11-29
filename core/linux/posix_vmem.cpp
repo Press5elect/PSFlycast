@@ -232,21 +232,52 @@ void create_mappings(const Mapping *vmem_maps, unsigned nummaps)
 	}
 }
 
+// The executable blocks, kept for the whole run. Elsewhere DECLARE_CODE_CACHE is a static array:
+// the code caches are at one address for the process's life, and the recompilers count on it
+// (rec_x64 keeps its generated main loop and exception handler from one game to the next and
+// makes them again only when the cache starts where they are). Since Flycast creates the machine
+// in each game's load and ends it in its unload (dev 23ec0eb, b534605), a block given back at a
+// game's end and a new one taken at the next start put the cache elsewhere, and the second game
+// jumped into the first one's freed code. So a block given back is kept, and the next request of
+// the same size has it again: the same address, game after game, as a static array would be.
+struct ExecBlock
+{
+	void *address;
+	size_t size;
+	bool inUse;
+};
+static std::vector<ExecBlock> execBlocks;
+
 bool prepare_jit_block(void *code_area, size_t size, void **code_area_rwx)
 {
 	// code_area is null: DECLARE_CODE_CACHE declares a pointer on this platform.
+	for (ExecBlock& block : execBlocks)
+		if (!block.inUse && block.size == size)
+		{
+			block.inUse = true;
+			*code_area_rwx = block.address;
+			return true;
+		}
 	void *p = ps5_exec_allocate(size, reinterpret_cast<uintptr_t>(&destroy));
 	if (p == nullptr)
 	{
 		ERROR_LOG(DYNAREC, "PS5: no executable memory for %zu bytes", size);
 		return false;
 	}
+	execBlocks.push_back({ p, size, true });
 	*code_area_rwx = p;
 	return true;
 }
 
 void release_jit_block(void *code_area, size_t size)
 {
+	// Kept, for the next game (above): only marked free.
+	for (ExecBlock& block : execBlocks)
+		if (block.address == code_area)
+		{
+			block.inUse = false;
+			return;
+		}
 	ps5_exec_release(code_area);
 }
 
