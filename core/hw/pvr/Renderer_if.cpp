@@ -585,9 +585,8 @@ void Renderer::processGpuCleanupOperations()
 	}
 }
 
-void rend_reset()
+void rend_init()
 {
-	FinishRender(DequeueRender());
 #ifdef USE_PS5
 	softwareFrame = false;
 #endif
@@ -600,6 +599,9 @@ void rend_reset()
 	fbAddrHistory[0] = 1;
 	fbAddrHistory[1] = 1;
 	swapIntervalDetector.reset();
+	presented = false;
+	renderEnd.Reset();
+	rend_disable_rollback();
 }
 
 void rend_start_render()

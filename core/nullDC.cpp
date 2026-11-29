@@ -18,6 +18,7 @@
 #include "serialize.h"
 #include "oslib/i18n.h"
 #include "input/maplelink.h"
+#include "achievements/achievements.h"
 #ifdef TARGET_UWP
 #include <winrt/Windows.System.h>
 #include <winrt/Windows.Foundation.h>
@@ -87,12 +88,7 @@ int flycast_init(int argc, char* argv[])
 	settings.aica.muteAudio = true;
 #endif
 	try {
-		PS5_MARK("init: guest memory");
-		if (!addrspace::reserve())
-		{
-			ERROR_LOG(VMEM, "Failed to alloc mem");
-			return -1;
-		}
+		// (Flycast reserves the guest memory when a game is loaded, Emulator::init.)
 		PS5_MARK("init: settings");
 		config::parseCommandLine(argc, argv);
 		if (config::loadInt("naomi", "BoardId") != 0)
@@ -144,6 +140,7 @@ int flycast_init(int argc, char* argv[])
 #ifndef __ANDROID__
 void dc_exit()
 {
+	gui_cancel_load();
 	try {
 		emu.unloadGame();
 	} catch (...) { }
@@ -184,9 +181,10 @@ void SaveSettings()
 
 void flycast_term()
 {
+	achievements::term();
 	gui_cancel_load();
 	lua::term();
-	emu.term();
+	emu.unloadGame();
 	os_DestroyWindow();
 	gui_term();
 	os_TermInput();
@@ -347,7 +345,7 @@ fail:
 	// delete failed savestate?
 }
 
-void dc_loadstate(int index)
+void dc_loadstate(int index, bool quiet)
 {
 	if (!dc_savestateAllowed() || settings.raHardcoreMode)
 		return;
@@ -373,7 +371,8 @@ void dc_loadstate(int index)
 	if (f == nullptr)
 	{
 		WARN_LOG(SAVESTATE, "Failed to load state - could not open %s for reading", filename.c_str());
-		os_notify(i18n::T("Save state not found"), 2000);
+		if (!quiet)
+			os_notify(i18n::T("Save state not found"), 2000);
 		return;
 	}
 	SavestateHeader header;

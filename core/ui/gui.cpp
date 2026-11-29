@@ -835,7 +835,7 @@ static void contentpath_warning_popup()
 
 void os_notify(const char *msg, int durationMs, const char *details)
 {
-	if (gui_state != GuiState::Closed && gui_state != GuiState::Pause)
+	if (gui_state != GuiState::Closed && gui_state != GuiState::Pause && gui_state != GuiState::Loading)
 	{
 		std::lock_guard<std::mutex> _{osd_message_mutex};
 		osd_message = msg;
@@ -895,7 +895,7 @@ static void gameTooltip(const std::string& tip)
 static bool gameImageButton(ImguiTexture& texture, const std::string& tooltip, ImVec2 size, const std::string& gameName)
 {
 	bool pressed = texture.button("##imagebutton", size, gameName);
-	if (ImGui::IsRectVisible(size))
+	if (ImGui::IsItemVisible())
 		gameTooltip(tooltip);
 
     return pressed;
@@ -1610,12 +1610,8 @@ static std::string getFPSNotification()
 				return speed + (settings.input.fastForwardMode ? " >>" : "");
 		}
 #endif
-		if (fps >= 0.f && fps < 9999.f) {
-			char text[32];
-			snprintf(text, sizeof(text), "F:%4.1f%s", fps, settings.input.fastForwardMode ? " >>" : "");
-
-			return std::string(text);
-		}
+		if (fps >= 0.f && fps < 9999.f)
+			return strprintf("F:%4.1f%s", fps, settings.input.fastForwardMode ? " >>" : "");
 	}
 	return std::string(settings.input.fastForwardMode ? ">>" : "");
 }

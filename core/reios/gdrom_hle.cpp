@@ -189,7 +189,7 @@ static void GDROM_HLE_ReadTOC()
 	for (std::size_t i = 0; i < std::size(toc); i++) {
 		toc[i] = SWAP32(toc[i]);
 	}
-	if (!mmu_enabled())
+	if (!mmu::enabled())
 	{
 		u32* pDst = (u32*)GetMemPtr(dest, sizeof(toc));
 		if (pDst != NULL)
@@ -206,7 +206,7 @@ static void readSectors(u32 addr, u32 sector, u32 count, bool virtualAddr)
 {
 	gd_hle_state.cur_sector = sector + count - 1;
 	const u32 secsz = sectorSize();
-	if (!virtualAddr || !mmu_enabled())
+	if (!virtualAddr || !mmu::enabled())
 	{
 		u8 * pDst = GetMemPtr(addr, count * secsz);
 
@@ -317,7 +317,7 @@ static void GDCC_HLE_GETSCD()
 		DEBUG_LOG(REIOS, "GDROM: GETSCD asked for %d bytes, the reply has %d", size, len);
 	len = std::min(len, size);
 
-	if (!mmu_enabled() && GetMemPtr(dest, len) != NULL)
+	if (!mmu::enabled() && GetMemPtr(dest, len) != nullptr)
 		memcpy(GetMemPtr(dest, len), scd, len);
 	else
 	{

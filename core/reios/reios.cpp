@@ -249,7 +249,7 @@ static void reios_sys_system() {
 			// There is no BIOS art here: the icon is a blank one (all zero),
 			// so that the caller doesn't read what was in its buffer before.
 			const u32 dest = p_sh4rcb->cntx.r[5];
-			u8 *p = mmu_enabled() ? nullptr : GetMemPtr(dest, 704);
+			u8 *p = mmu::enabled() ? nullptr : GetMemPtr(dest, 704);
 			if (p != nullptr)
 				memset(p, 0, 704);
 			else

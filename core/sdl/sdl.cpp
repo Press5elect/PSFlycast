@@ -656,12 +656,7 @@ void sdlReceiveSlaveKeyboardEvent(u16 scancode, bool pressed)
 	{
 		u32 flags = SDL_GetWindowFlags(window);
 		if ((flags & SDL_WINDOW_INPUT_FOCUS) == 0)
-		{
 			SDL_SetWindowInputFocus(window);
-			// Doesn't raise the window on linux but shows a popup "Flycast is ready"
-			// Likely to be the same on other platforms for security reasons.
-			SDL_RaiseWindow(window);
-		}
 	}
 }
 
@@ -690,6 +685,9 @@ bool sdl_update_display_metrics(SDL_Window *window, u32 windowFlags)
 		settings.display.width = windowWidth;
 		settings.display.height = windowHeight;
 	}
+	// windows can report a 0x0 size when window is minimized
+	settings.display.width = std::max(settings.display.width, 1);
+	settings.display.height = std::max(settings.display.height, 1);
 
 	if (windowWidth > 0)
 		settings.display.pointScale = (float)settings.display.width / windowWidth;
@@ -952,6 +950,8 @@ bool sdl_recreate_window(u32 flags)
 			}
 		}
 	}
+	settings.display.width = std::max(settings.display.width, 1);
+	settings.display.height = std::max(settings.display.height, 1);
 
 	return true;
 }

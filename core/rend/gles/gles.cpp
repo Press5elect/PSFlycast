@@ -557,10 +557,6 @@ void do_swap_automation()
 		dump_screenshot(img, framebuffer->getWidth(), framebuffer->getHeight());
 		delete[] img;
 		dc_exit();
-		void sdl_window_destroy();
-		sdl_window_destroy(); // avoid crash
-		flycast_term();
-		exit(0);
 	}
 }
 
@@ -1441,7 +1437,17 @@ void OpenGLRenderer::initVideoRoutingFrameBuffer()
 			&& (gl.videorouting.framebuffer->getWidth() != targetWidth || gl.videorouting.framebuffer->getHeight() != targetHeight))
 			gl.videorouting.framebuffer.reset();
 		if (gl.videorouting.framebuffer == nullptr)
-			gl.videorouting.framebuffer = std::make_unique<GlFramebuffer>(targetWidth, targetHeight, true, true);
+		{
+			// No alpha channel: receivers that blend with alpha must get an opaque frame
+			GLuint texture = glcache.GenTexture();
+			glcache.BindTexture(GL_TEXTURE_2D, texture);
+			glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, targetWidth, targetHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, nullptr);
+			glcache.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+			glcache.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+			glcache.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+			glcache.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+			gl.videorouting.framebuffer = std::make_unique<GlFramebuffer>(targetWidth, targetHeight, true, texture);
+		}
 	}
 #endif
 }
