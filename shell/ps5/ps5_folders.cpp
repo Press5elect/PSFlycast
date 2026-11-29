@@ -152,7 +152,9 @@ std::vector<Place> places(const PlaceSources& sources)
 	{
 		const size_t digit = usb.find_last_not_of("0123456789");
 		const std::string number = digit == std::string::npos || digit + 1 >= usb.size() ? "" : usb.substr(digit + 1);
-		out.push_back({ number.empty() ? "USB drive (" + usb + ")" : "USB drive " + std::to_string(atoi(number.c_str()) + 1) + " (" + usb + ")",
+		// /mnt/extN is extended storage (an M.2 drive, or a USB drive set as extended storage).
+		const std::string kind = usb.rfind("/mnt/ext", 0) == 0 ? "Extended storage" : "USB drive";
+		out.push_back({ number.empty() ? kind + " (" + usb + ")" : kind + " " + std::to_string(atoi(number.c_str()) + 1) + " (" + usb + ")",
 				norm(usb) });
 	}
 	for (const std::string& share : sources.shares)

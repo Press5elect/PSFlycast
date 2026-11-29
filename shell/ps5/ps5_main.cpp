@@ -76,6 +76,25 @@ bool variableRefresh;
 bool restartOnExit;
 std::vector<std::string> usbDirs;
 
+std::vector<std::string> externalDrives()
+{
+	std::vector<std::string> out;
+	if (!elevated)
+		return out;
+	std::vector<std::string> candidates;
+	for (int i = 0; i < 8; i++)
+		candidates.push_back("/mnt/usb" + std::to_string(i));
+	candidates.push_back("/mnt/ext0");
+	candidates.push_back("/mnt/ext1");
+	for (const std::string& drive : candidates)
+	{
+		struct stat st;
+		if (stat(drive.c_str(), &st) == 0 && S_ISDIR(st.st_mode))
+			out.push_back(drive);
+	}
+	return out;
+}
+
 namespace
 {
 Options currentOptions;
@@ -335,12 +354,8 @@ std::string usbLogFolder()
 {
 	if (!ps5::elevated)
 		return "";
-	for (int i = 0; i < 8; i++)
+	for (const std::string& drive : ps5::externalDrives())
 	{
-		const std::string drive = "/mnt/usb" + std::to_string(i);
-		struct stat st;
-		if (stat(drive.c_str(), &st) != 0)
-			continue;
 		mkdir((drive + "/PSFlyCast").c_str(), 0777);
 		const std::string logs = drive + "/PSFlyCast/logs";
 		if (writableDir(logs))
@@ -457,15 +472,14 @@ bool hasFile(const std::string& path)
 	return stat(path.c_str(), &st) == 0;
 }
 
-// The game folders on USB drives: a folder named flycast, dreamcast, dc,
-// naomi, atomiswave or arcade (any case) at the top of /mnt/usb0-7. Only
+// The game folders on USB drives and extended storage: a folder named flycast, dreamcast, dc,
+// naomi, atomiswave or arcade (any case) at the top of /mnt/usb0-7, /mnt/ext0 or /mnt/ext1. Only
 // those are scanned, not whole drives.
 void findUsbDirs()
 {
 	ps5::usbDirs.clear();
-	for (int i = 0; i < 8; i++)
+	for (const std::string& drive : ps5::externalDrives())
 	{
-		const std::string drive = "/mnt/usb" + std::to_string(i);
 		DIR *dir = opendir(drive.c_str());
 		if (dir == nullptr)
 			continue;
@@ -498,7 +512,7 @@ void setFolders()
 	const std::string& root = ps5::rootDir;
 	auto ours = [](const std::string& path) {
 		for (const char *prefix : { "/app0/", "/download0/", "/data/homebrew/PPSA99247/", "/mnt/sandbox/", "/mnt/usb",
-				"smb://" })
+				"/mnt/ext", "smb://" })
 			if (path.rfind(prefix, 0) == 0)
 				return true;
 		return false;

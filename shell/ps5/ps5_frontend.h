@@ -97,7 +97,11 @@ extern config::Option<bool> FastForwardSound;
 // forward is on (core/hw/aica/sgc_if.cpp asks): the setting above.
 bool fastForwardSound();
 
-extern std::vector<std::string> usbDirs;	// game folders found on USB drives
+extern std::vector<std::string> usbDirs;	// game folders found on USB drives and extended storage
+// The drives that are there, outside the console's own storage: USB drives (/mnt/usb0-7), then
+// extended storage (/mnt/ext0, /mnt/ext1: an M.2 drive or a USB drive set as extended storage).
+// Only outside the sandbox (USB drives on); empty inside it.
+std::vector<std::string> externalDrives();
 
 // <root>/frontend.cfg: what the library looks like and what it may do.
 struct Options

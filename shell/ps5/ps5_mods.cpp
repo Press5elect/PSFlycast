@@ -331,8 +331,8 @@ std::vector<std::string> folders()
 {
 	std::vector<std::string> out{ rootDir + "mods" };
 	if (ps5::options().usb)
-		for (int i = 0; i < 8; i++)
-			out.push_back("/mnt/usb" + std::to_string(i) + "/PSFlyCast/mods");
+		for (const std::string& drive : ps5::externalDrives())
+			out.push_back(drive + "/PSFlyCast/mods");
 	return out;
 }
 

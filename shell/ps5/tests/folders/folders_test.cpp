@@ -92,6 +92,13 @@ int main()
 	Expect(parentOf("smb://nas/Multimedia", places0).empty(), "above a share is the list of places");
 	Expect(parentOf("/elsewhere/x", places0).empty(), "a folder in no place goes to the list");
 	Expect(parentOf("/mnt/usb00/x", places0).empty(), "a drive's name is not a prefix of another's");
+	{
+		PlaceSources ext;
+		ext.usb = { "/mnt/usb0", "/mnt/ext1" };
+		const std::vector<Place> withExt = places(ext);
+		Expect(withExt.size() == 2 && withExt[1].label == "Extended storage 2 (/mnt/ext1)", "extended storage is named as such");
+		Expect(parentOf("/mnt/ext1/Games", withExt) == "/mnt/ext1", "above a folder on extended storage is the drive");
+	}
 
 	// ---- writing
 	Expect(canWriteIn(tmp + "/drive"), "a folder that can be written in");

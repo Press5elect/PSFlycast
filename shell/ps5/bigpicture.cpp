@@ -1657,7 +1657,8 @@ Source sourceOf(const std::string& path)
 		return Disc;
 	if (ps5::smb::isNetworkPath(path))
 		return Network;
-	if (path.rfind("/mnt/usb", 0) == 0)
+	// Extended storage (/mnt/ext0, /mnt/ext1) is with the USB drives.
+	if (path.rfind("/mnt/usb", 0) == 0 || path.rfind("/mnt/ext", 0) == 0)
 		return Usb;
 	return Internal;
 }

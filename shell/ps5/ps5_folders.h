@@ -57,7 +57,7 @@ struct Place
 };
 struct PlaceSources
 {
-	std::vector<std::string> usb;		// /mnt/usb0 ... that are there
+	std::vector<std::string> usb;		// /mnt/usb0 ..., /mnt/ext0 and /mnt/ext1 that are there
 	std::vector<std::string> shares;	// smb://server/share, the shares that are connected
 	std::string console;				// where the console's own storage starts ("" for none)
 };

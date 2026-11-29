@@ -149,14 +149,8 @@ void pickDialog(ImDrawList *dl, const Input& given)
 ps5::folders::PlaceSources folderSources()
 {
 	ps5::folders::PlaceSources sources;
-	if (ps5::elevated)
-		for (int drive = 0; drive < 8; drive++)
-		{
-			const std::string root = "/mnt/usb" + std::to_string(drive);
-			struct stat st;
-			if (stat(root.c_str(), &st) == 0 && S_ISDIR(st.st_mode))
-				sources.usb.push_back(root);
-		}
+	// USB drives and extended storage (ps5::externalDrives: only outside the sandbox).
+	sources.usb = ps5::externalDrives();
 	for (const std::string& folder : ps5::smb::gameFolders())
 	{
 		// smb://server/share is the place; the folder inside it is where the games are.
