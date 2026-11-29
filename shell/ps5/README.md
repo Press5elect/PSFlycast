@@ -42,16 +42,18 @@ everything in it.
 
 ## Status
 
-Latest release: **v1.4.2** (build 112). It is built
+Latest release: **v1.4.3** (build 114). It is built
 on Flycast's `dev` branch, the one Flycast's nightly builds are made from.
 
 v1.4.0 ran on a console: its new Settings, and a game's own options, which crashed (v1.4.1 fixes
-the crash found in them: leaving them read what was already freed). Not run on a console yet:
-v1.4.2's Flycast update (the full MMU on demand among it), extended storage and the driver's
-memory fix; v1.4.1's fixes and faster menus; the one look on the other screens (Home, a game's
-page, the quick menu and its pages, the dialogs, the bars); the new cover matching; and from
-v1.3.9 PlayStation Move, SSAA's down-sampling, the HDR brightness screen, a memory card actually
-copied by the sync, Kept in memory logs, Circle confirms and deleting a save state.
+the crash found in them: leaving them read what was already freed). v1.4.2 ran on a console and
+crashed at the start of a second game; v1.4.3 fixes the cause found (the recompiler's code moved
+between games). Not run on a console yet: v1.4.3's fix; v1.4.2's Flycast update (the full MMU on
+demand among it), extended storage and the driver's memory fix; v1.4.1's fixes and faster menus;
+the one look on the other screens (Home, a game's page, the quick menu and its pages, the
+dialogs, the bars); the new cover matching; and from v1.3.9 PlayStation Move, SSAA's
+down-sampling, the HDR brightness screen, a memory card actually copied by the sync, Kept in
+memory logs, Circle confirms and deleting a save state.
 `classic_ui = 1` in `data/frontend.cfg` brings the Settings of v1.3.9 back.
 What was run on a console, version by version, and what was not, is in
 [docs/history/console-testing.md](https://github.com/Press5elect/PSFlycast/blob/main/shell/ps5/docs/history/console-testing.md).
@@ -63,7 +65,7 @@ What was run on a console, version by version, and what was not, is in
 If something fails, `flycast-boot.log` says where. Its first lines name the
 build, as does Settings > About.
 
-## Next version (in test)
+## New in v1.4.3
 
 Fixed:
 
@@ -208,35 +210,9 @@ Fixed:
   picture is already the size of its place (4.5x on a 4K screen): it was drawn
   with the bars' settings. FSR there now also keeps Film grain and the colours.
 
-## New in v1.3.8
-
-Added:
-
-- **Logs in Settings > System:** **Write logs** turns every log off (the boot
-  log, Flycast's own log and the crash report); **Keep logs** chooses
-  PSFlyCast's folder or a USB drive (`PSFlyCast/logs` on it), to keep their
-  writes off the console's internal drive; **Save logs to the drive** is how
-  often the boot log is forced onto it (every 2 s, every 15 s, or only when
-  PSFlyCast ends); **Boot log** says where this run's is.
-
-Changed:
-
-- **The boot log is saved to the drive every 15 seconds** (it was every 2): a
-  start and the first 30 seconds of each game are still every 2 seconds, and
-  a crash is saved at once.
-- **Fewer writes to the console's internal drive:**
-  - the library file (play times and which covers are kept) was rewritten for
-    every cover downloaded, and once a minute while a game ran; covers now
-    wait up to 20 seconds for one write, and play time is kept every ten
-    minutes, and when a game is paused or stopped;
-  - the pipeline cache is written only when a pipeline was added to it;
-  - a save state is not written again when it is the one already on the drive;
-  - `emu.cfg` and `frontend.cfg` are not rewritten when they would read as
-    they already do.
-
 ## Older versions
 
-The notes of v1.3.7 and earlier are in
+The notes of v1.3.8 and earlier are in
 [docs/history/changelog.md](https://github.com/Press5elect/PSFlycast/blob/main/shell/ps5/docs/history/changelog.md).
 
 ## What you need
