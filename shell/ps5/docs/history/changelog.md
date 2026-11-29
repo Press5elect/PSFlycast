@@ -4,6 +4,31 @@ The README's notes of v1.3.4 and earlier, as they were released. The newest vers
 in the README (shell/ps5/README.md), which the title's folder carries; move a version here when it
 is no longer one of the last five.
 
+## New in v1.3.7
+
+Added:
+
+- **Large network buffers** (Settings > Library > Network, on; from OGBox): a
+  connection to a network share asks the console for 4 MB send and receive
+  buffers instead of its small default. In OGBox the default held a share to
+  about 18 MB/s whatever the link; it has not been measured in PSFlyCast yet.
+
+Changed:
+
+- **The graphics driver** has two more PS5 Mesa fixes: a large buffer is
+  backed by several direct-memory ranges when no single one is free, and each
+  piece is placed only where nothing else is.
+- **The payload SDK** (the platform layer the title is built on) is at
+  `e105cf6`: the heap grows 2 MiB at a time instead of 16 MiB, and the file
+  table tracks as many files as it has descriptor slots. A payload also takes
+  its direct memory from the application's pool, which changes nothing for a
+  title.
+
+Fixed:
+
+- **A large graphics buffer could fail to allocate while the memory was free
+  but in many pieces.**
+
 ## New in v1.3.6
 
 Added:

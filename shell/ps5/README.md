@@ -42,15 +42,16 @@ everything in it.
 
 ## Status
 
-Latest release: **v1.4.1** (build 110). It is built
+Latest release: **v1.4.2** (build 112). It is built
 on Flycast's `dev` branch, the one Flycast's nightly builds are made from.
 
 v1.4.0 ran on a console: its new Settings, and a game's own options, which crashed (v1.4.1 fixes
-the crash found in them: leaving them read what was already freed). Not run on a console yet: v1.4.1's fixes and faster menus, the
-one look on the other screens (Home, a game's page, the quick menu and its pages, the dialogs,
-the bars), the new cover matching, and from v1.3.9 PlayStation Move, SSAA's down-sampling, the
-HDR brightness screen, a memory card actually copied by the sync, Kept in memory logs, Circle
-confirms and deleting a save state.
+the crash found in them: leaving them read what was already freed). Not run on a console yet:
+v1.4.2's Flycast update (the full MMU on demand among it), extended storage and the driver's
+memory fix; v1.4.1's fixes and faster menus; the one look on the other screens (Home, a game's
+page, the quick menu and its pages, the dialogs, the bars); the new cover matching; and from
+v1.3.9 PlayStation Move, SSAA's down-sampling, the HDR brightness screen, a memory card actually
+copied by the sync, Kept in memory logs, Circle confirms and deleting a save state.
 `classic_ui = 1` in `data/frontend.cfg` brings the Settings of v1.3.9 back.
 What was run on a console, version by version, and what was not, is in
 [docs/history/console-testing.md](https://github.com/Press5elect/PSFlycast/blob/main/shell/ps5/docs/history/console-testing.md).
@@ -62,7 +63,7 @@ What was run on a console, version by version, and what was not, is in
 If something fails, `flycast-boot.log` says where. Its first lines name the
 build, as does Settings > About.
 
-## Next version (in test)
+## New in v1.4.2
 
 Added:
 
@@ -224,34 +225,9 @@ Changed:
   - `emu.cfg` and `frontend.cfg` are not rewritten when they would read as
     they already do.
 
-## New in v1.3.7
-
-Added:
-
-- **Large network buffers** (Settings > Library > Network, on; from OGBox): a
-  connection to a network share asks the console for 4 MB send and receive
-  buffers instead of its small default. In OGBox the default held a share to
-  about 18 MB/s whatever the link; it has not been measured in PSFlyCast yet.
-
-Changed:
-
-- **The graphics driver** has two more PS5 Mesa fixes: a large buffer is
-  backed by several direct-memory ranges when no single one is free, and each
-  piece is placed only where nothing else is.
-- **The payload SDK** (the platform layer the title is built on) is at
-  `e105cf6`: the heap grows 2 MiB at a time instead of 16 MiB, and the file
-  table tracks as many files as it has descriptor slots. A payload also takes
-  its direct memory from the application's pool, which changes nothing for a
-  title.
-
-Fixed:
-
-- **A large graphics buffer could fail to allocate while the memory was free
-  but in many pieces.**
-
 ## Older versions
 
-The notes of v1.3.6 and earlier are in
+The notes of v1.3.7 and earlier are in
 [docs/history/changelog.md](https://github.com/Press5elect/PSFlycast/blob/main/shell/ps5/docs/history/changelog.md).
 
 ## What you need
