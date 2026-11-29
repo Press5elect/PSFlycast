@@ -335,6 +335,11 @@ static std::string runCommand(const std::string& cmd)
 
 static std::string getScreenshotsPath()
 {
+#ifdef __PROSPERO__
+	// PSFlyCast: no shell and no HOME on the console, and the working folder cannot be written
+	// to: an arcade printer's print-out goes to the title's data folder.
+	return get_writable_data_path("");
+#endif
 	std::string picturesPath = runCommand("xdg-user-dir PICTURES");
 	if (!picturesPath.empty())
 		return picturesPath;

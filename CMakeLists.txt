@@ -208,6 +208,8 @@ elseif(FLYCAST_PS5)
 	# eboot by shell/ps5/ps5-link.sh (see shell/ps5/README.md).
 	add_executable(${PROJECT_NAME} core/emulator.cpp)
 	set(USE_OPENGL OFF)
+	# No shell on the console: Dear ImGui's "open in the shell" handler (fork, execvp) is left out.
+	target_compile_definitions(${PROJECT_NAME} PRIVATE IMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS)
 	# PSFlyCast: the software "reference" renderer (the option ps5.SoftwareRenderer)
 	target_sources(${PROJECT_NAME} PRIVATE
 		core/rend/soft/refsw_core.h

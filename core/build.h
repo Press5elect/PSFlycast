@@ -109,8 +109,12 @@
 #define USE_GGPO
 #endif
 
+// PSFlyCast: not on the PS5 either. The slave boards are other instances of the program, which a
+// title cannot start (os_RunInstance does nothing there), and the boards' shared memory would be
+// shm_open's: the sets that turn it on by themselves waited 5 s for boards that never came.
 #if !defined(__ANDROID__) && !defined(TARGET_IPHONE) && !defined(TARGET_UWP) \
-	&& !defined(__SWITCH__) && !defined(LIBRETRO) && !defined(__NetBSD__) && !defined(__OpenBSD__)
+	&& !defined(__SWITCH__) && !defined(LIBRETRO) && !defined(__NetBSD__) && !defined(__OpenBSD__) \
+	&& !defined(__PROSPERO__)
 #define NAOMI_MULTIBOARD
 #endif
 

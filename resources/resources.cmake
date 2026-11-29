@@ -46,6 +46,9 @@ endif()
 
 cmrc_add_resources(flycast-resources fonts/biosfont.bin.zip)
 
+# PSFlyCast: the PS5's interface is its own and in English (the locale is fixed to "en", and the
+# language setting is of the desktop screens it does not show): the catalogues are left out there.
+if(NOT FLYCAST_PS5)
 cmrc_add_resources(flycast-resources
 	WHENCE resources
 	resources/i18n/de.po
@@ -59,3 +62,4 @@ cmrc_add_resources(flycast-resources
 	resources/i18n/zh_CN.po
 	resources/i18n/zh_HK.po
 	resources/i18n/zh_TW.po)
+endif()
