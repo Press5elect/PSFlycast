@@ -578,6 +578,7 @@ void Emulator::init(int platform)
 		INFO_LOG(INTERPRETER, "Using Interpreter");
 	interpreter = Get_Sh4Interpreter();
 	interpreter->Init();
+	machineMade = true;
 	state = Init;
 }
 
@@ -855,8 +856,17 @@ void Emulator::unloadGame()
 
 void Emulator::term()
 {
+	// PSFlyCast: a load can fail before the machine is made (loadGame throws from the archive or
+	// the file's look-up, state Error, and unloadGame comes here). There is nothing to end then,
+	// and ending it anyway freed the game before's memory again, through pointers left from it.
+	if (state == Init && !machineMade)
+	{
+		state = Uninitialized;
+		return;
+	}
 	if (state == Init)
 	{
+		machineMade = false;
 		debugger::term();
 		if (interpreter != nullptr)
 		{

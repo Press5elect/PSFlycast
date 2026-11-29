@@ -199,6 +199,23 @@ void tactx_init()
 	rqueue = nullptr;
 }
 
+#ifdef USE_PS5
+// PSFlyCast: a frame queued for the renderer and never drawn (the game was left with it waiting)
+// is in neither list, and stayed allocated for good, 8 MiB a game, since the machine is ended
+// with each game. Freed when the machine ends (pvr::term: the emulator and the renderer have
+// stopped), before the lists are.
+void tactx_dropQueued()
+{
+	TA_context *queued = rqueue;
+	rqueue = nullptr;
+	if (queued == nullptr || std::find(ctx_list.begin(), ctx_list.end(), queued) != ctx_list.end())
+		return;
+	Lock _(mtx_pool);
+	if (std::find(ctx_pool.begin(), ctx_pool.end(), queued) == ctx_pool.end())
+		delete queued;
+}
+#endif
+
 void tactx_term()
 {
 	if (ta_ctx != nullptr)

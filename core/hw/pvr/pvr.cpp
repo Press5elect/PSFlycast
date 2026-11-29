@@ -56,6 +56,9 @@ void init()
 
 void term()
 {
+#ifdef USE_PS5
+	tactx_dropQueued();
+#endif
 	tactx_term();
 	spg_Term();
 	elan::term();

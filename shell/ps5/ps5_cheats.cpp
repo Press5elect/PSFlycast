@@ -504,12 +504,22 @@ void watch(int run)
 			continue;
 		// Four looks at the program counter, a moment apart: the same address
 		// (or a few close ones) each time is a loop the game does not leave.
-		u32 pc[4];
+		// (The machine is ended with its game: no look once the game stopped in between.)
+		u32 pc[4] = {};
+		bool there = true;
 		for (u32& value : pc)
 		{
-			value = p_sh4rcb->cntx.pc;
+			const Sh4RCB *machine = p_sh4rcb;
+			if (watchRun != run || !emu.running() || machine == nullptr)
+			{
+				there = false;
+				break;
+			}
+			value = machine->cntx.pc;
 			std::this_thread::sleep_for(milliseconds(3));
 		}
+		if (!there)
+			continue;
 		const u32 frames = FrameCount;
 		const char *picture = !FB_R_CTRL.fb_enable ? "off" : VO_CONTROL.blank_video ? "blanked" : "on";
 		ps5::diag::mark("game: %2d s: %u frames drawn (%u in all), picture %s, program at %08x %08x %08x %08x",

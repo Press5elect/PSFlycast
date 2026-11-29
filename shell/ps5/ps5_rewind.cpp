@@ -1032,6 +1032,10 @@ void ended(Event, void *)
 	loaded = false;
 	history->clear(true);
 	summary();
+	// The emulator ends its machine with the game, the scheduler's list with it: the next game's
+	// start registers the tick again. (Kept, the number was another device's entry in the next
+	// game's list, or none: rewind then worked for the first game of a run only.)
+	schedId = -1;
 }
 
 // A state was loaded, the disc was changed, or the game went online or came

@@ -235,6 +235,9 @@ private:
 		Error,
 	};
 	State state = Uninitialized;
+	// PSFlyCast: init() made the machine (its memory, devices and CPUs), and term() has not ended
+	// it yet. A load that fails before init() (a file gone, an archive not unpacked) has none.
+	bool machineMade = false;
 	std::shared_future<void> threadResult;
 	bool resetRequested = false;
 	bool singleStep = false;

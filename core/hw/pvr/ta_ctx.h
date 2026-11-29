@@ -396,6 +396,10 @@ void SetCurrentTARC(u32 addr);
 bool QueueRender(TA_context* ctx);
 TA_context* DequeueRender();
 void FinishRender(TA_context* ctx);
+#ifdef USE_PS5
+// PSFlyCast: frees a frame left queued when the machine ends (ta_ctx.cpp).
+void tactx_dropQueued();
+#endif
 
 //must be moved to proper header
 void FillBGP(TA_context* ctx);

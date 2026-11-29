@@ -134,8 +134,6 @@ bool init(void **vmem_base_addr, void **sh4rcb_addr, size_t ramSize)
 
 	uintptr_t ptrint = (uintptr_t)reserved_base;
 	ptrint = (ptrint + 0x10000 - 1) & ~(uintptr_t)0xffff;
-	*sh4rcb_addr = (void *)ptrint;
-	*vmem_base_addr = (void *)(ptrint + sizeof(Sh4RCB));
 	fpcb_base = (u8 *)ptrint;
 
 	// The SH4 context, without the FPCB (committed on demand).
@@ -145,6 +143,9 @@ bool init(void **vmem_base_addr, void **sh4rcb_addr, size_t ramSize)
 		destroy();
 		return false;
 	}
+	// Given only once all of it is there: a failure leaves the caller's pointers as they were.
+	*sh4rcb_addr = (void *)ptrint;
+	*vmem_base_addr = (void *)(ptrint + sizeof(Sh4RCB));
 	INFO_LOG(VMEM, "PS5: vmem reserved at %p (%zu bytes)", reserved_base, reserved_size);
 
 	return true;

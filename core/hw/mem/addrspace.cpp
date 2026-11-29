@@ -396,8 +396,22 @@ bool reserve()
 	if (ram_base != nullptr)
 		return true;
 
+#ifdef USE_PS5
+	// PSFlyCast: asked for at each game's start now. When the console cannot give it, the game
+	// does not start (the fallback's 128 MiB table and memory from the heap do not fit a title),
+	// and the boot log says why.
+	if (!virtmem::init((void**)&ram_base, (void**)&p_sh4rcb, RAM_SIZE_MAX + VRAM_SIZE_MAX + ARAM_SIZE_MAX + elan::ERAM_SIZE_MAX))
+	{
+		ram_base = nullptr;
+		p_sh4rcb = nullptr;
+		ERROR_LOG(VMEM, "PS5: the game's memory could not be had");
+		throw FlycastException("Not enough memory for the game: close it and start PSFlyCast again");
+	}
+	return true;
+#else
 	virtmem::init((void**)&ram_base, (void**)&p_sh4rcb, RAM_SIZE_MAX + VRAM_SIZE_MAX + ARAM_SIZE_MAX + elan::ERAM_SIZE_MAX);
 	return true;
+#endif
 }
 
 static void termMappings()
@@ -479,6 +493,16 @@ void release()
 	{
 		virtmem::destroy();
 		ram_base = nullptr;
+#ifdef USE_PS5
+		// PSFlyCast: the machine is ended with each game now, and what pointed into its memory
+		// pointed into nothing afterwards (the fault handler compares addresses with these, and a
+		// later release freed them again): they say so.
+		p_sh4rcb = nullptr;
+		mem_b.setRegion(nullptr, 0);
+		vram.setRegion(nullptr, 0);
+		aica::aica_ram.setRegion(nullptr, 0);
+		elan::RAM = nullptr;
+#endif
 	}
 	else
 	{
