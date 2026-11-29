@@ -438,6 +438,44 @@ void removeTree(const std::string& path)
 	rmdir(path.c_str());
 }
 
+// An update that was stopped while its files were being put in place (the title closed, the power
+// lost): some new files are in the title's folder, and this version's copies of them are in
+// `old`. Each is put back over the new one, so that the title is whole again, of one version
+// (this one: the program is the last file to be replaced, so what runs now is the old one).
+// Returns how many files went back; `failed` those that could not.
+int restoreFrom(const std::string& old, const std::string& root, const std::string& relative, int& failed)
+{
+	int count = 0;
+	std::vector<std::string> names;
+	if (DIR *list = opendir((old + relative).c_str()))
+	{
+		while (const dirent *entry = readdir(list))
+		{
+			const std::string name = entry->d_name;
+			if (name != "." && name != "..")
+				names.push_back(name);
+		}
+		closedir(list);
+	}
+	for (const std::string& name : names)
+	{
+		const std::string file = relative + name;
+		struct stat st;
+		if (lstat((old + file).c_str(), &st) != 0)
+			continue;
+		if (S_ISDIR(st.st_mode))
+			count += restoreFrom(old, root, file + "/", failed);
+		else if (rename((old + file).c_str(), (root + file).c_str()) == 0)
+			count++;
+		else
+		{
+			diag::mark("update: %s: putting this version's back failed: %s (errno %d)", file.c_str(), strerror(errno), errno);
+			failed++;
+		}
+	}
+	return count;
+}
+
 // Whether a file of a ZIP may be put in the title's folder: a plain path
 // inside it, and not one of the user's own files, whatever the ZIP says.
 bool mayReplace(const std::string& relative)
@@ -866,6 +904,21 @@ void run(void (*work)())
 
 void init()
 {
+	// An update stopped while its files were being put in place: this version's files go back
+	// first, before anything of the title's folder is read (BUILD.txt may be the new one's).
+	{
+		const std::string work = workDir();
+		if (exists(work + "old") && !exists(work + "installed.txt"))
+		{
+			int failed = 0;
+			const int back = restoreFrom(work + "old/", rootDir, "", failed);
+			diag::mark("update: an update was stopped while its files were put in place: %d of this version's files put back%s",
+					back, failed == 0 ? "" : "; some could NOT be (see the lines above): copy the release's ZIP over the title's folder");
+			// Kept while a file is still only there, to be tried again at the next start.
+			if (failed == 0)
+				removeTree(work);
+		}
+	}
 	buildLine = readLine(rootDir + "BUILD.txt");
 	// "PSFlyCast v1.0.1, build 39, built ..." is a release's; a test build's has no tag.
 	ownTag.clear();
@@ -886,7 +939,7 @@ void init()
 		removeTree(work);
 		justUpdated = true;
 	}
-	else if (exists(work))
+	else if (exists(work) && !exists(work + "old"))
 	{
 		diag::mark("update: an unfinished download is deleted");
 		removeTree(work);
