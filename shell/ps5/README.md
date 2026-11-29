@@ -65,6 +65,34 @@ What was run on a console, version by version, and what was not, is in
 If something fails, `flycast-boot.log` says where. Its first lines name the
 build, as does Settings > About.
 
+## Next version (in test)
+
+Changed:
+
+- **The Library's focus is on the game played last** when PSFlyCast starts and when a game is left,
+  in every view, until a button is pressed.
+- **Smaller:** the translations of Flycast's desktop screens (which the PS5 does not show) are no
+  longer in the program, about 1 MB.
+
+Fixed:
+
+- **A crash when a game could not be loaded** after another had been played (its file gone, an
+  archive's unpacking cancelled): the machine of the game before was ended a second time.
+- **Rewind only worked for the first game** of a run.
+- **Memory lost with each game** left while a frame waited to be drawn (8 MiB a game).
+- **An update stopped while its files were put in place** (the title closed, the power lost) left
+  the title part old and part new, said it was up to date, and could keep it from starting: the
+  next start now puts this version's files back.
+- **L2 could restart PSFlyCast** without being pressed again, when it was still held from a page
+  or letter jump while a setting waited for a restart.
+- **Settings left at their defaults** for the run if reading the defaults at start failed.
+- **Arcade games that link several boards** waited 5 seconds for boards a console cannot start;
+  an arcade printer's print-out is saved to PSFlyCast's data folder.
+- **Logs and texture dumps "on a USB drive"** go to USB drives only, not to extended storage; the
+  profiles dialog no longer stays open after the quick menu is left with the touch pad; games in
+  PSFlyCast's own folder count as Console wherever PSFlyCast is installed; a search with nothing
+  typed shows no empty results; a long hold of up or down no longer speeds a first left or right.
+
 ## New in v1.4.3
 
 Fixed:
