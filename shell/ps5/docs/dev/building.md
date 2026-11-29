@@ -7,7 +7,7 @@ which a release's source notice points to; this page is what a developer needs b
 
 | Part | Where | Revision (v1.3.9) | Moved by |
 | --- | --- | --- | --- |
-| Flycast | `upstream` = github.com/flyinghead/flycast, branch `dev` | `63e7d91` | a merge commit (`Merge Flycast dev <rev> (<date>)`) |
+| Flycast | `upstream` = github.com/flyinghead/flycast, branch `dev` | `d025d77` | a merge commit (`Merge Flycast dev <rev> (<date>)`) |
 | PS5_Vulkan | `../PS5_Vulkan`, unmodified | `7f492b4` | README's checkout line |
 | PS5_Mesa | `../PS5_Mesa`, branch `psflycast-radv-27` made by the script | pin `1ba9874f478` | `build-radv-psflycast.sh` (`pin=`) |
 | Crux2's driver patches | `../crux2` (a checkout or worktree) `ps5/patches/mesa-27` | `08c3507` | `build-radv-psflycast.sh` (`CRUX2_REVISION=`) |

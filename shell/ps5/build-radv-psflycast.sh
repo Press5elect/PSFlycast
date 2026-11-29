@@ -32,6 +32,11 @@
 #   0007        OGBox's HDR10 framebuffers on request (github.com/Press5elect/OGBox, its
 #               ps5/patches/mesa-27/0019): wsi_videoout_set_hdr10 retypes the framebuffers as
 #               HDR10 for shell/ps5/ps5_hdr.cpp.
+#   0008        Crux2's ps5/patches/mesa-27/0024 (Crux2 d47b51b, v1.0.25; Crux2 by Press5elect), as
+#               it is: a destroyed buffer's memory (a zombie, kept until the GPU has run what was
+#               submitted before) is freed before an allocation, and when an allocation fails with
+#               zombies left the GPU is waited for (up to 2 s) and it is tried once more. A high
+#               internal resolution remakes large render targets, which left memory held.
 # PS5 Mesa's
 # f5610fe2709 (a freed buffer's memory kept until the GPU has run what was submitted before it) is
 # not applied: the Crux2 set already keeps a freed buffer's memory that way (its zombie list), and
