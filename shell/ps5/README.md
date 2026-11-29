@@ -62,6 +62,25 @@ What was run on a console, version by version, and what was not, is in
 If something fails, `flycast-boot.log` says where. Its first lines name the
 build, as does Settings > About.
 
+## Next version (in test)
+
+Added:
+
+- **Extended storage** (`/mnt/ext0`, `/mnt/ext1`: an M.2 drive, or a USB drive set as extended
+  storage) is used as the USB drives are: its game folders at the top (flycast, dreamcast, dc,
+  naomi, atomiswave, arcade) are in the library, and Folders and Look For My Files offer it for
+  game folders, BIOS files, save states, covers, cheats and texture packs.
+
+Changed:
+
+- **Flycast** is its `dev` branch at d025d7726 (29 November 2026): the full MMU emulated for the
+  games that need it (on demand; the others are as fast as before), the SH4's multiply-and-
+  accumulate saturation, the sound chip's DMA abort, games with a generic ID told apart by their
+  disc's volume name, achievements and broadband adapter fixes, and Spanish.
+- **The graphics driver** frees the memory of destroyed buffers before taking more, and waits for
+  the GPU and tries again when memory runs short (Crux2's fix): a high internal resolution, which
+  remakes large render targets, no longer leaves memory held.
+
 ## New in v1.4.1
 
 Changed:
