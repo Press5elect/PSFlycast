@@ -63,6 +63,15 @@ What was run on a console, version by version, and what was not, is in
 If something fails, `flycast-boot.log` says where. Its first lines name the
 build, as does Settings > About.
 
+## Next version (in test)
+
+Fixed:
+
+- **A crash when a second game was started** after the first was quit (v1.4.2): Flycast now makes
+  the emulated machine at each game's start and ends it at its end, and the recompiler's code went
+  to a new place for the second game while it still jumped into the first one's. The code stays in
+  one place for the whole run, as on other systems.
+
 ## New in v1.4.2
 
 Added:
