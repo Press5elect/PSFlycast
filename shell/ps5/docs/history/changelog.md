@@ -4,32 +4,6 @@ The README's notes of v1.3.4 and earlier, as they were released. The newest vers
 in the README (shell/ps5/README.md), which the title's folder carries; move a version here when it
 is no longer one of the last five.
 
-## New in v1.3.8
-
-Added:
-
-- **Logs in Settings > System:** **Write logs** turns every log off (the boot
-  log, Flycast's own log and the crash report); **Keep logs** chooses
-  PSFlyCast's folder or a USB drive (`PSFlyCast/logs` on it), to keep their
-  writes off the console's internal drive; **Save logs to the drive** is how
-  often the boot log is forced onto it (every 2 s, every 15 s, or only when
-  PSFlyCast ends); **Boot log** says where this run's is.
-
-Changed:
-
-- **The boot log is saved to the drive every 15 seconds** (it was every 2): a
-  start and the first 30 seconds of each game are still every 2 seconds, and
-  a crash is saved at once.
-- **Fewer writes to the console's internal drive:**
-  - the library file (play times and which covers are kept) was rewritten for
-    every cover downloaded, and once a minute while a game ran; covers now
-    wait up to 20 seconds for one write, and play time is kept every ten
-    minutes, and when a game is paused or stopped;
-  - the pipeline cache is written only when a pipeline was added to it;
-  - a save state is not written again when it is the one already on the drive;
-  - `emu.cfg` and `frontend.cfg` are not rewritten when they would read as
-    they already do.
-
 ## New in v1.3.7
 
 Added:

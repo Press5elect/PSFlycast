@@ -42,13 +42,14 @@ everything in it.
 
 ## Status
 
-Latest release: **v1.4.3** (build 114). It is built
+Latest release: **v1.4.3** (build 117). It is built
 on Flycast's `dev` branch, the one Flycast's nightly builds are made from.
 
 v1.4.0 ran on a console: its new Settings, and a game's own options, which crashed (v1.4.1 fixes
-the crash found in them: leaving them read what was already freed). v1.4.2 ran on a console and
+the crash found in them: leaving them read what was already freed). v1.4.2's code ran on a console and
 crashed at the start of a second game; v1.4.3 fixes the cause found (the recompiler's code moved
-between games). Not run on a console yet: v1.4.3's fix; v1.4.2's Flycast update (the full MMU on
+between games), and its test build (116) ran on a console as it should, What's new and the update
+screen among it. Not run on a console yet: the Flycast update (the full MMU on
 demand among it), extended storage and the driver's memory fix; v1.4.1's fixes and faster menus;
 the one look on the other screens (Home, a game's page, the quick menu and its pages, the
 dialogs, the bars); the new cover matching; and from v1.3.9 PlayStation Move, SSAA's
@@ -65,10 +66,14 @@ What was run on a console, version by version, and what was not, is in
 If something fails, `flycast-boot.log` says where. Its first lines name the
 build, as does Settings > About.
 
-## Next version (in test)
+## New in v1.4.3
 
 Added:
 
+- **Extended storage** (`/mnt/ext0`, `/mnt/ext1`: an M.2 drive, or a USB drive set as extended
+  storage) is used as the USB drives are: its game folders at the top (flycast, dreamcast, dc,
+  naomi, atomiswave, arcade) are in the library, and Folders and Look For My Files offer it for
+  game folders, BIOS files, save states, covers, cheats and texture packs.
 - **What's new** (Settings > System > Updates): the last versions' notes, newest first, as Added,
   Changed and Fixed, scrolled with up and down (L1 and R1 a page at a time).
 - **The update screen shows every newer version's notes in full**, not only the newest's first
@@ -76,6 +81,13 @@ Added:
 
 Changed:
 
+- **Flycast** is its `dev` branch at d025d7726 (29 November 2026): the full MMU emulated for the
+  games that need it (on demand; the others are as fast as before), the SH4's multiply-and-
+  accumulate saturation, the sound chip's DMA abort, games with a generic ID told apart by their
+  disc's volume name, achievements and broadband adapter fixes, and Spanish.
+- **The graphics driver** frees the memory of destroyed buffers before taking more, and waits for
+  the GPU and tries again when memory runs short (Crux2's fix): a high internal resolution, which
+  remakes large render targets, no longer leaves memory held.
 - **The Library's focus is on the game played last** when PSFlyCast starts and when a game is left,
   in every view, until a button is pressed.
 - **Smaller:** the translations of Flycast's desktop screens (which the PS5 does not show) are no
@@ -83,6 +95,10 @@ Changed:
 
 Fixed:
 
+- **A crash when a second game was started** after the first was quit: Flycast now makes
+  the emulated machine at each game's start and ends it at its end, and the recompiler's code went
+  to a new place for the second game while it still jumped into the first one's. The code stays in
+  one place for the whole run, as on other systems.
 - **A crash when a game could not be loaded** after another had been played (its file gone, an
   archive's unpacking cancelled): the machine of the game before was ended a second time.
 - **Rewind only worked for the first game** of a run.
@@ -99,34 +115,6 @@ Fixed:
   profiles dialog no longer stays open after the quick menu is left with the touch pad; games in
   PSFlyCast's own folder count as Console wherever PSFlyCast is installed; a search with nothing
   typed shows no empty results; a long hold of up or down no longer speeds a first left or right.
-
-## New in v1.4.3
-
-Fixed:
-
-- **A crash when a second game was started** after the first was quit (v1.4.2): Flycast now makes
-  the emulated machine at each game's start and ends it at its end, and the recompiler's code went
-  to a new place for the second game while it still jumped into the first one's. The code stays in
-  one place for the whole run, as on other systems.
-
-## New in v1.4.2
-
-Added:
-
-- **Extended storage** (`/mnt/ext0`, `/mnt/ext1`: an M.2 drive, or a USB drive set as extended
-  storage) is used as the USB drives are: its game folders at the top (flycast, dreamcast, dc,
-  naomi, atomiswave, arcade) are in the library, and Folders and Look For My Files offer it for
-  game folders, BIOS files, save states, covers, cheats and texture packs.
-
-Changed:
-
-- **Flycast** is its `dev` branch at d025d7726 (29 November 2026): the full MMU emulated for the
-  games that need it (on demand; the others are as fast as before), the SH4's multiply-and-
-  accumulate saturation, the sound chip's DMA abort, games with a generic ID told apart by their
-  disc's volume name, achievements and broadband adapter fixes, and Spanish.
-- **The graphics driver** frees the memory of destroyed buffers before taking more, and waits for
-  the GPU and tries again when memory runs short (Crux2's fix): a high internal resolution, which
-  remakes large render targets, no longer leaves memory held.
 
 ## New in v1.4.1
 
@@ -245,9 +233,35 @@ Fixed:
   picture is already the size of its place (4.5x on a 4K screen): it was drawn
   with the bars' settings. FSR there now also keeps Film grain and the colours.
 
+## New in v1.3.8
+
+Added:
+
+- **Logs in Settings > System:** **Write logs** turns every log off (the boot
+  log, Flycast's own log and the crash report); **Keep logs** chooses
+  PSFlyCast's folder or a USB drive (`PSFlyCast/logs` on it), to keep their
+  writes off the console's internal drive; **Save logs to the drive** is how
+  often the boot log is forced onto it (every 2 s, every 15 s, or only when
+  PSFlyCast ends); **Boot log** says where this run's is.
+
+Changed:
+
+- **The boot log is saved to the drive every 15 seconds** (it was every 2): a
+  start and the first 30 seconds of each game are still every 2 seconds, and
+  a crash is saved at once.
+- **Fewer writes to the console's internal drive:**
+  - the library file (play times and which covers are kept) was rewritten for
+    every cover downloaded, and once a minute while a game ran; covers now
+    wait up to 20 seconds for one write, and play time is kept every ten
+    minutes, and when a game is paused or stopped;
+  - the pipeline cache is written only when a pipeline was added to it;
+  - a save state is not written again when it is the one already on the drive;
+  - `emu.cfg` and `frontend.cfg` are not rewritten when they would read as
+    they already do.
+
 ## Older versions
 
-The notes of v1.3.8 and earlier are in
+The notes of v1.3.7 and earlier are in
 [docs/history/changelog.md](https://github.com/Press5elect/PSFlycast/blob/main/shell/ps5/docs/history/changelog.md).
 
 ## What you need

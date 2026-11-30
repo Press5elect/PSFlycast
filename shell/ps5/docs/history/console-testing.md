@@ -3,6 +3,16 @@
 The console test record of every version, as the README's Status had it up to v1.3.8, newest
 first. Each later version adds its own paragraph at the top. Say plainly what was not run.
 
+## v1.4.0 to v1.4.3
+
+v1.4.0 ran on a console: its new Settings, and a game's own options, which crashed on leaving
+them (fixed in v1.4.1). v1.4.2 ran on a console and crashed at the start of a second game; it was
+taken off GitHub, and v1.4.3 carries its changes with the fix. v1.4.3's test build 116 ran on a
+console (30 November 2026), confirmed by the owner as working as it should, What's new and the
+update screen with every newer version's notes among it. The release is build 117, the same code
+as build 116. Not run: the Flycast update's full MMU on demand, extended storage and the driver's
+memory fix; the new cover matching.
+
 ## v1.3.9
 
 Test builds 100 to 102 ran on a console (15 November 2026): the library, a game streamed from an
