@@ -533,6 +533,8 @@ section("Updates")
 row("ps5.checkUpdate", "action", "E", "Check for Updates", "Check for a newer release, which can then be downloaded and installed.",
     was="Check for updates")
 row("ps5.updateAtStart", "toggle", "M", "Check at Startup", "Check for a newer release once at startup.", was="Look for updates at start-up", demo=1)
+row("ps5.whatsNew", "action", "E", "What's New", "What the last versions added, changed and fixed, newest first.",
+    was="What's new")
 section("About")
 row("about.version", "info", "E", "Version", "This build of PSFlyCast.", was="PSFlyCast")
 row("about.graphics", "info", "X", "Graphics", "The graphics driver in use.", was="Graphics")

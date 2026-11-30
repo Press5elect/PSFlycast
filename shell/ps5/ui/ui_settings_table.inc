@@ -213,6 +213,7 @@ const Setting table[] = {
 	{ "ps5.bootLog", 7, "Logs", Kind::Info, Level::Everything, "Boot Log", "Where this run's boot log is.", 'P', "", {}, 0, 0, 0, 1, "", "Boot log" },
 	{ "ps5.checkUpdate", 7, "Updates", Kind::Action, Level::Essentials, "Check for Updates", "Check for a newer release, which can then be downloaded and installed.", 'P', "", {}, 0, 0, 0, 1, "", "Check for updates" },
 	{ "ps5.updateAtStart", 7, "Updates", Kind::Toggle, Level::More, "Check at Startup", "Check for a newer release once at startup.", 'P', "", {}, 1, 0, 0, 1, "", "Look for updates at start-up" },
+	{ "ps5.whatsNew", 7, "Updates", Kind::Action, Level::Essentials, "What's New", "What the last versions added, changed and fixed, newest first.", 'P', "", {}, 0, 0, 0, 1, "", "What's new" },
 	{ "about.version", 7, "About", Kind::Info, Level::Essentials, "Version", "This build of PSFlyCast.", 'P', "", {}, 0, 0, 0, 1, "", "PSFlyCast" },
 	{ "about.graphics", 7, "About", Kind::Info, Level::Everything, "Graphics", "The graphics driver in use.", 'P', "", {}, 0, 0, 0, 1, "", "Graphics" },
 	{ "about.display", 7, "About", Kind::Info, Level::Everything, "Display", "The display mode in use.", 'P', "", {}, 0, 0, 0, 1, "", "Display" },

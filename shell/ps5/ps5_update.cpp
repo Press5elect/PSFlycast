@@ -229,6 +229,8 @@ struct Release
 	uint64_t size = 0;
 	std::string sha256;			// lower-case hex, or empty when the release names none
 	std::vector<std::string> notes;
+	std::string body;			// the notes as written (Markdown), for What's new
+	std::string date;			// "2026-11-29", when it was published; "" when not said
 };
 
 bool endsWith(const std::string& text, const char *end)
@@ -313,6 +315,9 @@ bool readRelease(const nlohmann::json& entry, Release& release, std::string& why
 	}
 	const std::string body = entry.contains("body") && entry["body"].is_string() ? entry["body"].get<std::string>() : "";
 	release.notes = notesOf(body);
+	release.body = body;
+	if (entry.contains("published_at") && entry["published_at"].is_string())
+		release.date = entry["published_at"].get<std::string>().substr(0, 10);
 	// The title's ZIP: named for the tag, else the one ZIP that is not source.
 	const std::string wanted = "PSFlyCast-" + release.tag + ".zip";
 	const nlohmann::json none = nlohmann::json::array();
@@ -359,13 +364,20 @@ bool readRelease(const nlohmann::json& entry, Release& release, std::string& why
 
 // The release with the highest version in GitHub's answer (a list of
 // releases, or one). Candidates are for those who run one: a release's build
-// is offered releases only (candidates: whether they are looked at).
-bool parseRelease(const std::string& text, Release& release, std::string& why, bool candidates = true)
+// is offered releases only (candidates: whether they are looked at). `all`,
+// when given, gets every release that is usable, the newest first.
+bool parseRelease(const std::string& text, Release& release, std::string& why, bool candidates = true,
+		std::vector<Release> *all = nullptr)
 {
 	try {
 		const nlohmann::json answer = nlohmann::json::parse(text);
 		if (!answer.is_array())
-			return readRelease(answer, release, why);
+		{
+			const bool ok = readRelease(answer, release, why);
+			if (ok && all != nullptr)
+				all->push_back(release);
+			return ok;
+		}
 		bool any = false;
 		why = "The project has no release yet";
 		for (const auto& entry : answer)
@@ -382,8 +394,12 @@ bool parseRelease(const std::string& text, Release& release, std::string& why, b
 				continue;
 			if (!any || compareVersions(one.tag, release.tag) > 0)
 				release = one;
+			if (all != nullptr)
+				all->push_back(one);
 			any = true;
 		}
+		if (all != nullptr)
+			std::stable_sort(all->begin(), all->end(), [](const Release& a, const Release& b) { return compareVersions(a.tag, b.tag) > 0; });
 		if (any)
 			why.clear();
 		return any;
@@ -755,12 +771,19 @@ bool doCheck()
 	}
 	Release release;
 	std::string why;
-	if (!parseRelease(std::string(answer.begin(), answer.end()), release, why, isCandidate(baseVersion())))
+	std::vector<Release> all;
+	if (!parseRelease(std::string(answer.begin(), answer.end()), release, why, isCandidate(baseVersion()), &all))
 	{
 		fail(why);
 		return false;
 	}
 	const bool newer = compareVersions(release.tag, baseVersion()) > 0;
+	// What's new: every release newer than this build, the newest first (at most eight); with none
+	// newer, the newest release's own notes (what an update to it just brought).
+	news::News news;
+	for (const Release& one : all)
+		if (news.versions < 8 && (newer ? compareVersions(one.tag, baseVersion()) > 0 : one.tag == release.tag))
+			news::addVersion(news, one.tag, one.date, one.body);
 	diag::mark("update: the newest release is %s (%s, %llu bytes, sha256 %s); this is %s: %s", release.tag.c_str(),
 			release.asset.c_str(), (unsigned long long)release.size, release.sha256.empty() ? "not given" : release.sha256.c_str(),
 			thisBuild().c_str(), newer ? "there is an update" : "nothing newer");
@@ -769,6 +792,7 @@ bool doCheck()
 	current.phase = newer ? Phase::Available : Phase::UpToDate;
 	current.latest = release.tag;
 	current.notes = release.notes;
+	current.news = news;
 	current.size = release.size;
 	current.done = 0;
 	current.error.clear();
@@ -1011,7 +1035,7 @@ bool whatsNew()
 		return false;		// not known yet
 	justUpdated = false;
 	// The newest release is this one: its notes are what the update brought.
-	return now.phase == Phase::UpToDate && isRelease() && !now.notes.empty();
+	return now.phase == Phase::UpToDate && isRelease() && (!now.news.empty() || !now.notes.empty());
 }
 
 bool offerAtStart()

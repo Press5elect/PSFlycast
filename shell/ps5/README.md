@@ -67,6 +67,13 @@ build, as does Settings > About.
 
 ## Next version (in test)
 
+Added:
+
+- **What's new** (Settings > System > Updates): the last versions' notes, newest first, as Added,
+  Changed and Fixed, scrolled with up and down (L1 and R1 a page at a time).
+- **The update screen shows every newer version's notes in full**, not only the newest's first
+  lines, so what an update brings can be read before it is installed.
+
 Changed:
 
 - **The Library's focus is on the game played last** when PSFlyCast starts and when a game is left,

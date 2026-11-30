@@ -5095,7 +5095,136 @@ struct UpdateUi
 {
 	bool open = false;
 	bool news = false;		// "What's new": the notes of the version just installed
+	// Settings > System > What's new: the versions' notes from the README in the title's folder,
+	// with no network.
+	bool readme = false;
+	ps5::news::News readmeNews;
+	// The notes' scroll: where it is, and where it is going.
+	float scroll = 0, target = 0;
 } updateUi;
+
+// Settings > System > What's new: what the last versions added, changed and fixed, from the
+// README the title's folder carries (the same notes as the releases' pages).
+void openWhatsNew()
+{
+	std::string text;
+	if (FILE *f = fopen((ps5::rootDir + "README.md").c_str(), "r"))
+	{
+		char buffer[16384];
+		size_t n;
+		while ((n = fread(buffer, 1, sizeof(buffer), f)) > 0)
+			text.append(buffer, n);
+		fclose(f);
+	}
+	updateUi.readmeNews = ps5::news::fromReadme(text, 8);
+	updateUi.readme = true;
+	updateUi.open = true;
+	updateUi.scroll = updateUi.target = 0;
+}
+
+// What's new, in a box: each version, its Added, Changed and Fixed, each item's words in bold and
+// what it says under them. Up and down scroll it (faster when held), L1 and R1 a page.
+void drawNews(ImDrawList *dl, const Input& given, const ps5::news::News& news, float x, float y, float w, float h)
+{
+	using ps5::news::Line;
+	const ImU32 sectionColour[4] = { col::dim, col::good, col::accent, col::warm };
+	const float inner = w - 64;
+	// Heights first, so that the box knows how far it scrolls.
+	std::vector<float> heights(news.lines.size());
+	float total = 0;
+	for (size_t i = 0; i < news.lines.size(); i++)
+	{
+		const Line& line = news.lines[i];
+		float lh = 0;
+		switch (line.kind)
+		{
+		case Line::Version: lh = (i == 0 ? 0 : 34) + 52; break;
+		case Line::Section: lh = 44; break;
+		case Line::Item:
+			lh = (line.head.empty() ? 0 : textSize(bold(), 23, line.head.c_str(), inner - 30).y + 4)
+					+ (line.text.empty() ? 0 : textSize(regular(), 21, line.text.c_str(), inner - 30).y) + 16;
+			break;
+		case Line::Note: lh = textSize(regular(), 20, line.text.c_str(), inner).y + 16; break;
+		}
+		heights[i] = lh;
+		total += lh;
+	}
+	const float most = std::max(0.f, total - h + 24);
+	const float step = 64.f * (1 + std::min(given.repeats / 6, 4));
+	if (given.down) updateUi.target += step;
+	if (given.up) updateUi.target -= step;
+	if (given.r1) updateUi.target += h * 0.85f;
+	if (given.l1) updateUi.target -= h * 0.85f;
+	updateUi.target = std::clamp(updateUi.target, 0.f, most);
+	updateUi.scroll = std::clamp(approach(updateUi.scroll, updateUi.target, 18), 0.f, most);
+
+	rect(dl, x, y, w, h, col::rgba(0, 0, 0, 60), 18);
+	dl->PushClipRect(V(x, y + 4), V(x + w, y + h - 4), true);
+	float cy = y + 22 - updateUi.scroll;
+	const float tx = x + 28;
+	if (news.lines.empty())
+		text(dl, regular(), 22, tx, cy, col::dim, "No notes were found for these versions.", inner);
+	for (size_t i = 0; i < news.lines.size(); i++)
+	{
+		const Line& line = news.lines[i];
+		const float lh = heights[i];
+		if (cy + lh >= y && cy <= y + h)
+			switch (line.kind)
+			{
+			case Line::Version:
+			{
+				float ly = cy;
+				if (i != 0)
+				{
+					rect(dl, tx, cy + 12, inner, 1.5f, col::line);
+					ly += 34;
+				}
+				const std::string name = line.head.rfind("v", 0) == 0 || line.head.rfind("Next", 0) == 0 ? line.head : "v" + line.head;
+				text(dl, bold(), 32, tx, ly, col::text, name.c_str());
+				if (!line.text.empty())
+				{
+					const ImVec2 ns = textSize(bold(), 32, name.c_str());
+					text(dl, regular(), 21, tx + ns.x + 18, ly + 10, col::faint, line.text.c_str());
+				}
+				break;
+			}
+			case Line::Section:
+			{
+				const ImU32 c = sectionColour[std::clamp(line.section, 0, 3)];
+				rect(dl, tx, cy + 12, 6, 22, c, 3);
+				std::string caps = line.head;
+				for (char& ch : caps)
+					ch = (char)toupper((unsigned char)ch);
+				text(dl, bold(), 19, tx + 18, cy + 12, c, caps.c_str());
+				break;
+			}
+			case Line::Item:
+			{
+				const ImU32 c = sectionColour[std::clamp(line.section, 0, 3)];
+				dl->AddCircleFilled(V(tx + 8, cy + 15), 5 * S, c);
+				float iy = cy;
+				if (!line.head.empty())
+					iy += text(dl, bold(), 23, tx + 30, iy, col::text, line.head.c_str(), inner - 30).y + 4;
+				if (!line.text.empty())
+					text(dl, regular(), 21, tx + 30, iy, col::dim, line.text.c_str(), inner - 30);
+				break;
+			}
+			case Line::Note:
+				text(dl, regular(), 20, tx, cy + 2, col::faint, line.text.c_str(), inner);
+				break;
+			}
+		cy += lh;
+	}
+	dl->PopClipRect();
+	// Where it is, when it scrolls.
+	if (most > 0)
+	{
+		const float bar = std::max(40.f, (h - 24) * h / (total + 24));
+		const float at = y + 12 + (h - 24 - bar) * (updateUi.scroll / most);
+		rect(dl, x + w - 12, y + 12, 4, h - 24, col::rgba(255, 255, 255, 20), 2);
+		rect(dl, x + w - 12, at, 4, bar, col::accent, 2);
+	}
+}
 
 // Opens the dialog; asked for by hand, it also asks GitHub again unless an
 // update is on its way.
@@ -5103,6 +5232,7 @@ void openUpdate(bool ask)
 {
 	using ps5::update::Phase;
 	updateUi.open = true;
+	updateUi.scroll = updateUi.target = 0;
 	const Phase phase = ps5::update::status().phase;
 	if (ask && (phase == Phase::Idle || phase == Phase::UpToDate || phase == Phase::Available || phase == Phase::Failed))
 		ps5::update::check();
@@ -5225,7 +5355,31 @@ void updateDialog(ImDrawList *dl, const Input& given)
 	std::vector<Button> buttons;
 	float bar = -1;		// none; -2 a light going along it; else the part done
 	const std::string mine = ps5::update::thisBuild();
+	// What's new, in the large box under the title (the offer, what an update brought, and
+	// Settings > System > What's new); the lines are then a footnote under it.
+	const ps5::news::News *newsShown = nullptr;
 
+	if (updateUi.readme)
+	{
+		title = "What's new";
+		const std::string summary = ps5::news::summary(updateUi.readmeNews);
+		sub = "This is " + mine + (summary.empty() ? "" : "   \xc2\xb7   " + summary);
+		newsShown = &updateUi.readmeNews;
+		lines.push_back({ "From the README in the title's folder; MANUAL.md there has everything", Dim });
+		buttons = { { Glyph::Circle, "Close", true }, { Glyph::Square, "Check for updates", false } };
+		if (given.back || given.accept)
+		{
+			updateUi.readme = false;
+			updateUi.open = false;
+		}
+		else if (given.square)
+		{
+			updateUi.readme = false;
+			updateUi.scroll = updateUi.target = 0;
+			openUpdate(true);
+		}
+	}
+	else
 	switch (now.phase)
 	{
 	case Phase::Idle:
@@ -5243,8 +5397,11 @@ void updateDialog(ImDrawList *dl, const Input& given)
 		{
 			title = "What's new in " + now.latest;
 			sub = "PSFlyCast was updated: you have " + mine;
-			for (const std::string& note : now.notes)
-				lines.push_back({ note, Plain });
+			if (!now.news.empty())
+				newsShown = &now.news;
+			else
+				for (const std::string& note : now.notes)
+					lines.push_back({ note, Plain });
 			lines.push_back({ "The manual has all of it, in the title's folder (MANUAL.md)", Dim });
 			buttons = { { Glyph::Cross, "Close", true } };
 			if (given.accept || given.back)
@@ -5271,10 +5428,15 @@ void updateDialog(ImDrawList *dl, const Input& given)
 
 	case Phase::Available:
 		title = "PSFlyCast " + now.latest + " is out";
-		sub = "You have " + mine + (now.size != 0 ? "   \xc2\xb7   " + megabytes(now.size) + " to download from the project's GitHub page"
-				: "");
-		for (const std::string& note : now.notes)
-			lines.push_back({ note, Plain });
+		sub = "You have " + mine + (now.size != 0 ? "   \xc2\xb7   " + megabytes(now.size) + " to download" : "");
+		if (!now.news.empty())
+		{
+			newsShown = &now.news;
+			sub += "   \xc2\xb7   " + ps5::news::summary(now.news);
+		}
+		else
+			for (const std::string& note : now.notes)
+				lines.push_back({ note, Plain });
 		lines.push_back({ "Your games, saves, settings and covers are kept", Dim });
 		lines.push_back({ "The new version starts the next time you open PSFlyCast", Dim });
 		buttons = { { Glyph::Cross, "Update now", true }, { Glyph::Circle, "Later", false },
@@ -5353,10 +5515,13 @@ void updateDialog(ImDrawList *dl, const Input& given)
 		break;
 	}
 
-	const float w = 940, pad = 52, inner = w - 2 * pad;
+	// With the notes: wide and as high as the screen lets it be, the notes in a box that scrolls.
+	const float w = newsShown != nullptr ? std::min(W - 160, 1500.f) : 940, pad = 52, inner = w - 2 * pad;
 	const float subH = sub.empty() ? 0 : textSize(regular(), 23, sub.c_str(), inner).y + 14;
-	const float h = pad + 50 + subH + (bar != -1 ? 46 : 0) + (lines.empty() ? 0 : 18 + lines.size() * 42)
+	const float fixedH = pad + 50 + subH + (bar != -1 ? 46 : 0) + (lines.empty() ? 0 : 18 + lines.size() * 42)
 			+ (buttons.empty() ? 0 : 30 + 60) + pad - 8;
+	const float newsH = newsShown != nullptr ? std::max(200.f, std::min(H - 140, 960.f) - fixedH - 24) : 0;
+	const float h = fixedH + (newsShown != nullptr ? newsH + 24 : 0);
 	const ImVec2 at = dialogPanel(dl, w, h);
 	float y = at.y + pad;
 	text(dl, bold(), 38, at.x + pad, y - 6, col::text, fit(bold(), 38, title, inner).c_str());
@@ -5365,6 +5530,12 @@ void updateDialog(ImDrawList *dl, const Input& given)
 	{
 		text(dl, regular(), 23, at.x + pad, y, col::dim, sub.c_str(), inner);
 		y += subH;
+	}
+	if (newsShown != nullptr)
+	{
+		y += 12;
+		drawNews(dl, given, *newsShown, at.x + pad, y, inner, newsH);
+		y += newsH + 12;
 	}
 	if (bar != -1)
 	{
@@ -5389,7 +5560,8 @@ void updateDialog(ImDrawList *dl, const Input& given)
 		{
 			const ImU32 colour = line.tone == Good ? col::good : line.tone == Plain ? col::text : col::dim;
 			dl->AddCircleFilled(V(at.x + pad + 8, y + 15), 5 * S, line.tone == Dim ? col::faint : col::accent);
-			text(dl, regular(), 23, at.x + pad + 30, y, colour, fit(regular(), 23, line.words, inner - 30).c_str());
+			text(dl, regular(), newsShown != nullptr ? 20 : 23, at.x + pad + 30, y + (newsShown != nullptr ? 3 : 0), colour,
+					fit(regular(), newsShown != nullptr ? 20 : 23, line.words, inner - 30).c_str());
 			y += 42;
 		}
 	}
@@ -8051,6 +8223,12 @@ std::vector<Category> buildCategories()
 		Row r{ Row::Action, "Check for updates",
 				"Check the project's GitHub page for a newer release, which PSFlyCast can then download and install." };
 		r.action = [] { openUpdate(true); };
+		about.rows.push_back(r);
+	}
+	{
+		Row r{ Row::Action, "What's new",
+				"What the last versions added, changed and fixed, newest first, from the notes in the title's folder." };
+		r.action = [] { openWhatsNew(); };
 		about.rows.push_back(r);
 	}
 	{

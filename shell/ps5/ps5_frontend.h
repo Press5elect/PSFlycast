@@ -5,6 +5,7 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 #pragma once
+#include "ps5_news.h"
 #include "cfg/option.h"
 #include "ps5_priority.h"	// PS5Priority::SetCurrentThread, for the front end's threads
 #include "ps5_thread_layout.h"	// ps5::ThreadLayout, ps5::DriverOwnCore (Settings > System)
@@ -320,6 +321,9 @@ struct Status
 	Phase phase = Phase::Idle;
 	std::string latest;					// the newest release's tag, "v1.0.2"
 	std::vector<std::string> notes;		// what it changed, from its notes: a few short lines
+	// What's new: the notes of every release newer than this build, newest first (Available); the
+	// newest release's own when none is newer (UpToDate: what an update just brought).
+	news::News news;
 	uint64_t size = 0, done = 0;		// its ZIP: the size, and how much has arrived
 	std::string error;
 	bool restored = true;				// Failed: the title's files are as they were
