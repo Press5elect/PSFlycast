@@ -2640,6 +2640,7 @@ struct DiscSwap
 	std::future<void> task;
 	bool active = false;
 	bool cancelling = false;
+	bool fromQuickMenu = false;		// asked for in the quick menu: it is where a cancel or failure returns
 } discSwap;
 
 // stateSlot: the state the game starts from (0-based), or -1 for a fresh start.
@@ -2695,6 +2696,7 @@ void launch(Game& g, bool selectDisk, int stateSlot = -1)
 		ps5::smb::beginLoad();
 		discSwap.active = true;
 		discSwap.cancelling = false;
+		discSwap.fromQuickMenu = false;
 		const std::string path = g.media.path;
 		discSwap.task = std::async(std::launch::async, [path] { emu.insertGdrom(path); });
 		return;
@@ -4643,6 +4645,11 @@ bool discSwapScreen()
 			if (!cancelled)
 				gui_error(std::string(e.what()) + (share.empty() ? "" : "\n\nThe network share: " + share));
 		}
+		// Cancelled or refused: back where it was asked for. The quick menu's disc went through
+		// the library's disc list only to be waited for; its game is still stopped there.
+		if (discSwap.fromQuickMenu && gui_state == GuiState::SelectDisk)
+			gui_setState(GuiState::Commands);
+		discSwap.fromQuickMenu = false;
 		return false;
 	}
 	if (loading("Inserting the disc...", 0.f, discSwap.cancelling))
@@ -11236,7 +11243,10 @@ void insertRunningDisc(const std::string& path)
 			// it does for one chosen there. The touch pad resumes the game from the quick menu,
 			// not from there, so the game stays stopped until the disc is in.
 			if (discSwap.active)
+			{
+				discSwap.fromQuickMenu = true;
 				gui_setState(GuiState::SelectDisk);
+			}
 			return;
 		}
 	insertedPath = path;
