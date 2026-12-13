@@ -337,31 +337,40 @@ void sendNow(const Toast& t)
 	snprintf(id, sizeof(id), "%u", 100000000u + ((unsigned)ts.tv_sec % 800000u) * 1000u + (count++ % 1000u));
 	const std::string json = payload(t.message, t.sub, t.icon, t.sound, created, id);
 
-	static bool ownRefused = false;
-	if (!ownRefused)
+	// A way is given up only after GiveUpAfter failures in a row (a busy moment is not the end).
+	constexpr int GiveUpAfter = 3;
+	static int ownFailures = 0, relayFailures = 0;
+	if (ownFailures < GiveUpAfter)
 		if (const SendFunction own = ownSender())
 		{
 			const int result = own(0xFE, true, json.c_str());
 			if (result == 0)
 			{
+				ownFailures = 0;
 				if (reach.exchange(1) != 1)
 					diag::mark("notify: unlocks as the console's notifications, through libSceNotification");
 				return;
 			}
-			// Said once; the relay from then on.
-			diag::mark("notify: sceNotificationSend answered %#x; the payload loader from now on", (unsigned)result);
-			ownRefused = true;
+			if (++ownFailures < GiveUpAfter)
+				diag::mark("notify: sceNotificationSend answered %#x; this one through the payload loader", (unsigned)result);
+			else
+				diag::mark("notify: sceNotificationSend answered %#x, %d times in a row; the payload loader from now on",
+						(unsigned)result, GiveUpAfter);
 		}
 	if (sendRelay(json))
 	{
+		relayFailures = 0;
 		if (reach.exchange(1) != 1)
 			diag::mark("notify: unlocks as the console's notifications, through the payload loader (notify-relay.elf)");
 		return;
 	}
-	// Neither got through: this one as plain text, and Flycast's own notices from now on.
-	if (reach.exchange(0) != 0)
-		diag::mark("notify: no notification reached the console (no libSceNotification, no payload loader on port %d): "
-				"Flycast's own notices from now on", RelayPort);
+	// Neither got through: this one as plain text; Flycast's own notices once that happened
+	// GiveUpAfter times in a row.
+	if (++relayFailures < GiveUpAfter)
+		diag::mark("notify: this one did not reach the console (%d in a row): as a plain notification", relayFailures);
+	else if (reach.exchange(0) != 0)
+		diag::mark("notify: no notification reached the console %d times in a row (no libSceNotification, no payload "
+				"loader on port %d): Flycast's own notices from now on", GiveUpAfter, RelayPort);
 	plain(t.message + (t.sub.empty() ? "" : "\n" + t.sub));
 }
 
