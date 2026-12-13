@@ -53,6 +53,7 @@
 #include "ps5_sinden.h"
 #include "ps5_sinden_usb.h"
 #include "ps5_diag.h"
+#include "ps5_drive.h"
 #ifdef __PROSPERO__
 #include "ps5_priority.h"
 #endif
@@ -605,6 +606,15 @@ void listUgen(Scan& s, bool loud, bool describe)
 			}
 		if (known)
 			continue;
+		// The USB disc drive's reader (ps5_drive_usb.cpp) has found a mass storage device here: not
+		// opened, so that a drive's own open of it never finds it busy.
+		int nodeBus = -1, nodeAddress = -1;
+		if (sscanf(n.c_str(), "ugen%d.%d", &nodeBus, &nodeAddress) == 2 && drive::usb::drivesNode(nodeBus, nodeAddress))
+		{
+			if (firstTime("drive " + path))
+				say("ugen: %s: the USB disc drive's reader has a mass storage device there: left alone", path.c_str());
+			continue;
+		}
 		const int fd = open(path.c_str(), O_RDWR);
 		if (fd < 0)
 		{
@@ -636,6 +646,10 @@ void listUgen(Scan& s, bool loud, bool describe)
 		d.serial = info.udi_serial;
 		d.sony = d.vid == SonyVendor;
 		d.hub = d.cls == 9;
+		// The gun's node is the gun thread's from the moment it is known (ownsNode): the disc
+		// drive's reader does not open it meanwhile.
+		if (d.gun())
+			ownedGun = packNode(d.bus, d.address);
 		if (firstTime(format("%s %04x:%04x", path.c_str(), d.vid, d.pid)))
 			say("ugen: %s: %04x:%04x class %u, bus %u address %u, hub at address %u port %u, speed %u, \"%s\"%s", path.c_str(),
 					d.vid, d.pid, d.cls, info.udi_bus, info.udi_addr, info.udi_hubaddr, info.udi_hubport, info.udi_speed,
@@ -2695,9 +2709,9 @@ void sleepFor(double seconds)
 		usleep(100 * 1000);
 }
 
-void clearShared(State state, const std::string& why)
+void clearShared(State state, const std::string& why, unsigned gunNode = 0)
 {
-	ownedGun = 0;
+	ownedGun = gunNode;
 	ownedCamera = 0;
 	std::lock_guard<std::mutex> g(lock);
 	shared = Status();
@@ -2814,8 +2828,11 @@ void *thread(void *)
 		}
 		saidNone = false;
 		say("the gun: %04x:%04x \"%s\" (%s)", gun->vid, gun->pid, gun->product.c_str(), gun->name.c_str());
-		clearShared(State::Found, "found");
-		ownedGun = packNode(gun->bus, gun->address);
+		// The gun's node as the disc drive's reader names it (ugen's bus and address), where ugen
+		// lists it; libSceUsbd's numbers otherwise. Never let go of between the scan and here.
+		const Listed *ugenGun = scan.gun(Way::Ugen);
+		clearShared(State::Found, "found", ugenGun != nullptr ? packNode(ugenGun->bus, ugenGun->address)
+				: packNode(gun->bus, gun->address));
 		{
 			std::lock_guard<std::mutex> g(lock);
 			shared.vendor = gun->vid;

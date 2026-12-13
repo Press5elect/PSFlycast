@@ -94,6 +94,10 @@ namespace usb
 {
 std::vector<std::string> deviceNames();
 std::unique_ptr<Drive> openDevice(const std::string& device, std::string& error);
+// Whether the node /dev/ugen<bus>.<address> is a mass storage device this reader has looked at
+// (a drive it reads, or one it left alone): the Sinden Lightgun's search does not open it. Any
+// thread; never waits on the reader.
+bool drivesNode(int bus, int address);
 }
 
 }

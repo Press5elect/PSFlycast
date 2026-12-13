@@ -66,6 +66,15 @@ void mark(const char *format, ...)
 void nameThread(const char *) {}
 }
 
+// The USB disc drive's reader (ps5_drive_usb.cpp) is not in this test: no node is a drive's.
+namespace drive::usb
+{
+bool drivesNode(int, int)
+{
+	return false;
+}
+}
+
 // FFmpeg is not in this test: the camera here sends YUY2.
 namespace sinden::usb
 {

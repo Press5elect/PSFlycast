@@ -1001,6 +1001,10 @@ std::mutex passMutex;
 std::mutex lookMutex;
 std::map<std::string, Found> known;		// per ugen node, as last looked at
 std::set<std::string> taken;			// nodes read as drives
+// The mass storage devices looked at, as bus << 8 | address, for drivesNode (the Sinden
+// Lightgun's thread): a lock of their own, so that asking never waits on a drive's reading.
+std::mutex massMutex;
+std::set<unsigned> massNodes;
 unsigned passes = 0;
 
 // Looks at one USB device the console lists: what it is, and whether it is
@@ -1401,6 +1405,10 @@ std::vector<std::string> deviceNames()
 			if (std::find(nodes.begin(), nodes.end(), it->first) == nodes.end())
 			{
 				taken.erase(it->first);
+				{
+					std::lock_guard<std::mutex> mass(massMutex);
+					massNodes.erase((unsigned)it->second.bus << 8 | ((unsigned)it->second.addr & 0xff));
+				}
 				it = known.erase(it);
 			}
 			else
@@ -1453,6 +1461,11 @@ std::vector<std::string> deviceNames()
 				std::lock_guard<std::mutex> lock(lookMutex);
 				known[f.node] = decided;
 			}
+			if ((decided.massStorage || decided.uasOnly) && decided.bus >= 0 && decided.addr > 0)
+			{
+				std::lock_guard<std::mutex> mass(massMutex);
+				massNodes.insert((unsigned)decided.bus << 8 | ((unsigned)decided.addr & 0xff));
+			}
 			if (decided.massStorage && decided.why.empty())
 			{
 				// Only a drive: INQUIRY says what kind of device it is. A disk
@@ -1499,6 +1512,14 @@ std::vector<std::string> deviceNames()
 		if (taken.count(node) != 0)
 			out.push_back("/dev/" + node);
 	return out;
+}
+
+bool drivesNode(int bus, int address)
+{
+	if (bus < 0 || address <= 0)
+		return false;
+	std::lock_guard<std::mutex> mass(massMutex);
+	return massNodes.count((unsigned)bus << 8 | ((unsigned)address & 0xff)) != 0;
 }
 
 std::unique_ptr<Drive> openDevice(const std::string& device, std::string& error)

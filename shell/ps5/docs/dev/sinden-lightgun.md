@@ -65,8 +65,12 @@ the gun's state to the rest of the title through `ps5_sinden.h`. Every step is a
 - `ps5_sinden.cpp` (PSSwanStation's `src/ps5/sinden_ps5.cpp`): the stages, the two ways into the
   USB, the thread, the hand-over. Changed for PSFlyCast: the boot log, the root folder, the
   sandbox flag and the thread's priority are PSFlyCast's; `ownsNode` tells the USB disc drive's
-  reader (`ps5_drive_usb.cpp`) which ugen nodes are the gun's, and it neither opens them nor goes
-  on with a device of the gun's vendor and products while the thread runs; a check of the
+  reader (`ps5_drive_usb.cpp`) which ugen nodes are the gun's (set as the scan finds the gun, in
+  ugen's numbers where ugen lists it), and it neither opens them nor goes on with a device of the
+  gun's vendor and products while the thread runs; the other way, the gun's scan does not open a
+  node the reader has found a mass storage device on (`drive::usb::drivesNode`), so a drive's own
+  open never finds it busy (a drive plugged in before the reader's first look can still be opened
+  once by the scan); a check of the
   transfer layout compares addresses as numbers (clang's UndefinedBehaviorSanitizer found the
   pointer moved past its array).
 - `ps5_sinden_usb.cpp` (as PSSwanStation has it): what needs no device (descriptors, the UVC
@@ -161,7 +165,9 @@ again as fast as it fails.
 - Opens a device the kernel or the library has not said what it is first, or reads any device's
   endpoints but the gun's (as PSSwanStation's `usbpad_ps5.cpp` keeps it). Sony's devices, hubs
   and storage are never opened beyond the kernel's device-info ioctl (and that once in 30 s for
-  Sony's and hubs). Other devices' configuration descriptors are read only to find the gun's
+  Sony's and hubs, and not at all for a mass storage device the disc drive's reader has looked at).
+  Which vendor a node is cannot be known without opening it (the device-info ioctl needs the node
+  open), so other devices' nodes are still opened for that ioctl every 2 s while no gun is found. Other devices' configuration descriptors are read only to find the gun's
   camera, from the kernel's copy, or (libSceUsbd) for video and composite devices while a gun is
   there, once.
 - Takes an interface from its driver that is not the gun's (or its camera's).
