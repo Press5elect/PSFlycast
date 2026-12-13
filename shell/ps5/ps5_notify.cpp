@@ -23,6 +23,7 @@
 #include "ps5_diag.h"
 #include "ps5_frontend.h"
 
+#include <algorithm>
 #include <arpa/inet.h>
 #include <array>
 #include <atomic>
@@ -208,9 +209,10 @@ SendFunction ownSender()
 }
 
 // The relay payload as built (notify-relay.elf in the title folder), read once, on the sending thread.
+// Never freed: the detached sending thread may read it while the title's statics are destroyed.
 const std::string& relay()
 {
-	static const std::string data = [] {
+	static const std::string *const data = new std::string([] {
 		std::string bytes;
 		for (const std::string& path : { rootDir + "notify-relay.elf", std::string("/app0/notify-relay.elf") })
 		{
@@ -228,8 +230,8 @@ const std::string& relay()
 		if (bytes.empty())
 			diag::mark("notify: notify-relay.elf is not in the title folder: no notifications through the payload loader");
 		return bytes;
-	}();
-	return data;
+	}());
+	return *data;
 }
 
 // The relay with this JSON to the payload loader; true once it ran.
@@ -296,7 +298,12 @@ void plain(const std::string& text)
 		char message[3075];
 	} request;
 	memset(&request, 0, sizeof(request));
-	strncpy(request.message, text.c_str(), sizeof(request.message) - 1);
+	// Cut, if it must be, before a character, not inside one (UTF-8's continuation bytes are 10xxxxxx).
+	size_t length = std::min(text.size(), sizeof(request.message) - 1);
+	if (length < text.size())
+		while (length > 0 && ((unsigned char)text[length] & 0xc0) == 0x80)
+			length--;
+	memcpy(request.message, text.data(), length);
 	sceKernelSendNotificationRequest(0, &request, sizeof(request), 0);
 }
 
