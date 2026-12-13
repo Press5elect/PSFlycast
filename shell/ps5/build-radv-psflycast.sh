@@ -92,7 +92,9 @@ make_branch() {
 	git -C "$mesa" cat-file -e "$pin^{commit}" 2>/dev/null || git -C "$mesa" fetch --quiet origin
 	git -C "$mesa" checkout --quiet -B "$branch" "$pin"
 	local unpacked p
+	command -v xz > /dev/null || { echo "build-radv-psflycast: xz is needed for shell/ps5/mesa/*.patch.xz" >&2; exit 1; }
 	unpacked=$(mktemp -d)
+	trap 'rm -rf -- "$unpacked"' EXIT
 	local files=()
 	for p in "${patches[@]}"; do
 		case $p in
@@ -107,6 +109,7 @@ make_branch() {
 		exit 1
 	fi
 	rm -rf -- "$unpacked"
+	trap - EXIT
 }
 
 if [[ ${PSFLYCAST_RADV_REMAKE:-0} == 1 ]] || ! git -C "$mesa" rev-parse --verify --quiet "refs/heads/$branch" > /dev/null; then
