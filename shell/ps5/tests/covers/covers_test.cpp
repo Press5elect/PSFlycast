@@ -98,6 +98,58 @@ int main()
 		expect(lapsed(2000000, 2000000 + NotFoundLapse), "lapsed after 30 days");
 	}
 
+	// A picture whole or cut short.
+	{
+		auto chunk = [](std::vector<uint8_t>& out, const char *type, size_t length) {
+			for (int shift = 24; shift >= 0; shift -= 8)
+				out.push_back((uint8_t)(length >> shift));
+			out.insert(out.end(), type, type + 4);
+			for (size_t i = 0; i < length; i++)
+				out.push_back((uint8_t)(i * 7 + 'I'));		// "IEND" among the data too
+			out.insert(out.end(), { 1, 2, 3, 4 });
+		};
+		std::vector<uint8_t> png = { 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n' };
+		chunk(png, "IHDR", 13);
+		chunk(png, "IDAT", 3000);
+		std::vector<uint8_t> body = png;
+		chunk(png, "IEND", 0);
+		expect(isWhole(png), "a whole PNG");
+		std::vector<uint8_t> trailer = png;
+		trailer.insert(trailer.end(), 200, 0x55);
+		expect(isWhole(trailer), "a PNG with bytes after IEND");
+		for (size_t cut : { png.size() - 1, png.size() - 12, (size_t)1500, (size_t)40 })
+			expect(!isWhole(std::vector<uint8_t>(png.begin(), png.begin() + cut)), "a PNG cut short");
+		// "IEND" in the last bytes of a chunk's data that was cut short is not the end.
+		std::vector<uint8_t> fake = body;
+		fake.resize(fake.size() - 100);
+		fake.insert(fake.end(), { 0, 0, 0, 0, 'I', 'E', 'N', 'D', 0, 0, 0, 0 });
+		expect(!isWhole(fake), "IEND inside a chunk's data");
+
+		// SOI, APP0, a thumbnail's EOI inside APP1, DQT, SOS, coded bytes (with stuffing and a
+		// restart), EOI.
+		std::vector<uint8_t> jpeg = { 0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 'J', 'F' };
+		jpeg.insert(jpeg.end(), { 0xff, 0xe1, 0x00, 0x08, 0xff, 0xd8, 0xff, 0xd9, 0xff, 0xda });
+		jpeg.insert(jpeg.end(), { 0xff, 0xdb, 0x00, 0x03, 0x00 });
+		jpeg.insert(jpeg.end(), { 0xff, 0xda, 0x00, 0x04, 0x01, 0x02 });
+		for (int i = 0; i < 2000; i++)
+		{
+			jpeg.push_back((uint8_t)(i * 13));
+			if (jpeg.back() == 0xff)
+				jpeg.push_back(0x00);
+			if (i == 1000)
+				jpeg.insert(jpeg.end(), { 0xff, 0xd3 });
+		}
+		const size_t scanEnd = jpeg.size();
+		jpeg.insert(jpeg.end(), { 0xff, 0xd9 });
+		expect(isWhole(jpeg), "a whole JPEG");
+		std::vector<uint8_t> jtrailer = jpeg;
+		jtrailer.insert(jtrailer.end(), 300, 0x11);
+		expect(isWhole(jtrailer), "a JPEG with a trailer");
+		for (size_t cut : { scanEnd, jpeg.size() - 1, (size_t)30, (size_t)19 })
+			expect(!isWhole(std::vector<uint8_t>(jpeg.begin(), jpeg.begin() + cut)), "a JPEG cut short");
+		expect(!isWhole(std::vector<uint8_t>{ 'G', 'I', 'F', '8' }), "not a picture");
+	}
+
 	std::printf("covers: %d checks, %d failed\n", checks, failures);
 	return failures == 0 ? 0 : 1;
 }

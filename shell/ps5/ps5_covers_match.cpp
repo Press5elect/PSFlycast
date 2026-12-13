@@ -316,4 +316,57 @@ bool lapsed(int64_t when, int64_t now)
 {
 	return when <= 0 || now - when >= NotFoundLapse;
 }
+
+bool isWhole(const std::vector<uint8_t>& data)
+{
+	const size_t n = data.size();
+	const uint8_t *d = data.data();
+	static const uint8_t png[] = { 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n' };
+	if (n >= 8 && memcmp(d, png, 8) == 0)
+	{
+		// Length, type, data, CRC: chunk after chunk, to IEND (its CRC there too).
+		for (size_t at = 8; n - at >= 12;)
+		{
+			const size_t length = (size_t)d[at] << 24 | (size_t)d[at + 1] << 16 | (size_t)d[at + 2] << 8 | d[at + 3];
+			if (memcmp(d + at + 4, "IEND", 4) == 0)
+				return true;
+			if (length > n - at - 12)
+				return false;
+			at += 12 + length;
+		}
+		return false;
+	}
+	if (n < 4 || d[0] != 0xff || d[1] != 0xd8)
+		return false;
+	// Marker after marker; a scan's coded bytes run to the next marker (an FF that is not
+	// stuffed, FF 00, nor a restart, FF D0 to D7), until the end of image.
+	for (size_t at = 2; n - at >= 2;)
+	{
+		if (d[at] != 0xff)
+			return false;
+		const uint8_t marker = d[at + 1];
+		if (marker == 0xd9)
+			return true;
+		if (marker == 0xff)
+		{
+			at++;		// fill
+			continue;
+		}
+		if (marker == 0x01 || (marker >= 0xd0 && marker <= 0xd7))
+		{
+			at += 2;
+			continue;
+		}
+		if (n - at < 4)
+			return false;
+		const size_t length = (size_t)d[at + 2] << 8 | d[at + 3];
+		if (length < 2 || length > n - at - 2)
+			return false;
+		at += 2 + length;
+		if (marker == 0xda)
+			while (n - at >= 2 && !(d[at] == 0xff && d[at + 1] != 0x00 && (d[at + 1] < 0xd0 || d[at + 1] > 0xd7)))
+				at++;
+	}
+	return false;
+}
 }

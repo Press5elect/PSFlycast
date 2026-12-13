@@ -35,6 +35,10 @@ std::string loose(const std::vector<std::string>& index, const std::vector<std::
 // index): every "<name>.png" it links to, decoded, without ".png".
 std::vector<std::string> parseIndex(const std::string& html);
 
+// A picture that arrived whole: a PNG whose chunks run on to IEND, a JPEG whose markers run on
+// to the end of image (FF D9) after its last scan. Bytes after them are let be.
+bool isWhole(const std::vector<uint8_t>& data);
+
 // The games no picture was found for, and when (covers/not-found-2.txt: "<file name>\t<time>").
 // A line without a time is of the builds before loose matching and the lapse: it is lapsed.
 std::map<std::string, int64_t> parseNotFound(const std::string& text);

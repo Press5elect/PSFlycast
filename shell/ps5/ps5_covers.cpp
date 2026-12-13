@@ -484,19 +484,11 @@ bool isImage(const std::vector<uint8_t>& data)
 	return data.size() > 64 && (memcmp(data.data(), png, 4) == 0 || (data[0] == 0xff && data[1] == 0xd8));
 }
 
-// A picture that arrived whole: a PNG ends with its IEND chunk, a JPEG with FF D9 (a few bytes
-// after them are let be).
+// A picture that arrived whole (ps5_covers_match.cpp: a PNG's chunks to IEND, a JPEG's markers
+// to its end).
 bool isWhole(const std::vector<uint8_t>& data)
 {
-	if (!isImage(data))
-		return false;
-	const size_t from = data.size() > 32 ? data.size() - 32 : 0;
-	if (data[0] == 0x89)
-		return std::search(data.begin() + from, data.end(), "IEND", "IEND" + 4) != data.end();
-	for (size_t i = from; i + 1 < data.size(); i++)
-		if (data[i] == 0xff && data[i + 1] == 0xd9)
-			return true;
-	return false;
+	return isImage(data) && match::isWhole(data);
 }
 
 std::string coversDir()
@@ -651,9 +643,12 @@ bool readFile(const std::string& file, std::vector<uint8_t>& data)
 	return !data.empty() && data.size() <= (8u << 20);
 }
 
+constexpr int CutShort = -2;
+
 // A game's picture from one of the collection's sets, into data: 1 it is
 // there, 0 not in the collection, -1 could not ask (offline, time-out;
-// failure then says which).
+// failure then says which), CutShort the server answered but the picture
+// arrived cut short.
 int download(const Source& source, const char *folder, const std::string& base, std::vector<uint8_t>& data,
 		const std::vector<std::string> *only = nullptr)
 {
@@ -681,7 +676,7 @@ int download(const Source& source, const char *folder, const std::string& base, 
 			// Cut short on the way: not kept, and asked for again another time.
 			diag::mark("covers: a picture arrived cut short (%zu bytes)", data.size());
 			failure = "a picture arrived cut short";
-			return -1;
+			return CutShort;
 		}
 		if (status != 404 && status != 200)
 		{
@@ -706,7 +701,8 @@ int download(const Source& source, const char *folder, const std::string& base, 
 	return 0;
 }
 
-// The game's cover: 1 saved, 0 not in the collection, -1 could not ask.
+// The game's cover: 1 saved, 0 not in the collection, -1 could not ask (CutShort: the picture
+// arrived cut short).
 int fetch(const Source& source, const std::string& base, const std::vector<std::string> *only = nullptr)
 {
 	std::vector<uint8_t> data;
@@ -798,11 +794,12 @@ std::string looseMatch(const std::string& base)
 
 // Asks the source in use. When it does not answer and there is another: says
 // how far requests get, for the boot log, and asks that one, from then on.
+// A picture cut short on the way is an answer: the source stays.
 template<typename Ask>
 int askSource(int& source, Ask ask)
 {
 	int result = ask(Sources[source]);
-	if (result < 0 && last.ok && source + 1 < SourceCount)
+	if (result == -1 && last.ok && source + 1 < SourceCount)
 	{
 		diag::mark("covers: %s does not answer", Sources[source].name);
 		diagnose();
