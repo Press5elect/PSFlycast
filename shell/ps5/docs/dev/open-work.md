@@ -27,7 +27,12 @@ the console's notifications, through libSceNotification` or `... through the pay
 (notify-relay.elf)`; the notification with the badge, the points and the trophy sound at an unlock;
 the "Completed" one; Flycast's own notice with Use System Trophy Notifications off, and after
 `notify: no notification reached the console` (no libSceNotification and no payload loader). The
-platinum sound (mastery) needs hardcore mode, which PSFlyCast does not offer.
+platinum sound (mastery) needs hardcore mode, which PSFlyCast does not offer. Since the bug hunt
+after build 119: each way is given up after three failures in a row, not one; the relay writes
+`notify-relay: ok` or `notify-relay: failed 0x<code>` to its stdout, which elfldr is taken to hand
+back over the connection as it does the elevation helper's (not yet seen for the relay): look for
+`notify: the relay ran; sceNotificationSend answered it 0x...` or, if the line never comes,
+`notify: the relay said nothing of how it went` (then a refusal is still counted as sent).
 
 ## Covers (v1.4.0): the loose match, archives, TheGamesDB by ID, the lapse, untested on the console
 
