@@ -350,8 +350,10 @@ white frame of the chosen thickness (Border size, 1 to 8% of the screen's height
 round it (`map::fit`), and clears that frame white in the swapchain's pass (`clearAttachments`: no
 pipeline of its own), after "Beside the picture" and before the picture, so none of the picture is
 covered. The picture's place goes to FSR, SMAA and the side picture alike (`ps5PictureBox`). The OLED
-shift and the picture's own shift stand still meanwhile: the border is the picture's edge to the
-camera. The tracker is told the picture's shape and the border's fractions as drawn (`notePicture`)
+shift stands still meanwhile: the border is the picture's edge to the camera. The game's own shift
+(`getVideoShift`, its VO_STARTX/Y) stays, as everywhere: the gun's place in the 640 x 480 is the
+beam's, as on a real screen, so the picture moved by it is where the game expects its shots (a game
+with a shift draws those few pixels over the border's inner edge on one side). The tracker is told the picture's shape and the border's fractions as drawn (`notePicture`)
 and is made again when they change. Not with the picture turned 90 degrees (`Rotate90`): no border,
 no aim (the 640 x 480 is turned then). With the setting off `ps5PictureBox` is
 `getWindowboxDimensions` as before. With HDR the white is the swapchain's 1.0.

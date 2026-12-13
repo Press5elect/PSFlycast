@@ -1561,10 +1561,11 @@ void VulkanContext::DrawFrame(vk::ImageView imageView, const vk::Extent2D& exten
 	int dx = 0;
 	int dy = 0;
 	const int sindenBand = ps5PictureBox(width, height, aspectRatio, dx, dy);
-	if (sindenBand > 0)
-		// The Sinden Lightgun's border is the picture's edge to its camera: the picture stays put inside it.
-		shiftX = shiftY = 0.f;
-	else
+	// The Sinden Lightgun's border is the picture's edge to its camera: the OLED care's shift stands
+	// still inside it. The game's own shift (getVideoShift, VO_STARTX/Y) stays: the gun's place in
+	// the game's 640 x 480 is the beam's, as on a real screen, so the picture moved by it is where
+	// the game expects its shots.
+	if (sindenBand <= 0)
 	{
 		// OLED care: the picture moves a few pixels in a slow loop (ps5_fsr.cpp).
 		int ox, oy, bx = 0, by = 0;
