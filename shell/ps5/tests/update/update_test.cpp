@@ -809,19 +809,77 @@ void testInstallAgain()
 {
 	scene = "install again";
 	updatedOnce();
+	// A damaged file the install again is to repair.
+	writeFile(root + "README.md", "damaged");
 	checkNow();
 	CHECK(up::status().phase == Phase::UpToDate);
 	up::install();
 	waitIdle();
 	CHECK(up::status().phase == Phase::Installed);
+	clearMarks();
 	start();
+	// Not taken for an install cut short: the repaired file stays, What's new is shown.
 	CHECK(titleIs(v110));
+	CHECK(!marked("was stopped while its files were put in place"));
+	CHECK(up::test::updatedThisStart() || up::whatsNew());
 	CHECK(!exists(root + "update"));
 	CHECK(up::status().previous == "v1.0.0 (build 10)");
 	up::goBack();
 	waitIdle();
 	start();
 	CHECK(titleIs(v100));
+
+	// Installed again, cut short at each change: the title whole (the damaged file repaired or
+	// still damaged, nothing else), the kept version still kept.
+	int cuts = 0;
+	for (int n = 1; n < 200; n++)
+	{
+		scene = "install again cut before change " + std::to_string(n);
+		updatedOnce();
+		writeFile(root + "README.md", "damaged");
+		checkNow();
+		up::test::cutBefore(n);
+		up::install();
+		waitIdle();
+		const bool wasCut = up::test::wasCutShort();
+		up::test::cutBefore(0);
+		if (!wasCut)
+			break;
+		cuts++;
+		start();
+		CHECK(!exists(root + "update"));
+		const std::string readme = readFile(root + "README.md");
+		CHECK(readme == "damaged" || readme == v110.files.at("README.md"));
+		writeFile(root + "README.md", v110.files.at("README.md"));
+		CHECK(titleIs(v110));
+		CHECK(up::status().previous == "v1.0.0 (build 10)");
+	}
+	scene = "install again cuts";
+	CHECK(cuts >= 15);
+}
+// What a build before installed.txt had a second line left: the update in place, and a one-line
+// installed.txt written after the program. Taken as installed, not as cut short.
+void testOneLineMarker()
+{
+	scene = "a one-line installed.txt";
+	fresh(v110);
+	for (const auto& [name, data] : v100.files)
+		writeFile(root + "update/old/" + name, data);
+	writeFile(root + "update/installed.txt", "v1.1.0\n");
+	publish({ &v110, &v100 });
+	start();
+	CHECK(titleIs(v110));
+	CHECK(!exists(root + "update"));
+	CHECK(up::status().previous == "v1.0.0 (build 10)");
+
+	scene = "an update stopped before its program, no installed.txt";
+	fresh(v100);
+	writeFile(root + "update/old/README.md", v100.files.at("README.md"));
+	writeFile(root + "README.md", v110.files.at("README.md"));
+	writeFile(root + "update/new/eboot.bin", v110.files.at("eboot.bin"));
+	start();
+	CHECK(titleIs(v100));
+	CHECK(!exists(root + "update"));
 }
 }
 
@@ -855,6 +913,7 @@ int main(int argc, char **argv)
 	testGoBackRefusedHalfWay();
 	testRoom();
 	testInstallAgain();
+	testOneLineMarker();
 	waitIdle();
 
 	if (failures != 0)

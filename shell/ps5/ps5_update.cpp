@@ -1573,14 +1573,19 @@ void init()
 {
 	// An update stopped while its files were being put in place: this version's files go back
 	// first, before anything of the title's folder is read (BUILD.txt may be the new one's).
-	// installed.txt is written just before the program is replaced: without it, or written by
-	// this very build, what runs is the program from before the update.
+	// The program is the last file put in place, by a rename out of the staged files (update/new/,
+	// or a going back's .previous/files/): while it is still there, what runs is the program from
+	// before. installed.txt is written just before that rename and taken away again when the
+	// update is undone: without it, the program was not replaced either. (Who wrote installed.txt
+	// does not tell it: installing the build that runs again writes its own name.)
 	bool stopped = false;
+	bool again = false;			// the build that runs installed itself again
 	{
 		const std::string work = workDir();
 		if (exists(work + "old"))
 		{
-			stopped = !exists(work + "installed.txt");
+			const std::string staged = exists(work + "goback.txt") ? keptDir() + "files/eboot.bin" : work + "new/eboot.bin";
+			stopped = !exists(work + "installed.txt") || exists(staged);
 			if (!stopped)
 			{
 				// Its second line; a build before this one wrote none, after the program.
@@ -1594,7 +1599,7 @@ void init()
 				}
 				while (!from.empty() && (from.back() == '\n' || from.back() == '\r' || from.back() == ' '))
 					from.pop_back();
-				stopped = from == ownIdentity();
+				again = from == ownIdentity();
 			}
 		}
 		if (stopped)
@@ -1644,7 +1649,11 @@ void init()
 				if (line.rfind("added ", 0) == 0)
 					added.push_back(line.substr(6));
 			diag::mark("update: %s was installed, and %s has started", installed.c_str(), thisBuild().c_str());
-			const bool kept = exists(work + "old") && keepPrevious(work, added);
+			// Installed again over itself: what update/old holds is this very build (perhaps with
+			// a damaged file the install replaced); the build kept from before stays the one kept.
+			if (again)
+				diag::mark("update: it was this build installed again: the version kept before stays kept");
+			const bool kept = !again && exists(work + "old") && keepPrevious(work, added);
 			if (wasCut)
 				return;
 			if (!kept)
