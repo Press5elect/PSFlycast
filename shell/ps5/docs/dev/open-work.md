@@ -144,8 +144,11 @@ Move Management does not receive it yet (its PROTOCOL.md).
 
 ## Decisions on record
 
-- PS5 Mesa `f5610fe2709` is not applied: Crux2's patch 0007 already keeps a freed buffer's memory
-  until the GPU is done; f5610fe also covers sparse ranges and a retry this title does not use.
+- The driver follows PSSwanStation's series (from the build after 118): PS5 Mesa `f5610fe2709` (a freed
+  buffer's memory kept until the GPU is done, and a failed allocation waits for the GPU and tries
+  again, with no time limit) replaces Crux2's 0007 and the waiting half of 0024 (shell/ps5/mesa 0008
+  before, which gave up after 2 s); 0024's other half, what the GPU is done with given back before
+  a buffer is made, is kept (shell/ps5/mesa/0018).
 - The one-way memory card backup became the two-way sync (v1.3.9), in the same share folder and
   behind the same setting (`MemoryCardBackup`).
 - HDR is declared in `param.json` (attribute `0x20000000`): VideoOut refuses HDR10 buffers

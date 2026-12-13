@@ -1,7 +1,7 @@
-From 7745893706e0113400f66bcbf800c781fac565a8 Mon Sep 17 00:00:00 2001
+From 83f5288d80d0d206a8f8e367ae90b2e3bae9515f Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 11 Nov 2026 23:40:33 +0000
-Subject: [PATCH] wsi/videoout: HDR10 framebuffers on request
+Subject: [PATCH 14/18] wsi/videoout: HDR10 framebuffers on request
 
 wsi_videoout_set_hdr10(1) retypes every registered set of framebuffers in
 place as HDR10 (pixel format 0x8100070400000000: 10:10:10:2 in the buffers'
@@ -19,9 +19,6 @@ that imports a function its console lacks does not start. Without them HDR10
 is refused. VideoOut takes the type only from a title whose param.json
 attribute carries 0x20000000 (0x80290003 without it).
 
-PSFlyCast: from OGBox (github.com/Press5elect/OGBox 3abbec1, ps5/patches/mesa-27/0019), as it is.
-
-Generated-by: LLM
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
  src/vulkan/wsi/wsi_common_videoout.c | 157 +++++++++++++++++++++++++++

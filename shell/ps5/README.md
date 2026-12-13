@@ -1074,12 +1074,11 @@ libclc-18-dev, llvm-spirv-18, libllvmspirvlib-18-dev, libpolly-18-dev,
 glslang-tools, spirv-tools, flex, libelf-dev, libdrm-dev, yasm, zstd, and from
 pip meson, mako, numpy, Pillow and pyyaml). The title is built on the stack of
 [PS5_VulkanTemplate](https://github.com/mihawk-99/PS5_VulkanTemplate), with
-the graphics driver made from Crux2's driver patches. The repositories sit side
+the graphics driver made from PS5_Mesa and the patches in shell/ps5/mesa. The repositories sit side
 by side in one folder:
 
 ```sh
 git clone --recursive https://github.com/Press5elect/PSFlycast PSFlyCast
-git clone https://github.com/Press5elect/Crux2 crux2          # its driver patches
 git clone https://github.com/mihawk-99/PS5_VulkanTemplate
 git clone https://github.com/mihawk-99/PS5_Vulkan
 git clone https://github.com/mihawk-99/PS5_Mesa
@@ -1091,7 +1090,6 @@ git clone --depth 1 --branch n9.0.3 https://github.com/FFmpeg/FFmpeg deps-src/ff
 git clone --depth 1 --branch v3.6.8 https://github.com/Mbed-TLS/mbedtls deps-src/mbedtls-3.6.8
 
 # The revisions this version is built with.
-git -C crux2 checkout 08c3507a3ac3f3f904cb36f02cef1f36335a67bc
 git -C PS5_Vulkan checkout 7f492b4c6f67a4e8c8c67a4272cfeef22abea9cc
 git -C libsmb2 checkout 3284118c1d94a09cbb87b2457e88dfca27c4fde5
 
@@ -1100,11 +1098,11 @@ git -C libsmb2 checkout 3284118c1d94a09cbb87b2457e88dfca27c4fde5
 PS5_Vulkan/tools/setup-native-dependencies.sh
 make -C PS5_Vulkan        # it may stop at its own sample afterwards; the tool and libc.prx are made first
 
-# The graphics driver: PS5_Mesa at 1ba9874 with Crux2's ps5/patches/mesa-27
-# (among them Mesa main, 27.0-devel, and this repository's two display patches,
-# shell/ps5/mesa, as 0015 and 0016), then four PS5 Mesa fixes (shell/ps5/mesa 0003
-# to 0006) and OGBox's HDR10 framebuffers (0007), built by PS5_Vulkan's build-radv.sh into
-# PS5_Vulkan/.deps/native/radv-psflycast. A long build.
+# The graphics driver: PS5_Mesa at 75238ae (shell/ps5/mesa/BASE) with the patches in
+# shell/ps5/mesa, PSSwanStation's driver series (Crux2's driver patches, the display
+# patches, OGBox's HDR10 framebuffers and its merge of Mesa main of 2026-11-20), giving
+# c9a9259; built by PS5_Vulkan's build-radv.sh into PS5_Vulkan/.deps/native/radv-psflycast.
+# A long build.
 PSFlyCast/shell/ps5/build-radv-psflycast.sh
 
 # The title is compiled with the payload SDK fork at 3345cde (over the SDK's
