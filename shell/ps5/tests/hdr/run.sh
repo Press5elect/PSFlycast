@@ -11,7 +11,9 @@ ps5=$(cd "$here/../.." && pwd)
 work=${1:?usage: run.sh <work folder>}
 mkdir -p "$work"
 icd=/usr/share/vulkan/icd.d/lvp_icd.json
-[[ -f $icd ]] || { echo "hdr on the PC: NOT RUN (needs Mesa's lavapipe, $icd)"; exit 0; }
+# On CI (CI=true, as GitHub's runners set) a test that cannot run is a failure, not a pass.
+notrun() { echo "$1"; [[ ${CI:-} == true ]] && { echo "  (on CI that is a failure: the job installs what it needs)"; exit 1; }; exit 0; }
+[[ -f $icd ]] || notrun "hdr on the PC: NOT RUN (needs Mesa's lavapipe, $icd)"
 # The shaders as the title compiles them: ps5_hdr.cpp's Vertex and Fragment, after "#version 430".
 python3 - "$ps5/ps5_hdr.cpp" "$work" <<'PY'
 import re, sys

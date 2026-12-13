@@ -26,11 +26,12 @@ if [[ -z ${MBEDTLS_DIR:-} ]]; then
 		[[ -f $repo/../deps-src/mbedtls-$v/library/ssl_tls.c ]] && { MBEDTLS_DIR=$repo/../deps-src/mbedtls-$v; break; }
 	done
 fi
+# On CI (CI=true, as GitHub's runners set) a test that cannot run is a failure, not a pass.
+notrun() { echo "$1"; [[ ${CI:-} == true ]] && { echo "  (on CI that is a failure: the job installs what it needs)"; exit 1; }; exit 0; }
 if [[ -z ${MBEDTLS_DIR:-} || ! -f $MBEDTLS_DIR/library/ssl_tls.c ]]; then
-	echo "tls: NOT RUN (no mbedTLS: set MBEDTLS_DIR to an mbedTLS 3.6 checkout)"
-	exit 0
+	notrun "tls: NOT RUN (no mbedTLS: set MBEDTLS_DIR to an mbedTLS 3.6 checkout)"
 fi
-command -v openssl >/dev/null || { echo "tls: NOT RUN (no openssl to make the test's certificates)"; exit 0; }
+command -v openssl >/dev/null || notrun "tls: NOT RUN (no openssl to make the test's certificates)"
 MBEDTLS_DIR=$(cd "$MBEDTLS_DIR" && pwd)
 cxx=${CXX:-clang++}
 case $cxx in

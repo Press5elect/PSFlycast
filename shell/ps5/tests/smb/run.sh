@@ -22,10 +22,11 @@ repo=$(cd "$front/../.." && pwd)
 work=${1:?usage: run.sh <work folder>}
 mkdir -p "$work"
 work=$(cd "$work" && pwd)
+# On CI (CI=true, as GitHub's runners set) a test that cannot run is a failure, not a pass.
+notrun() { echo "$1"; [[ ${CI:-} == true ]] && { echo "  (on CI that is a failure: the job installs what it needs)"; exit 1; }; exit 0; }
 smb2=${LIBSMB2_DIR:-$repo/../libsmb2}
 if [[ ! -f $smb2/lib/libsmb2.c ]]; then
-	echo "smb: NOT RUN (no libsmb2: set LIBSMB2_DIR to a checkout of github.com/sahlberg/libsmb2)"
-	exit 0
+	notrun "smb: NOT RUN (no libsmb2: set LIBSMB2_DIR to a checkout of github.com/sahlberg/libsmb2)"
 fi
 smb2=$(cd "$smb2" && pwd)
 cxx=${CXX:-clang++}
@@ -84,8 +85,7 @@ elif (exec 3<>/dev/tcp/127.0.0.1/445) 2>/dev/null; then
 fi
 if [[ -n $why ]]; then
 	"$work/smb_test" "$root"
-	echo "smb: the share's checks NOT RUN ($why)"
-	exit 0
+	notrun "smb: the share's checks NOT RUN ($why)"
 fi
 
 # A share of our own: guest, read and write, its files this user's.
