@@ -123,14 +123,19 @@ public:
 	std::vector<drive::TocEntry> toc;	// the tracks, then the lead-out
 	uint32_t sectors = 0;				// the lead-out's address
 	std::atomic<bool> stopping{ false };
+	// The watcher's look: a game's or a copy's claim of the drive (DeviceLock::wanted) cuts it short.
+	const std::atomic<int> *wanted = nullptr;
 
 	~Source() { stopFill(); }
+
+	// Reads stop: the Source is going, or the drive is wanted by a game or a copy.
+	bool halted() const { return stopping || (wanted != nullptr && wanted->load() > 0); }
 
 	bool open(const std::string& name, std::string& error)
 	{
 		device = name;
 		dr = drive::openDevice(name, error);
-		if (!dr || !dr->readToc(toc, error))
+		if (!dr || halted() || !dr->readToc(toc, error))
 			return false;
 		sectors = toc.back().lba;
 		if (sectors == 0 || sectors > 450000)
@@ -147,7 +152,7 @@ public:
 				end = end > SessionGap ? end - SessionGap : end;
 			ranges.emplace_back(toc[i].lba, end);
 		}
-		return chooseMode(error);
+		return !halted() && chooseMode(error);
 	}
 
 	bool raw() const { return mode == Mode::Raw; }
@@ -315,9 +320,9 @@ private:
 
 	bool rest(int ms)
 	{
-		for (int waited = 0; waited < ms && !stopping; waited += 50)
+		for (int waited = 0; waited < ms && !halted(); waited += 50)
 			usleep(50000);
-		return !stopping;
+		return !halted();
 	}
 
 	// One try at a stretch of sectors.
@@ -362,7 +367,7 @@ private:
 		const uint32_t each = stride();
 		std::vector<uint8_t> data((size_t)Block * each, 0);
 		bool whole = false;
-		for (int attempt = 0; attempt < 3 && !stopping; attempt++)
+		for (int attempt = 0; attempt < 3 && !halted(); attempt++)
 		{
 			if (readOnce(first, count, data.data()))
 			{
@@ -379,17 +384,17 @@ private:
 				break;
 		}
 		std::vector<uint32_t> failed;
-		if (!whole && !stopping)
+		if (!whole && !halted())
 		{
 			// One at a time, so a scratch costs only the sectors under it.
-			for (uint32_t i = 0; i < count && !stopping; i++)
+			for (uint32_t i = 0; i < count && !halted(); i++)
 				if (!readOnce(first + i, 1, data.data() + (size_t)i * each))
 				{
 					std::memset(data.data() + (size_t)i * each, 0, each);
 					failed.push_back(first + i);
 				}
 		}
-		if (stopping)
+		if (halted())
 			return;
 		if (!failed.empty() && !told)
 		{
@@ -592,10 +597,13 @@ std::map<std::string, int> inUse;			// drives a game is played from: left alone 
 // so a game or a copy that marked the drive in use (claim) waits for the watcher's look to end,
 // then closes that handle itself before it opens the drive (a USB drive's endpoints may be one
 // opener's at a time). Taken with listMutex free; the watcher takes listMutex inside it.
+// `wanted` is raised before the wait: the watcher's look at a disc stops at its next read instead
+// of going on through a scratched disc's retries (a game's start would wait minutes for it).
 struct DeviceLock
 {
 	std::mutex mutex;
 	std::unique_ptr<drive::Drive> drive;	// the watcher's handle, under mutex
+	std::atomic<int> wanted{ 0 };
 };
 std::map<std::string, std::shared_ptr<DeviceLock>> deviceLocks;	// under listMutex
 
@@ -616,7 +624,9 @@ void claim(const std::string& device)
 		inUse[device]++;
 	}
 	const std::shared_ptr<DeviceLock> d = deviceLock(device);
+	d->wanted++;
 	std::lock_guard<std::mutex> lock(d->mutex);
+	d->wanted--;
 	d->drive.reset();
 }
 std::mutex playingMutex;
@@ -794,6 +804,7 @@ void watch()
 			// drive's endpoints may be one opener's at a time), and opened again after.
 			own.reset();
 			auto source = std::make_shared<Source>();
+			source->wanted = &lockOf->wanted;
 			std::string why;
 			if (source->open(name, why))
 				identify(source, w.info);
@@ -802,7 +813,23 @@ void watch()
 				w.info.state = "Disc not readable";
 				w.info.problem = why;
 			}
+			// A look cut short by a game or a copy says nothing about the disc: it is looked at
+			// again once the drive is free, not kept as what the cut-short reads made of it.
+			const bool cutShort = source->halted();
 			source.reset();
+			if (cutShort)
+			{
+				w.signature.clear();
+				w.info.present = w.info.playable = false;
+				w.info.title.clear();
+				w.info.id.clear();
+				w.info.path.clear();
+				w.info.state = "Drive in use";
+				w.info.problem = "The disc was not read: a game or a copy took the drive first. It is read again once the drive is free.";
+				diag::mark("disc: %s: look at the disc cut short (the drive was wanted)", name.c_str());
+				changed = true;
+				continue;
+			}
 			// Opened again unless a game or a copy claimed the drive meanwhile (its claim waits
 			// for this look, and would close it again at once).
 			bool claimed;
@@ -1445,6 +1472,13 @@ bool eject(const std::string& device, std::string& why)
 			return false;
 		}
 	}
+	// The drive is the eject's for now: the watcher's look is cut short and its handle closed
+	// (a USB drive's endpoints may be one opener's at a time), as for a game's claim.
+	const std::shared_ptr<DeviceLock> lockOf = deviceLock(device);
+	lockOf->wanted++;
+	std::lock_guard<std::mutex> hold(lockOf->mutex);
+	lockOf->wanted--;
+	lockOf->drive.reset();
 	std::string error;
 	std::unique_ptr<drive::Drive> d = drive::openDevice(device, error);
 	if (!d)
