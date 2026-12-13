@@ -335,6 +335,57 @@ wide in the frame: 0.1% of its width is 0.09 px.
   view, 9% without the thickness told). The Tracker's preference for the last outline helps.
 - A curved screen (a CRT) is not modelled: its sides are fitted as straight lines.
 
+## The aim in Flycast's light guns
+
+`ps5_sinden_aim.cpp` (after PSSwanStation's `sinden_aim.cpp`) and `ps5_sinden_map.h` (pure, checked
+on a PC by `shell/ps5/tests/sinden-aim`). **Not run on a console yet.**
+
+**The border.** While the setting names a player, the gun is plugged in and a light gun game runs on
+that player's port (`settings.input.lightgunGame`, or a console game with a light gun on the port),
+`vulkan_context.cpp`'s `DrawFrame` makes the game's picture smaller, its shape kept, until a plain
+white frame of the chosen thickness (Border size, 1 to 8% of the screen's height, 3 by default) fits
+round it (`map::fit`), and clears that frame white in the swapchain's pass (`clearAttachments`: no
+pipeline of its own), after "Beside the picture" and before the picture, so none of the picture is
+covered. The picture's place goes to FSR, SMAA and the side picture alike (`ps5PictureBox`). The OLED
+shift and the picture's own shift stand still meanwhile: the border is the picture's edge to the
+camera. The tracker is told the picture's shape and the border's fractions as drawn (`notePicture`)
+and is made again when they change. Not with the picture turned 90 degrees (`Rotate90`): no border,
+no aim (the 640 x 480 is turned then). With the setting off `ps5PictureBox` is
+`getWindowboxDimensions` as before. With HDR the white is the swapchain's 1.0.
+
+**Where the aim falls.** The tracker gives -1 to 1 across and down the picture inside the border.
+Flycast's guns (the Dreamcast's maple light gun, the NAOMI's and the Atomiswave's) read an absolute
+place per port in the game's 640 x 480 (`mo_x_abs`, `mo_y_abs`). That 640 x 480 covers the picture's
+whole height and, across, its 4:3 middle: `osd.cpp`'s `getCrosshairPosition`, inverted, gives
+`x = 320 + 320 * aim.x * C / (4/3)`, `y = 240 + 240 * aim.y`, where C is the picture's shape before
+Screen stretching (4:3, or 16:9, or the display's with Super widescreen, when the widescreen
+rendering is on: `getOutputFramebufferAspectRatio`). So stretching changes nothing, and with the
+widescreen rendering the sides beyond the 4:3 middle are off the game's picture, as a pad's gun has
+them. Off the picture, or the screen not found, or no picture for half a second: the gun is put just
+past the nearest edge (-24 or 663, -18 or 497, as a pad's gun is let out in `ps5_pad.cpp`).
+
+**The buttons.** While the gun is plugged in it is a device of its own on the player's port,
+"Sinden Lightgun" (`PS5 Sinden`), as a PlayStation Move is: its codes (`map::Code`: mouse buttons
+0-15, joystick buttons 16-47, keys 64 + the HID usage, and 320 the trigger pulled off the picture)
+are mapped in Controls like any controller's. The trigger pulled while the gun points off the
+picture is code 320 instead, decided as it is pulled and kept until it is let go (`map::Held`), so
+a shot that began off the screen stays a reload. The first layout, a first choice: the trigger
+(mouse 1 or joystick 1) A, which is button 1 on an arcade board; code 320 and the pump (mouse 2 or
+joystick 2) `DC_BTN_RELOAD`, which the Dreamcast's gun turns into A off the screen, the NAOMI's
+into its off-screen sensor with button 1, and the Atomiswave's into button 1 (a position outside the
+640 x 480 is off the screen for each of them too); mouse 3, joystick 3 and the keys b and d B; the
+keys a, c and 1 Start; on an arcade board 5 a coin; the arrows the D-pad. While the gun aims a
+port, that port's DualSense aiming (touch pad, motion) stands down (`ps5::sinden::aims`), as it does
+for a Move.
+
+The title's own calibration (`sinden_offset_x`, `sinden_offset_y` in `frontend.cfg`, ten-thousandths
+of the picture, from the status page's Calibrate) is added to the gun's own, as in PSSwanStation.
+
+**The boot log.** `sinden: aim: the gun is a device on port A`, `sinden: aim: the tracker made for a
+picture 1.333 wide to its height, a border of ...`, `sinden: aim: the screen found first at picture
+N: aim x, y, quality ...`, then every ten seconds of play `sinden: aim: N pictures in 10 s, the
+screen found in M (K off the picture); quality, the border's level, the tracker's time`.
+
 ## Sources (PSSwanStation's research)
 
 - [MrLightgun/MiSTerSindenDriver](https://github.com/MrLightgun/MiSTerSindenDriver), at 458775e

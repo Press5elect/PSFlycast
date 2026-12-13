@@ -140,4 +140,49 @@ Calibration calibration();
 // Seconds, monotonic (the gun's thread and the frame's share it).
 double now();
 
+// ---- The aim (ps5_sinden_aim.cpp), on the main thread (ps5::pad::poll and the
+// status page) unless said otherwise.
+
+// Once a frame from ps5::pad::poll(), while "Sinden Lightgun" names a player:
+// while a gun is plugged in, a device of its own on that player's port ("PS5
+// Sinden", its buttons mappable in Controls), and in a light gun game the
+// newest camera picture through the tracker into that port's gun
+// (mo_x_abs, mo_y_abs). Does nothing while the setting is off.
+void aimFrame();
+// True while the gun aims this port's light gun: the DualSense's own aiming
+// (touch pad, motion) stands down there.
+bool aims(int port);
+// The white border's thickness in pixels on a screen `screenHeight` high, 0
+// for none: only while the setting is on, its thread runs, and a light gun
+// game runs on that player's port (not turned 90 degrees). Any thread.
+int borderBand(int screenHeight);
+// Where the game's picture went inside the border this frame (the render
+// thread, vulkan_context.cpp): the tracker is made for its shape.
+void notePicture(int width, int height, int band);
+
+// What the status page shows (Settings, Controls, Sinden Lightgun status):
+// the last picture tracked and what was found in it. Kept by aimFrame and by
+// watchFrame.
+struct AimView
+{
+	uint64_t picture = 0;		// the camera's picture number (0: none yet)
+	double at = -1;				// now() when it was tracked
+	int cameraWidth = 0, cameraHeight = 0;
+	// The picture made small: up to Thumb x (Thumb * 3 / 4) cells of brightness.
+	static constexpr int Thumb = 64;
+	uint8_t thumb[Thumb * Thumb * 3 / 4] = {};
+	int thumbW = 0, thumbH = 0;
+	bool found = false, offScreen = true;
+	float x = 0, y = 0;			// the aim, -1 to 1 across the picture inside the border
+	float rawX = 0, rawY = 0;	// the same before the title's own calibration
+	float quality = 0, borderLevel = 0;
+	float corners[4][2] = {};	// the picture's corners in the camera's pixels
+	int seen = 0, foundIn = 0;	// pictures in the last two seconds, the screen found in how many
+	int gameX = -1, gameY = -1;	// where that put the game's gun (640 x 480), -1 when not aimed
+};
+const AimView& aimView();
+// For the status page while no light gun game runs: the newest picture
+// through the tracker, for the view only (nothing is aimed).
+void watchFrame();
+
 }

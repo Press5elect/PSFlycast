@@ -21,6 +21,8 @@
 #             ../deps-src/ffmpeg-n9.0.3) and the PC's ffmpeg, else that part says NOT RUN
 #   sinden    the Sinden Lightgun's tracker (ps5_sinden_track.cpp) on drawn camera frames, under
 #             ASan and UBSan, then optimised (about a minute and a half)
+#   sinden-aim  the Sinden Lightgun's aim (ps5_sinden_map.h): the border's room, the aim into the
+#             game's 640 x 480, the buttons, and a drawn screen through the tracker, ASan, UBSan
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 work=${1:-$here/../../../build-pc-tests}
@@ -46,6 +48,7 @@ run smb bash "$here/smb/run.sh" "$work/smb"
 run crash bash "$here/crash/run.sh" "$work/crash"
 run sinden-usb bash "$here/sinden-usb/run.sh" "$work/sinden-usb"
 run sinden bash "$here/sinden/run.sh" "$work/sinden"
+run sinden-aim bash "$here/sinden-aim/run.sh" "$work/sinden-aim"
 if ((${#failed[@]})); then
 	echo "FAILED: ${failed[*]}"
 	exit 1

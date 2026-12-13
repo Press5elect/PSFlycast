@@ -20,6 +20,7 @@
 extern "C" int __real_clock_gettime(clockid_t clock, struct timespec *now);
 #include "ps5_diag.h"
 #include "ps5_frontend.h"
+#include "ps5_sinden.h"
 #include "input/mouse.h"
 #include "emulator.h"
 #include "input/gamepad_device.h"
@@ -608,7 +609,8 @@ public:
 		const int port = maple_port();
 		const bool gunGame = ::settings.input.lightgunGame
 				|| (::settings.platform.isConsole() && port >= 0 && port < 4 && config::MapleMainDevices[port] == MDT_LightGun);
-		if (LightGunAim == AimStick || port < 0 || port >= 4 || !gunGame || moveAiming(port))
+		if (LightGunAim == AimStick || port < 0 || port >= 4 || !gunGame || moveAiming(port)
+				|| ps5::sinden::aims(port))
 		{
 			aiming = false;
 			return;
@@ -1802,6 +1804,8 @@ void poll()
 	twinStickLayout();
 	// PlayStation Move controllers through Move Management (off unless turned on).
 	pollMove();
+	// The Sinden Lightgun's aim and buttons (ps5_sinden_aim.cpp): nothing while its setting is off.
+	ps5::sinden::aimFrame();
 	// The touch pad's press closes the menu from within feed (EMU_BTN_MENU).
 	watchMenu();
 }

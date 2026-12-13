@@ -72,6 +72,8 @@ target_sources(${PROJECT_NAME} PRIVATE
 	shell/ps5/ps5_sinden_mjpeg.cpp
 	shell/ps5/ps5_sinden_track.cpp
 	shell/ps5/ps5_sinden_track.h
+	shell/ps5/ps5_sinden_aim.cpp
+	shell/ps5/ps5_sinden_map.h
 	shell/ps5/ps5_vmu.h
 	shell/ps5/ps5_usbinput.cpp
 	shell/ps5/ps5_texdump.cpp

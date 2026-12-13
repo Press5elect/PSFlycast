@@ -135,6 +135,14 @@ void loadOptions(const std::string& dir)
 			currentOptions.usb = value != 0;
 		else if (!strcmp(key, "disc_drive"))
 			currentOptions.discDrive = value != 0;
+		else if (!strcmp(key, "sinden"))
+			currentOptions.sinden = std::clamp(value, 0, 2);
+		else if (!strcmp(key, "sinden_border"))
+			currentOptions.sindenBorder = std::clamp(value, 1, 8);
+		else if (!strcmp(key, "sinden_offset_x"))
+			currentOptions.sindenOffsetX = std::clamp(value, -2000, 2000);
+		else if (!strcmp(key, "sinden_offset_y"))
+			currentOptions.sindenOffsetY = std::clamp(value, -2000, 2000);
 		else if (!strcmp(key, "disc_speed"))
 			currentOptions.discSpeed = std::clamp(value, 0, 2);
 		else if (!strcmp(key, "ram_cache"))
@@ -365,7 +373,8 @@ void saveOptions()
 			"show_hidden = %d\nrewind = %d\nsplash_last = %d\nui_scale = %d\nhigh_contrast = %d\ncolour_blind = %d\n"
 			"disc_drive = %d\ndisc_speed = %d\nthreaded_recording = %d\ngpu_wait_spin_us = %d\ngpu_wait_sleep_us = %d\n"
 			"short_queue = %d\nnet_buffers = %d\nlogs = %d\nlog_place = %d\nlog_sync = %d\n"
-			"menu_vibration = %d\ncircle_confirms = %d\nstart_page = %d\nclassic_ui = %d\n",
+			"menu_vibration = %d\ncircle_confirms = %d\nstart_page = %d\nclassic_ui = %d\n"
+			"sinden = %d\nsinden_border = %d\nsinden_offset_x = %d\nsinden_offset_y = %d\n",
 			currentOptions.view, (int)currentOptions.covers, (int)currentOptions.usb, (int)currentOptions.ramCache,
 			currentOptions.source, currentOptions.defaults, (int)currentOptions.hz120, (int)currentOptions.groupDiscs,
 			currentOptions.skin, currentOptions.accent, currentOptions.backdrop, currentOptions.motion,
@@ -377,7 +386,8 @@ void saveOptions()
 			currentOptions.discSpeed, (int)currentOptions.threadedRecording, currentOptions.gpuWaitSpinUs,
 			currentOptions.gpuWaitSleepUs, (int)currentOptions.shortQueue, (int)currentOptions.netBuffers,
 			(int)currentOptions.logs, currentOptions.logPlace, currentOptions.logSync,
-			(int)currentOptions.menuVibration, (int)currentOptions.circleConfirms, currentOptions.startPage, (int)currentOptions.classicUi);
+			(int)currentOptions.menuVibration, (int)currentOptions.circleConfirms, currentOptions.startPage, (int)currentOptions.classicUi,
+			currentOptions.sinden, currentOptions.sindenBorder, currentOptions.sindenOffsetX, currentOptions.sindenOffsetY);
 	// The quick menu's arrangement: only the kinds that were moved or hidden.
 	int used = length;
 	for (int kind = 0; kind < Options::QuickKinds && used > 0 && used < (int)sizeof(text); kind++)
@@ -800,7 +810,8 @@ int main(int argc, char *argv[])
 	// The system's modules for a USB keyboard and mouse and for the keyboard on
 	// the screen, while the sandbox's paths are still this process's.
 	ps5::usb::preload();
-	if (ps5::options().usb || ps5::options().discDrive)
+	// The Sinden Lightgun reads its USB devices out of the sandbox too (ps5_sinden.cpp).
+	if (ps5::options().usb || ps5::options().discDrive || ps5::options().sinden != 0)
 	{
 		// Before any other thread exists, as the helper's protocol asks.
 		const unsigned status = ps5::elevateFilesystem("/app0/sandbox-elevator.elf");
@@ -897,8 +908,10 @@ int main(int argc, char *argv[])
 			ps5::diag::notify("PSFlyCast: USB drives need elfldr running (port 9021). Continuing without them.");
 	}
 	// The Sinden Lightgun's thread (ps5_sinden.h), before the disc drive's watcher, which then
-	// leaves the gun's USB devices alone: data/sinden.txt asks for it (a test).
-	ps5::sinden::startIfAsked();
+	// leaves the gun's USB devices alone: its setting (Settings, Controls), or data/sinden.txt
+	// (a test: "find", "usbd" or "ugen"), which says how and wins. Off: nothing of it runs.
+	if (!ps5::sinden::startIfAsked() && ps5::options().sinden != 0)
+		ps5::sinden::start();
 	ps5::disc::start();
 	ps5::smb::loadConfig();
 	// A folder on a network share is listed through the share's own storage (ps5_smb.cpp).

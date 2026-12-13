@@ -149,6 +149,14 @@ struct Options
 	static constexpr int Pins = 8;
 	int pins[Pins] = { 0, 0, 0, 0, 0, 0, 0, 0 };
 	bool usbInput = true;		// a USB keyboard and mouse are the Dreamcast's
+	// The Sinden Lightgun (docs/dev/sinden-lightgun.md; never run on a console with a gun yet): the
+	// player whose light gun it aims (0 none, 1 player 1, 2 player 2; leaves the sandbox at start,
+	// read from the next start), the white border drawn round the game's picture for its camera to
+	// find (per cent of the screen's height), and the title's own calibration, added to the gun's
+	// own: ten-thousandths of the picture's width and height, positive to the right and down.
+	int sinden = 0;
+	int sindenBorder = 3;
+	int sindenOffsetX = 0, sindenOffsetY = 0;
 	bool vrr = true;			// ask the display for variable refresh (from the next start)
 	bool updateCheck = true;	// a release's build asks GitHub for a newer one as it starts
 	// The graphics driver (Settings > System, PlayStation 5; Crux2's lessons):

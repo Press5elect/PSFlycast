@@ -152,6 +152,8 @@ static void CheckImGuiResult(VkResult err)
 #include "ps5_framegen.h"
 #include "ps5_hdr.h"
 #include "ps5_aa.h"
+#include "ps5_sinden.h"
+#include "ps5_sinden_map.h"
 #include <cerrno>
 #define PS5_MARK(...) ps5::diag::mark(__VA_ARGS__)
 
@@ -1526,6 +1528,25 @@ void VulkanContext::Present() noexcept
 		}
 }
 
+#ifdef USE_PS5
+// The game's picture on the screen (getWindowboxDimensions), made smaller where the Sinden
+// Lightgun's white border is to go round it (ps5_sinden_aim.cpp; 0 while its setting is off, so
+// nothing changes then): the border's thickness in pixels, 0 for none.
+static int ps5PictureBox(int width, int height, float aspectRatio, int& dx, int& dy)
+{
+	getWindowboxDimensions(width, height, aspectRatio, dx, dy, config::Rotate90);
+	const int band = config::Rotate90 ? 0 : ps5::sinden::borderBand(height);
+	if (band > 0)
+	{
+		const ps5::sinden::map::Rect r = ps5::sinden::map::fit(width, height,
+				ps5::sinden::map::Rect{ dx, dy, width - dx * 2, height - dy * 2 }, band);
+		dx = r.x;
+		dy = r.y;
+	}
+	return band;
+}
+#endif
+
 void VulkanContext::DrawFrame(vk::ImageView imageView, const vk::Extent2D& extent, float aspectRatio)
 {
 	QuadVertex vtx[4] {
@@ -1537,6 +1558,13 @@ void VulkanContext::DrawFrame(vk::ImageView imageView, const vk::Extent2D& exten
 	float shiftX, shiftY;
 	getVideoShift(shiftX, shiftY);
 #ifdef USE_PS5
+	int dx = 0;
+	int dy = 0;
+	const int sindenBand = ps5PictureBox(width, height, aspectRatio, dx, dy);
+	if (sindenBand > 0)
+		// The Sinden Lightgun's border is the picture's edge to its camera: the picture stays put inside it.
+		shiftX = shiftY = 0.f;
+	else
 	{
 		// OLED care: the picture moves a few pixels in a slow loop (ps5_fsr.cpp).
 		int ox, oy, bx = 0, by = 0;
@@ -1559,14 +1587,30 @@ void VulkanContext::DrawFrame(vk::ImageView imageView, const vk::Extent2D& exten
 	static const float scopeColor[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
 	CommandBufferDebugScope _(commandBuffer, "DrawFrame", scopeColor);
 
+#ifndef USE_PS5
 	int dx = 0;
 	int dy = 0;
 	getWindowboxDimensions(width, height, aspectRatio, dx, dy, config::Rotate90);
-#ifdef USE_PS5
+#else
 	// What fills the bars beside the picture (ps5_border.cpp).
 	if ((dx > 0 || dy > 0) && !config::Rotate90)
 		ps5::border::draw(commandBuffer, *renderPass, width, height,
 				vk::Rect2D(vk::Offset2D(dx, dy), vk::Extent2D(width - dx * 2, height - dy * 2)));
+	if (sindenBand > 0)
+	{
+		// The Sinden Lightgun's border: plain white just outside the picture, for its camera to find.
+		const int pw = (int)width - dx * 2, ph = (int)height - dy * 2, b = sindenBand;
+		const vk::ClearAttachment white(vk::ImageAspectFlagBits::eColor, 0,
+				vk::ClearValue(vk::ClearColorValue(std::array<float, 4>{ 1.f, 1.f, 1.f, 1.f })));
+		const std::array<vk::ClearRect, 4> sides = {
+			vk::ClearRect(vk::Rect2D(vk::Offset2D(dx - b, dy - b), vk::Extent2D(pw + 2 * b, b)), 0, 1),
+			vk::ClearRect(vk::Rect2D(vk::Offset2D(dx - b, dy + ph), vk::Extent2D(pw + 2 * b, b)), 0, 1),
+			vk::ClearRect(vk::Rect2D(vk::Offset2D(dx - b, dy), vk::Extent2D(b, ph)), 0, 1),
+			vk::ClearRect(vk::Rect2D(vk::Offset2D(dx + pw, dy), vk::Extent2D(b, ph)), 0, 1),
+		};
+		commandBuffer.clearAttachments(white, sides);
+		ps5::sinden::notePicture(pw, ph, b);
+	}
 	// The picture upscaled by FSR, where there is one of this frame (ps5_fsr.cpp).
 	const bool byFsr = ps5::fsr::present(commandBuffer, imageView, extent, *renderPass,
 			vk::Rect2D(vk::Offset2D(dx, dy), vk::Extent2D(width - dx * 2, height - dy * 2)),
@@ -1739,7 +1783,7 @@ void VulkanContext::PresentFrame(vk::Image image, vk::ImageView imageView, const
 				// FSR upscales the picture in a render pass of its own, before this one; SSAA's
 				// down-sampling and SMAA first (ps5_aa.cpp), which hand on a picture of their own.
 				int dx = 0, dy = 0;
-				getWindowboxDimensions(width, height, aspectRatio, dx, dy, config::Rotate90);
+				ps5PictureBox(width, height, aspectRatio, dx, dy);
 				const vk::Rect2D region(vk::Offset2D(dx, dy), vk::Extent2D(width - dx * 2, height - dy * 2));
 				const bool fresh = (bool)image || shown != imageView;
 				shown = ps5::aa::apply(GetCurrentCommandBuffer(), fresh, shown, shownExtent, region);
