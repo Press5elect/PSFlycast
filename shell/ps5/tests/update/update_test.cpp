@@ -645,6 +645,51 @@ void testGoBackCut()
 	CHECK(cuts >= 15);
 	CHECK(backs >= 1);
 	printf("  a going back cut at each of its %d changes, then started\n", cuts);
+
+	// The start that puts a going back cut short right again, itself cut at each of its changes:
+	// at no point is a file of the title missing, and the next start finishes it.
+	int recoveries = 0;
+	for (int n = 1; n < 200; n++)
+	{
+		bool goneBack = false;
+		for (int m = 1; m < 100; m++)
+		{
+			scene = "going back cut before change " + std::to_string(n) + ", its recovery before " + std::to_string(m);
+			updatedOnce();
+			up::test::cutBefore(n);
+			up::goBack();
+			waitIdle();
+			if (!up::test::wasCutShort())
+			{
+				up::test::cutBefore(0);
+				goneBack = true;
+				break;
+			}
+			up::test::cutBefore(m);
+			start();
+			const bool recoveryCut = up::test::wasCutShort();
+			up::test::cutBefore(0);
+			if (!recoveryCut)
+				break;
+			recoveries++;
+			// Every file of the title is there, of one build or the other.
+			for (const auto& [name, data] : v100.files)
+			{
+				const std::string now = readFile(root + name);
+				CHECK(exists(root + name));
+				CHECK(now == data || now == v110.files.at(name));
+			}
+			start();
+			CHECK(!exists(root + "update"));
+			CHECK(titleIs(v110));
+			CHECK(up::status().previous == "v1.0.0 (build 10)");
+		}
+		if (goneBack)
+			break;
+	}
+	scene = "going back recoveries cut";
+	CHECK(recoveries >= 10);
+	printf("  the recovery of a going back cut at each of its %d changes, then started\n", recoveries);
 }
 
 void testRefused()

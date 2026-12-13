@@ -484,6 +484,27 @@ void removeTree(const std::string& path)
 	rmdir(path.c_str());
 }
 
+bool copyFile(const std::string& from, const std::string& to);
+
+#ifdef PS5_UPDATE_TEST
+// The test's: which build runs ("" and 0: this source's), the bytes free on the drive (-2: asked
+// of the drive), and a power cut before the folder's change number `cutAt` (0: none).
+std::string testVersion;
+int testBuildNumber = 0;
+int64_t testFree = -2;
+int cutAt = 0, changes = 0;
+bool wasCut = false;
+bool cut()
+{
+	if (cutAt > 0 && ++changes >= cutAt)
+		wasCut = true;
+	return wasCut;
+}
+#else
+constexpr bool wasCut = false;
+constexpr bool cut() { return false; }
+#endif
+
 // An update that was stopped while its files were being put in place (the title closed, the power
 // lost): some new files are in the title's folder, and this version's copies of them are in
 // `old`. Each is put back over the new one, so that the title is whole again, of one version
@@ -520,15 +541,21 @@ int restoreFrom(const std::string& old, const std::string& root, const std::stri
 		else
 		{
 			// A going back's: the title's file is the kept build's when it is no longer in kept/.
-			// Should it not go back there, this version's is still put over it (the title whole
-			// comes first; the kept build is then incomplete, and not offered).
+			// It goes back there as a copy, and this version's is then renamed over it, so that the
+			// title never lacks the file (libkernel gives a title no link()). Should it not go back
+			// there, this version's is still put over it (the title whole comes first; the kept
+			// build is then incomplete, and not offered).
 			if (!kept.empty() && exists(root + file) && !exists(kept + file))
 			{
+				if (cut())
+					return count;
 				makeFoldersFor(kept, file);
-				if (rename((root + file).c_str(), (kept + file).c_str()) != 0)
+				if (!copyFile(root + file, kept + file))
 					diag::mark("update: %s: returning the kept build's to .previous failed: %s (errno %d)", file.c_str(),
 							strerror(errno), errno);
 			}
+			if (cut())
+				return count;
 			if (rename((old + file).c_str(), (root + file).c_str()) == 0)
 				count++;
 			else
@@ -728,25 +755,6 @@ bool copyFile(const std::string& from, const std::string& to)
 	return true;
 }
 
-#ifdef PS5_UPDATE_TEST
-// The test's: which build runs ("" and 0: this source's), the bytes free on the drive (-2: asked
-// of the drive), and a power cut before the folder's change number `cutAt` (0: none).
-std::string testVersion;
-int testBuildNumber = 0;
-int64_t testFree = -2;
-int cutAt = 0, changes = 0;
-bool wasCut = false;
-bool cut()
-{
-	if (cutAt > 0 && ++changes >= cutAt)
-		wasCut = true;
-	return wasCut;
-}
-#else
-constexpr bool wasCut = false;
-constexpr bool cut() { return false; }
-#endif
-
 const char *versionNumber()
 {
 #ifdef PS5_UPDATE_TEST
@@ -886,9 +894,10 @@ bool swapIn(const std::string& root, const std::string& staging, const std::stri
 		const std::string target = root + it->file;
 		if (it->removed || it->hadOld)
 		{
-			// A going back's file goes back to where it was kept (should that fail, the copy is
-			// still put over it: the title whole comes first).
-			if (returnStaged && !it->removed && rename(target.c_str(), (staging + it->file).c_str()) != 0)
+			// A going back's file goes back to where it was kept, as a copy, before this version's
+			// is renamed over it (should that fail, the copy is still put over it: the title whole
+			// comes first).
+			if (returnStaged && !it->removed && !copyFile(target, staging + it->file))
 				diag::mark("update: %s: returning the kept one failed: %s (errno %d)", it->file.c_str(), strerror(errno), errno);
 			// The copy over the new one, in one step.
 			if (rename((old + it->file).c_str(), target.c_str()) != 0)
@@ -1609,6 +1618,8 @@ void init()
 			unlink((work + "installed.txt").c_str());
 			int failed = 0;
 			const int back = restoreFrom(work + "old/", rootDir, "", failed, goingBack ? keptDir() + "files/" : "");
+			if (wasCut)
+				return;		// the test's power cut: the next start finds the folder as it is
 			diag::mark("update: %s was stopped while its files were put in place: %d of this version's files put back%s",
 					goingBack ? "going back to the kept version" : "an update",
 					back, failed == 0 ? "" : "; some could NOT be (see the lines above): copy the release's ZIP over the title's folder");
