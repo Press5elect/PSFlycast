@@ -209,7 +209,7 @@ row("rend.FixUpscaleBleedingEdge", "toggle", "X", "Fix Upscale Bleeding Edge",
     "(MVC2, CVS, KOF, etc.)", "F", was="Fix edge bleeding in upscaled pictures", flags="g", demo=1)
 row("rend.ScaleVertexPosition", "toggle", "X", "Scale Vertex Position",
     "Helps with texture corruption and depth issues on AMD and Mali GPUs. Can also help other GPUs in some cases.", "F",
-    was="Native depth interpolation", flags="g", demo=1)
+    was="Scale vertex position", flags="g", demo=1)
 
 section("Game Patches")
 row("ps5.patch.60fps", "toggle", "M", "60 FPS Patch",

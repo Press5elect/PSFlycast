@@ -1006,7 +1006,7 @@ int main(int argc, char *argv[])
 		SaveSettings();
 		ps5::options().defaults = 1;
 		ps5::saveOptions();
-		ps5::diag::mark("settings: native depth interpolation turned on (this console's graphics chip needs it)");
+		ps5::diag::mark("settings: scale vertex position (native depth interpolation) turned on (this console's graphics chip needs it)");
 	}
 	if (ps5::options().defaults < 2)
 	{

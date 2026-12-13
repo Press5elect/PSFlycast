@@ -538,7 +538,7 @@ void describeStart(const std::string& path, const std::string& id)
 			config::RendererType == RenderType::Vulkan_OIT ? "per-pixel" : config::PerStripSorting ? "per-strip" : "per-triangle",
 			(int)config::RenderResolution, (int)config::Cable, (int)config::Region, (int)config::Broadcast,
 			config::DynarecEnabled ? "on" : "off");
-	ps5::diag::mark("game: native depth %s, framebuffer emulation %s, rendered textures to VRAM %s, mipmaps %s,"
+	ps5::diag::mark("game: scale vertex position %s, framebuffer emulation %s, rendered textures to VRAM %s, mipmaps %s,"
 			" fast disc loading %s, own options %s",
 			config::ScaleVertexPos ? "on" : "off", config::EmulateFramebuffer ? "on" : "off",
 			config::RenderToTextureBuffer ? "on" : "off", config::UseMipmaps ? "on" : "off",

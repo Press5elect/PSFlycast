@@ -29,7 +29,8 @@ Dump textures to
 Skip changing textures
 Mipmaps
 Automatic frame skipping
-Native depth interpolation
+# Native depth interpolation: renamed by Flycast (dev 003a77fb0), the same setting
+Scale vertex position
 Full framebuffer emulation
 Copy rendered textures to VRAM
 Delay frame swapping

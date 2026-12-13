@@ -3654,6 +3654,15 @@ std::string oddValue(const GameOption& option, int value)
 	return std::to_string(value);
 }
 
+// An option Flycast renamed: a game's value under the old key still counts (Flycast reads it
+// when the new one is missing), and is cleared or replaced with it.
+const char *oldKeyOf(const char *key)
+{
+	if (key != nullptr && !strcmp(key, "config.rend.ScaleVertexPosition"))
+		return "config.rend.NativeDepthInterpolation";
+	return nullptr;
+}
+
 // Which choice a game has for an option; -1 when it follows the Settings.
 int gameOptionChoice(const std::string& id, const GameOption& option)
 {
@@ -3675,9 +3684,14 @@ int gameOptionChoice(const std::string& id, const GameOption& option)
 		}
 		return own ? comboOf(option, values) : -1;
 	}
-	if (std::find(entries.begin(), entries.end(), option.key) == entries.end())
-		return -1;
-	return choiceOf(option, option.isBool ? (config::loadBool(id, option.key, false) ? 1 : 0) : config::loadInt(id, option.key, 0));
+	const char *key = option.key;
+	if (std::find(entries.begin(), entries.end(), key) == entries.end())
+	{
+		key = oldKeyOf(option.key);
+		if (key == nullptr || std::find(entries.begin(), entries.end(), key) == entries.end())
+			return -1;
+	}
+	return choiceOf(option, option.isBool ? (config::loadBool(id, key, false) ? 1 : 0) : config::loadInt(id, key, 0));
 }
 
 // A game's own value for an option, gone: it follows the Settings again.
@@ -3686,7 +3700,11 @@ void clearGameOption(const std::string& id, const GameOption& option)
 	for (const GameOption::Part& part : option.parts)
 		config::deleteEntry(id, part.key);
 	if (option.parts.empty())
+	{
 		config::deleteEntry(id, option.key);
+		if (const char *old = oldKeyOf(option.key))
+			config::deleteEntry(id, old);
+	}
 }
 
 void setGameOptionChoice(const std::string& id, const GameOption& option, int choice)
@@ -3708,6 +3726,8 @@ void setGameOptionChoice(const std::string& id, const GameOption& option, int ch
 		}
 		return;
 	}
+	if (const char *old = oldKeyOf(option.key))
+		config::deleteEntry(id, old);
 	if (choice < 0)
 		config::deleteEntry(id, option.key);
 	else if (option.isBool)
