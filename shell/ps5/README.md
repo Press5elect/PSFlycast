@@ -74,6 +74,9 @@ Added:
   kept, checked file by file, and put back the same safe way an update is installed.
 - **Achievements as the console's trophy notifications**, with the badge, the points and the
   trophy sound (Settings > Achievements > Use System Trophy Notifications).
+- **The Sinden Lightgun** (from PSSwanStation; untested with a gun): read over USB by the console
+  itself, aimed from its camera's picture with a white border round the game, in the Dreamcast,
+  NAOMI and Atomiswave light gun games (Settings > Controls > Sinden Lightgun; off by default).
 
 Changed:
 
@@ -81,6 +84,9 @@ Changed:
   patches, and Mesa main of 20 November with 20 later fixes (OGBox's); a failed allocation waits
   for the GPU without a time limit. The first games after the update compile their shaders again.
 - **mbedTLS 3.6.8** (a security release), **FFmpeg n9.0.3** and **libsmb2** of 8 December.
+- **Flycast** of 12 December: Native depth interpolation is now **Scale vertex position** (the same
+  setting, still on by default; a game's own value kept), faster Atomiswave decryption, arcade
+  sticks' triggers detected the same way every time.
 - **The press that closes the menu** (Cross on Resume, OPTIONS, the touch pad) no longer reaches the
   game: a button held then counts only once it is pressed again.
 - **The boot log** has the display's waits every 10 s of a game, the memory given back after each
@@ -110,6 +116,17 @@ Fixed:
   achievement unlocks are no longer lost when PSFlyCast closes while they are sent again.
 - **USB:** a port is no longer reset (it could be extended storage's); a scratched disc is no longer
   read again and again; a reconnected pad gets its rumble, motion and light bar back.
+- **Going back to the build before** stopped part way, or on a nearly full drive, no longer loses a
+  file of either build; installing the running build again repairs it instead of undoing itself.
+- **The press that closes the menu** with the touch pad or OPTIONS, and buttons given to the mouse,
+  the keyboard, the sticks or a Move, are held back too.
+- **A game started from a USB disc drive** no longer waits for the library's look at the disc, and
+  the drive is closed by it first; blocks that failed once are read ahead once more.
+- **Covers** cut short on the way no longer move every download to plain HTTP; **achievement
+  unlocks** not sent are tried a few at a time and kept for at least a week.
+- **Notifications** shown by Flycast when the console refuses them, or the queue is full.
+- **Controller layouts** saved for a USB keyboard or mouse with the interface in another language
+  are found again.
 - **Smaller fixes:** long Japanese names cut between characters, a library rebuilt when a drive
   with as many games is swapped, two mods of the same name, the network settings written whole,
   names a share lists checked, the speed figure after a state load.
