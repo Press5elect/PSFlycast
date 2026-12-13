@@ -257,9 +257,11 @@ struct Http
 	// then has libSceHttp2's code. `seconds` is the whole request's limit.
 	int lastError = 0;
 
-	int get(const std::string& url, std::vector<uint8_t>& out, unsigned seconds = 20)
+	// `resetEnds`: for the caller that checks the body is whole (tls::request; the console's own
+	// client takes no such reset as an end).
+	int get(const std::string& url, std::vector<uint8_t>& out, unsigned seconds = 20, bool resetEnds = false)
 	{
-		return request("GET", url, {}, nullptr, 0, out, seconds, false);
+		return request("GET", url, {}, nullptr, 0, out, seconds, false, resetEnds);
 	}
 
 	// Any request: its method, the headers to send with it, and for a POST
@@ -267,14 +269,14 @@ struct Http
 	// anyStatus for every status (a service that says what was wrong there).
 	int request(const char *method, const std::string& url,
 			const std::vector<std::pair<std::string, std::string>>& headers, const void *body, size_t bodySize,
-			std::vector<uint8_t>& out, unsigned seconds, bool anyStatus)
+			std::vector<uint8_t>& out, unsigned seconds, bool anyStatus, bool resetEnds = false)
 	{
 		out.clear();
 		lastError = 0;
 		if (!init() && !ownTls)
 			return -1;
 		if (ownTls)
-			return ownRequest(method, url, headers, body, bodySize, out, seconds, anyStatus);
+			return ownRequest(method, url, headers, body, bodySize, out, seconds, anyStatus, resetEnds);
 		const int request = sceHttp2CreateRequestWithURL(templateId, method, url.c_str(), bodySize);
 		if (request < 0)
 		{
@@ -310,7 +312,7 @@ struct Http
 				// Outside the sandbox: the title's own TLS, for this request and every one after it.
 				sceHttp2DeleteRequest(request);
 				useOwnTls("the console's client refused a certificate");
-				return ownRequest(method, url, headers, body, bodySize, out, seconds, anyStatus);
+				return ownRequest(method, url, headers, body, bodySize, out, seconds, anyStatus, resetEnds);
 			}
 			status = -1;
 		}
@@ -432,10 +434,10 @@ struct Http
 	// The same through the title's own TLS.
 	int ownRequest(const char *method, const std::string& url,
 			const std::vector<std::pair<std::string, std::string>>& headers, const void *body, size_t bodySize,
-			std::vector<uint8_t>& out, unsigned seconds, bool anyStatus)
+			std::vector<uint8_t>& out, unsigned seconds, bool anyStatus, bool resetEnds)
 	{
 		std::string why;
-		const int status = tls::request(method, url, headers, body, bodySize, out, seconds, anyStatus, &why);
+		const int status = tls::request(method, url, headers, body, bodySize, out, seconds, anyStatus, &why, resetEnds);
 		if (status < 0)
 		{
 			lastError = -1;
@@ -448,7 +450,9 @@ struct Http
 	int ownDownload(const std::string& url, const std::string& file, const std::function<bool(uint64_t)>& progress)
 	{
 		std::string why;
-		const int status = tls::download(url, file, progress, &why);
+		// A reset may end a body that runs to the close: the one caller (ps5::net::download, the
+		// updater's ZIP) checks its size and SHA-256.
+		const int status = tls::download(url, file, progress, &why, true);
 		if (status != 200 && status != -2)
 		{
 			lastError = -1;
@@ -577,10 +581,10 @@ struct Outcome
 };
 thread_local Outcome last;
 
-int get(const std::string& url, std::vector<uint8_t>& out, unsigned seconds = 20)
+int get(const std::string& url, std::vector<uint8_t>& out, unsigned seconds = 20, bool resetEnds = false)
 {
 	std::lock_guard<std::mutex> lock(httpMutex);
-	const int status = client.get(url, out, seconds);
+	const int status = client.get(url, out, seconds, resetEnds);
 	last = { client.lastError, client.noNetwork, client.ok };
 	return status;
 }
@@ -655,7 +659,8 @@ int download(const Source& source, const char *folder, const std::string& base, 
 	for (const std::string& name : only != nullptr ? *only : namesFor(base))
 	{
 		std::string url = std::string(source.baseUrl) + folder + urlEncode(thumbnailName(name)) + ".png";
-		int status = get(url, data);
+		// A reset may end the body: a picture is kept only when whole (isWhole).
+		int status = get(url, data, 20, true);
 		// A regional duplicate is a link in the collection: its body is the
 		// name of the picture it stands for.
 		if (source.links && status == 200 && !isImage(data) && data.size() < 512)
@@ -666,7 +671,7 @@ int download(const Source& source, const char *folder, const std::string& base, 
 			if (target.size() > 4 && target.find('/') == std::string::npos)
 			{
 				url = std::string(source.baseUrl) + folder + urlEncode(target);
-				status = get(url, data);
+				status = get(url, data, 20, true);
 			}
 		}
 		if (status == 200 && isWhole(data))

@@ -37,12 +37,15 @@ void setUserAgent(const std::string& agent);
 // One request. The answer's body goes to `out`: for a 2xx status up to 8 MiB,
 // for any other only when anyStatus (a service's reason), up to 64 KiB. The
 // status, or -1 with `why` set when no answer came. `seconds` limits the whole of it.
+// `resetEnds`: an answer with neither a length nor chunks, which the server resets after part of
+// its body, ends there instead of failing: only for a caller that checks the body is whole (a
+// picture's end, a size and a checksum); for the others such a reset is an error.
 int request(const char *method, const std::string& url, const std::vector<std::pair<std::string, std::string>>& headers,
 		const void *body, size_t bodySize, std::vector<uint8_t>& out, unsigned seconds, bool anyStatus,
-		std::string *why = nullptr);
+		std::string *why = nullptr, bool resetEnds = false);
 // A GET written to `file` as it arrives (anything but 200 leaves no file).
 // `progress` is told how much has arrived and stops it by answering false.
-// The status, -1 when it failed, -2 when progress stopped it.
+// The status, -1 when it failed, -2 when progress stopped it. `resetEnds` as for request.
 int download(const std::string& url, const std::string& file, const std::function<bool(uint64_t done)>& progress,
-		std::string *why = nullptr);
+		std::string *why = nullptr, bool resetEnds = false);
 }

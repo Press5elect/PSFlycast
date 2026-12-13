@@ -667,9 +667,12 @@ std::string resolveLocation(const Url& from, const std::string& location)
 
 // Makes the request, following redirects; `body` is given the answer's body
 // in pieces and stops it by answering false. The final status, or -1.
+// `resetEnds`: a reset ends a body that runs to the close (see below), for a caller that checks
+// what it got is whole; without it such a reset is an error.
 int request(const char *startMethod, const std::string& start, const std::vector<std::pair<std::string, std::string>>& headers,
 		const void *payload, size_t payloadSize, unsigned seconds, bool wholeTime, uint64_t *announced,
-		const std::function<bool(int status, const unsigned char *data, size_t length)>& body, std::string& why)
+		const std::function<bool(int status, const unsigned char *data, size_t length)>& body, std::string& why,
+		bool resetEnds)
 {
 	std::string current = start;
 	std::string method = startMethod;
@@ -868,8 +871,9 @@ int request(const char *startMethod, const std::string& start, const std::vector
 		while (left > 0)
 		{
 			// Neither a length nor chunks: the close ends it, and so does a reset once some of
-			// the body came (a server that resets as it closes). With a length, a reset is an error.
-			connection.resetEnds(length < 0 && some);
+			// the body came (a server that resets as it closes), when the caller checks that what
+			// came is whole (resetEnds: the update's ZIP, a cover). With a length, a reset is an error.
+			connection.resetEnds(resetEnds && length < 0 && some);
 			const int n = connection.read(block, (size_t)std::min<uint64_t>(left, sizeof(block)), why);
 			if (n < 0)
 				return -1;
@@ -914,7 +918,8 @@ void setLog(void (*log)(const char *message))
 }
 
 int request(const char *method, const std::string& url, const std::vector<std::pair<std::string, std::string>>& headers,
-		const void *body, size_t bodySize, std::vector<uint8_t>& out, unsigned seconds, bool anyStatus, std::string *why)
+		const void *body, size_t bodySize, std::vector<uint8_t>& out, unsigned seconds, bool anyStatus, std::string *why,
+		bool resetEnds)
 {
 	std::lock_guard<std::mutex> lock(mutex);
 	out.clear();
@@ -936,7 +941,7 @@ int request(const char *method, const std::string& url, const std::vector<std::p
 				out.insert(out.end(), data, data + length);
 				return true;
 			},
-			reason);
+			reason, resetEnds);
 	if (tooLarge)
 	{
 		reason = "the answer is larger than " + std::to_string(limit) + " bytes";
@@ -955,7 +960,7 @@ int request(const char *method, const std::string& url, const std::vector<std::p
 }
 
 int download(const std::string& url, const std::string& path, const std::function<bool(uint64_t done)>& progress,
-		std::string *why)
+		std::string *why, bool resetEnds)
 {
 	std::lock_guard<std::mutex> lock(mutex);
 	std::string reason;
@@ -1002,7 +1007,7 @@ int download(const std::string& url, const std::string& path, const std::functio
 				}
 				return true;
 			},
-			reason);
+			reason, resetEnds);
 	if (file == nullptr && status == 200 && ok)
 		file = fopen(path.c_str(), "wb");	// an empty answer
 	if (file != nullptr)

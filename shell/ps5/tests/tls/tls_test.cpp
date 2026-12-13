@@ -91,13 +91,13 @@ struct Answer
 };
 
 Answer ask(const std::string& url, const char *method = "GET", const std::string& payload = "", bool anyStatus = false,
-		std::vector<std::pair<std::string, std::string>> headers = {})
+		std::vector<std::pair<std::string, std::string>> headers = {}, bool resetEnds = false)
 {
 	Answer a;
 	std::vector<uint8_t> out;
 	const auto began = std::chrono::steady_clock::now();
 	a.status = ps5::tls::request(method, url, headers, payload.empty() ? nullptr : payload.data(), payload.size(), out,
-			8, anyStatus, &a.why);
+			8, anyStatus, &a.why, resetEnds);
 	a.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
 	a.body.assign(out.begin(), out.end());
 	return a;
@@ -187,16 +187,26 @@ int main(int argc, char **argv)
 	// Broken answers fail, with nothing given as a body.
 	refused("bad chunk size", ask(tls + "/bad-chunk"), "chunk's size");
 	refused("negative chunk size", ask(tls + "/bad-chunk-sign"), "chunk's size");
-	// A reset: the end of an answer that runs to the close once some of it came; an error with a
-	// length, with chunks, or before any of the body.
-	ok("connection reset ends a close-delimited body", ask(tls + "/reset"), "partial");
-	ok("connection reset ends a close-delimited body (plain)", ask(plain + "/reset"), "partial");
+	// A reset: for a caller that checks the body is whole (resetEnds), the end of an answer that
+	// runs to the close once some of it came; an error with a length, with chunks, or before any
+	// of the body. For any other caller (Flycast's http::get), an error: it would keep it cut short.
+	ok("connection reset ends a close-delimited body", ask(tls + "/reset", "GET", "", false, {}, true), "partial");
+	ok("connection reset ends a close-delimited body (plain)", ask(plain + "/reset", "GET", "", false, {}, true), "partial");
 	for (const std::string& base : { tls, plain })
 	{
 		const std::string on = base == tls ? " (TLS)" : " (plain)";
-		refused("connection reset within a Content-Length" + on, ask(base + "/reset-length"), "broke the connection off");
-		refused("connection reset within chunks" + on, ask(base + "/reset-chunked"), "broke the connection off");
-		refused("connection reset before any body" + on, ask(base + "/reset-no-body"), "broke the connection off");
+		refused("connection reset of a close-delimited body, not asked to end it" + on, ask(base + "/reset"),
+				"broke the connection off");
+		for (const bool ends : { false, true })
+		{
+			const std::string how = on + (ends ? ", resetEnds" : "");
+			refused("connection reset within a Content-Length" + how, ask(base + "/reset-length", "GET", "", false, {}, ends),
+					"broke the connection off");
+			refused("connection reset within chunks" + how, ask(base + "/reset-chunked", "GET", "", false, {}, ends),
+					"broke the connection off");
+			refused("connection reset before any body" + how, ask(base + "/reset-no-body", "GET", "", false, {}, ends),
+					"broke the connection off");
+		}
 	}
 	refused("Content-Length longer than the body", ask(tls + "/short"), "ended early");
 	refused("Content-Length not a number", ask(tls + "/bad-length"), "length could not be read");
@@ -282,6 +292,16 @@ int main(int argc, char **argv)
 		const int broken = ps5::tls::download(tls + "/short", cut, nullptr, &why);
 		expect(broken < 0 && broken != -2 && !exists(cut), "a download cut short leaves no file",
 				"status " + std::to_string(broken) + " " + why);
+		// A reset of a close-delimited body: its end for a download that asks (the updater checks
+		// size and SHA-256), an error with no file for one that does not.
+		const std::string reset = work + "/reset.bin";
+		const int ended = ps5::tls::download(tls + "/reset", reset, nullptr, &why, true);
+		expect(ended == 200 && readFile(reset) == "partial", "a download reset after its body, resetEnds: what came",
+				"status " + std::to_string(ended) + " " + why);
+		remove(reset.c_str());
+		const int notEnded = ps5::tls::download(tls + "/reset", reset, nullptr, &why);
+		expect(notEnded < 0 && !exists(reset), "a download reset after its body, not asked to end it: no file",
+				"status " + std::to_string(notEnded) + " " + why);
 	}
 
 	if (failed != 0)
