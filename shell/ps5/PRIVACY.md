@@ -38,6 +38,10 @@ policies (RetroAchievements, GitHub, TheGamesDB, DCNet).
 - `flycast-boot.log`: what happened at start-up and since, including the web
   addresses the update check and the downloads asked for. Look through it
   before you send it to anyone.
+- With the Sinden Lightgun on, its camera's pictures are read and looked at on
+  the console only, to find where the gun points, and kept in memory for a
+  moment: none is saved or sent anywhere. The boot log notes the gun's
+  firmware, its camera's name and its calibration.
 - Saves, save states, memory cards, favourites, covers and the other folders
   the manual describes.
 

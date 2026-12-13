@@ -21,13 +21,22 @@ Builds 94 to 101 (v1.3.5 to v1.3.9) have not been run on a console. What each ne
 
 From PSSwanStation (`ps5_sinden*`; [sinden-lightgun.md](sinden-lightgun.md)), where it has not run
 with a gun either. Checked on the PC only: `tests/sinden-usb` (the decoders, the console code
-against a simulated gun, the MJPEG decoder), the title links. Started by `data/sinden.txt` for now.
-On the console, the `sinden:` lines say: whether libSceUsbd loads (`libSceUsbd: found: ...`) and
+against a simulated gun, the MJPEG decoder), `tests/sinden` (the tracker on drawn frames),
+`tests/sinden-aim` (the border's room, the aim into the game's 640 x 480, the buttons, a drawn
+screen read back), the title links. Settings > Controls > Sinden Lightgun (off by default, from the
+next start), or `data/sinden.txt` for a test of the USB alone. On the console, the `sinden:` lines say: whether libSceUsbd loads (`libSceUsbd: found: ...`) and
 its transfer layout is found, or the ugen nodes are used; the gun's descriptors (`find:`); the
 serial port's answers (`serial: 101 (firmware): ...`); a `buttons:` line for each press; the
 camera's choice, `the first picture`, and `camera: N pictures a second over 5.0 s`, or `camera: no
 picture in 5 s ...` with its counts. With the USB disc drive on too: no `usb drive:` line about
 the gun's node while the gun's thread has it.
+Then, in a light-gun game: the white border round a smaller picture; `sinden: aim: the gun is a
+device on port A`; `aim: the tracker made for a picture ...`; `aim: the screen found first at picture
+N ...`; every ten seconds `sinden: aim: N pictures in 10 s, the screen found in M ...` (the border's
+level above about 230 is a camera whose exposure is too high); shots where the gun points, a reload
+off the screen. Not known yet: whether the console gives a title the camera's isochronous transfers
+at all; how good the tracker is with a real camera; whether the first button layout suits Sinden's
+defaults (the `buttons:` lines say what each press sends); the white border's look with HDR.
 
 ## RetroAchievements' unlocks as the console's trophy notifications: untested on the console
 

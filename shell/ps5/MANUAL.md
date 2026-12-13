@@ -703,6 +703,36 @@ the TV's real size instead of Motion aiming speed. While a Move aims, the
 DualSense on the same port does not. Move Management does not take vibration
 back yet, so the Move does not rumble. Not tested on a console yet.
 
+**A Sinden Lightgun** (Settings > Controls > **Sinden Lightgun**, off by
+default; experimental, and not yet tried on a console with a gun). Choose the
+player whose light gun it aims and start PSFlyCast again: like USB drives, it
+needs PSFlyCast to leave its sandbox (the ELF loader on port 9021). PSFlyCast
+reads the gun over the console's USB itself, without Sinden's software or a
+computer. In a light-gun game a plain white border is drawn round the game's
+picture (the picture is made a little smaller, so none of it is covered); the
+gun's camera finds it, and the gun aims where it points. **Sinden Lightgun
+border** sets how thick it is (3% of the screen's height to begin with;
+thicker is easier from far away). Turn the TV's overscan off ("Just Scan",
+"Screen Fit"), as Sinden's own setup asks, so the whole border is shown.
+
+- The gun is also a controller of its own on that player's port, **Sinden
+  Lightgun**, whose buttons can be changed in Controller profiles. To begin
+  with: the trigger fires (A; button 1 in an arcade game), the trigger pulled
+  away from the picture and the pump reload, the third mouse button and the
+  keys b and d are B, the keys a, c and 1 are Start, 5 is a coin in an arcade
+  game, the arrow keys are the D-pad. Which button sends what is set in
+  Sinden's own software.
+- **Sinden Lightgun status** says whether the gun is found, how many pictures a
+  second its camera sends, in how many of them the screen was found, and where
+  it aims.
+- **Calibrate the Sinden Lightgun**: in a light-gun game, open the menu, aim at
+  the middle of the game's picture and choose it; its shots then land where it
+  points, on top of the gun's own calibration. **Reset the Sinden Lightgun
+  calibration** takes that away.
+- While the gun aims a player's gun, that player's DualSense does not. The
+  border is not drawn, and the gun does not aim, with the picture turned 90
+  degrees. The boot log's `sinden:` lines say what the gun and its camera did.
+
 **A USB keyboard and mouse.** Plug them into the console before starting a
 game. For a Dreamcast game the keyboard goes into the first port no
 controller is in and the mouse into the next, so a game that knows them
@@ -757,7 +787,7 @@ where the old categories' settings are now. To have the Settings as they were fo
 |---|---|
 | **Video** | Internal resolution (up to 10x; 4x by default), transparency sorting and its per-pixel layers, widescreen, super widescreen, horizontal stretching, rotating the screen for arcade games on their side, stretch to fill, fog, shadows, the translucent depth mask, edge bleeding in upscaled pictures, texture filtering and upscaling, custom textures, mipmaps, scale vertex position (native depth interpolation before), frame skipping, the memory card's screen and its size, upscaling (FSR 1) and the Scanlines and CRT filters, frame generation, the software renderer, frame pacing, the frame rate and speed readout, 120 Hz output, variable refresh rate, HDR and its brightness |
 | **Audio** | Volume, the sound chip's effects, the memory card's beeps and where they play (TV, controller or both) |
-| **Controls** | Vibration, stick dead zone, left stick as D-pad, the controller's second slot, light gun aiming and crosshair, restore the default layout, which ports have a controller, the light bar, PlayStation Move, a USB keyboard and mouse |
+| **Controls** | Vibration, stick dead zone, left stick as D-pad, the controller's second slot, light gun aiming and crosshair, restore the default layout, which ports have a controller, the light bar, PlayStation Move, the Sinden Lightgun, a USB keyboard and mouse |
 | **System** | Region, language, TV standard, video cable, built-in BIOS, fast disc loading, the CPU recompiler, CPU clock, auto save and load state, rewind, backing up memory cards to the network share, the memory card manager, and under PlayStation 5 the graphics driver's thread and waits, the short display queue, sound and controls first, and threads on cores of their own (with the driver's thread on a core of its own), and the logs (whether, where, how often saved) |
 | **Online** | Netplay, the other player's address, input delay, this console's address, the router's port, your name online, how a game's own online mode connects |
 | **Achievements** | RetroAchievements on or off, and your account on the site |

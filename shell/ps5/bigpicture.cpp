@@ -49,6 +49,7 @@
 #include "ui/ui.h"
 #include "ps5_border.h"
 #include "ps5_disc.h"
+#include "ps5_sinden.h"
 #include "ps5_archive.h"
 #include <sys/statvfs.h>
 #include <tuple>
@@ -7675,6 +7676,88 @@ std::vector<Category> buildCategories()
 				"Use PS Move and Navigation controllers that Move Management (a separate payload, by REXCRAFT88) has connected: each player's are a controller of their own on that player's port, and in a light-gun game the Move aims by turning it (SELECT puts the aim back in the middle). Start Move Management first and assign the controllers to players there. Experimental; not tested on a console yet." };
 		r.get = [] { return ps5::pad::PSMove ? 1 : 0; };
 		r.set = [](int v) { ps5::pad::PSMove.set(v != 0); };
+		controls.rows.push_back(r);
+	}
+	// The Sinden Lightgun, read by PSFlyCast itself over USB (ps5_sinden*.cpp,
+	// docs/dev/sinden-lightgun.md). Nothing of it runs while it is Off.
+	{
+		Row r{ Row::Choice, "Sinden Lightgun",
+				"Aim a player's light gun with a Sinden Lightgun plugged into the console. Its camera finds a white border drawn round the game's picture, and PSFlyCast works out where it points itself, without Sinden's software. The gun is also a controller of its own on that player's port, whose buttons can be set in Controller profiles. Leaves the sandbox at start, as USB drives do. Experimental; not tested on a console with a gun yet. Takes effect the next time PSFlyCast starts.",
+				{ "Off", "Player 1", "Player 2" }, { 0, 1, 2 } };
+		r.get = [] { return ps5::options().sinden; };
+		r.set = [](int v) { ps5::options().sinden = std::clamp(v, 0, 2); ps5::saveOptions(); };
+		r.restart = true;
+		controls.rows.push_back(r);
+	}
+	{
+		Row r{ Row::Slider, "Sinden Lightgun border",
+				"How thick the white border round the game's picture is, in parts of the screen's height. The picture is made that much smaller, so none of it is covered. Thicker is easier for the gun's camera to find from far away. Shown only in a light-gun game while the gun is plugged in." };
+		r.minValue = 1; r.maxValue = 8; r.step = 1; r.unit = "%";
+		r.get = [] { return ps5::options().sindenBorder; };
+		r.set = [](int v) { ps5::options().sindenBorder = std::clamp(v, 1, 8); ps5::saveOptions(); };
+		controls.rows.push_back(r);
+	}
+	{
+		Row r{ Row::Info, "Sinden Lightgun status",
+				"What the gun and its camera do now: found or not, the camera's pictures a second, in how many of the last two seconds' pictures the screen was found, and where the gun points in the game's picture. The boot log's sinden lines say more." };
+		r.info = [] {
+			if (ps5::sinden::state() == ps5::sinden::State::Off)
+				return std::string(ps5::options().sinden == 0 ? "Off" : "Off until PSFlyCast starts again");
+			// The newest picture through the tracker, when no game's gun takes it.
+			bool aimed = false;
+			for (int port = 0; port < 4; port++)
+				aimed = aimed || ps5::sinden::aims(port);
+			if (!aimed)
+				ps5::sinden::watchFrame();
+			const ps5::sinden::Status st = ps5::sinden::status();
+			std::string text = ps5::sinden::stateName(st.state);
+			if (st.state == ps5::sinden::State::Streaming)
+			{
+				const ps5::sinden::AimView& v = ps5::sinden::aimView();
+				char line[160];
+				snprintf(line, sizeof(line), ", %.0f a second; screen found in %d of %d", st.framesPerSecond, v.foundIn, v.seen);
+				text += line;
+				if (v.gameX >= 0)
+				{
+					snprintf(line, sizeof(line), "; aim %d, %d", v.gameX, v.gameY);
+					text += line;
+				}
+			}
+			else if (!st.why.empty())
+				text += " (" + st.why + ")";
+			return text;
+		};
+		controls.rows.push_back(r);
+	}
+	{
+		Row r{ Row::Action, "Calibrate the Sinden Lightgun",
+				"In a light-gun game, open the menu, aim the gun at the middle of the game's picture and choose this: its shots land where it points from then on, in every game, on top of the gun's own calibration (set with Sinden's software on a PC)." };
+		r.action = [] {
+			const ps5::sinden::AimView& v = ps5::sinden::aimView();
+			if (!v.found || v.at < 0 || ps5::sinden::now() - v.at > 0.5)
+			{
+				os_notify("Sinden Lightgun: the screen is not in view. Aim at the middle of a light-gun game's picture.", 4000);
+				return;
+			}
+			// The aim before the title's calibration, in ten-thousandths of the picture (two a unit of -1 to 1).
+			ps5::options().sindenOffsetX = std::clamp((int)std::lround(-v.rawX * 5000.f), -2000, 2000);
+			ps5::options().sindenOffsetY = std::clamp((int)std::lround(-v.rawY * 5000.f), -2000, 2000);
+			ps5::saveOptions();
+			ps5::diag::mark("sinden: calibrated: the title's %d, %d (the aim was %.3f, %.3f)", ps5::options().sindenOffsetX,
+					ps5::options().sindenOffsetY, v.rawX, v.rawY);
+			os_notify("Sinden Lightgun calibrated", 2000);
+		};
+		controls.rows.push_back(r);
+	}
+	{
+		Row r{ Row::Action, "Reset the Sinden Lightgun calibration", "Back to the gun's own calibration only." };
+		r.action = [] {
+			ps5::options().sindenOffsetX = 0;
+			ps5::options().sindenOffsetY = 0;
+			ps5::saveOptions();
+			ps5::diag::mark("sinden: the title's calibration taken away");
+			os_notify("Sinden Lightgun calibration reset", 2000);
+		};
 		controls.rows.push_back(r);
 	}
 	{

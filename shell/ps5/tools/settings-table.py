@@ -331,6 +331,18 @@ row("ps5.crosshair", "toggle", "M", "Crosshair", "Show where each gun points.", 
 section("Other Devices")
 row("ps5.move", "toggle", "M", "PlayStation Move",
     "Use PS Move and Navigation controllers connected by the Move Management payload. Experimental.", was="PlayStation Move")
+row("ps5.sinden", "choice", "M", "Sinden Lightgun",
+    "Aim a player's light gun with a Sinden Lightgun plugged into the console. Its camera finds a white border drawn round "
+    "the game's picture. Experimental.", was="Sinden Lightgun", choices=["Off", "Player 1", "Player 2"], flags="r")
+row("ps5.sindenBorder", "range", "X", "Sinden Border", "Thickness of the white border round the picture, in parts of the "
+    "screen's height. The picture is made smaller to leave room for it.", was="Sinden Lightgun border", demo=3, unit="%",
+    lo=1, hi=8, step=1)
+row("ps5.sindenStatus", "info", "M", "Sinden Status", "Whether the gun is found, its camera's pictures and where it aims.",
+    was="Sinden Lightgun status")
+row("ps5.sindenCalibrate", "action", "X", "Calibrate Sinden",
+    "In a light gun game, open the menu, aim at the middle of the picture and choose this.", was="Calibrate the Sinden Lightgun")
+row("ps5.sindenReset", "action", "X", "Reset Sinden Calibration", "Go back to the gun's own calibration only.",
+    was="Reset the Sinden Lightgun calibration")
 row("ps5.usbInput", "toggle", "M", "USB Keyboard and Mouse", "Use a USB keyboard and mouse plugged into the console.",
     was="USB keyboard and mouse", flags="n", demo=1)
 

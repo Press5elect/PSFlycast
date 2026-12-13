@@ -82,7 +82,8 @@ the gun's state to the rest of the title through `ps5_sinden.h`. Every step is a
 A file `data/sinden.txt` in PSFlyCast's folder (or `PSFLYCAST_SINDEN` in the environment) starts
 the thread at start-up, whatever the setting says. Its first word: `on` for every stage, `find`
 for the first stage only (descriptors, nothing sent to the gun), `usbd` or `ugen` for that way
-only. Without the file and without the setting nothing of this runs. The thread starts in
+only. Without the file and without the setting nothing of this runs. The sandbox is left at start
+only for the setting (or USB drives, or the disc drive), not for the file alone: the ugen nodes need it. The thread starts in
 `ps5_main.cpp`, after the boot log is open and before the USB disc drive's watcher, and stops
 when PSFlyCast closes (the camera's bandwidth given back).
 
@@ -173,9 +174,10 @@ again as fast as it fails.
 
 ### The first test
 
-The gun plugged in before PSFlyCast starts, the thread asked for (`data/sinden.txt` saying `on`);
-20 s in the library; then each of the gun's buttons pressed once, in a known order, a second
-apart, the gun pointed at the screen; then the boot log (`flycast-boot.log`) sent. If the title
+The gun plugged in before PSFlyCast starts, Settings > Controls > Sinden Lightgun on Player 1 and
+PSFlyCast started again (so the sandbox is left); 20 s in the library; then each of the gun's buttons pressed once, in a known order, a second
+apart, the gun pointed at the screen; then a light-gun game, a minute of shooting at the screen
+and off it; then the boot log (`flycast-boot.log`) sent. If the title
 or the console stops answering, a try with `find` says how far the first stage gets. The
 `sinden:` lines are all that is needed (`grep sinden: flycast-boot.log`).
 
@@ -385,6 +387,22 @@ of the picture, from the status page's Calibrate) is added to the gun's own, as 
 picture 1.333 wide to its height, a border of ...`, `sinden: aim: the screen found first at picture
 N: aim x, y, quality ...`, then every ten seconds of play `sinden: aim: N pictures in 10 s, the
 screen found in M (K off the picture); quality, the border's level, the tracker's time`.
+
+## The settings
+
+Settings > Controls (`bigpicture.cpp`; the new interface's table rows `ps5.sinden*`, bound by those
+labels): **Sinden Lightgun** (Off, Player 1, Player 2; `frontend.cfg`'s `sinden`; from the next
+start, since the sandbox is left at start for it, as for USB drives: the gun's thread is started in
+`ps5_main.cpp` only then), **Sinden Lightgun border** (1 to 8%, `sinden_border`), **Sinden Lightgun
+status** (a line: the state, the camera's pictures a second, the screen found in how many of the
+last two seconds' pictures, the aim in the game's 640 x 480; with no light gun game aiming, it puts
+the newest picture through the tracker itself, `watchFrame`), **Calibrate the Sinden Lightgun** (the
+last picture's aim before the title's calibration, from less than half a second ago, made the middle:
+`sinden_offset_x` and `_y` = -aim x 5000; `sinden: calibrated:` in the boot log) and **Reset the
+Sinden Lightgun calibration**. Left out from PSSwanStation's pages: the status page with the
+camera's picture made small and the calibration page with its cross and the trigger (PSFlyCast's
+settings are rows of one line; `AimView` keeps the small picture and the corners for a page later),
+and the border round a black picture while no game runs.
 
 ## Sources (PSSwanStation's research)
 
