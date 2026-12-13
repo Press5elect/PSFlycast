@@ -108,7 +108,7 @@ How games are drawn and shown.
 | **Full Framebuffer Emulation** | Fully accurate VRAM framebuffer emulation. Helps games that directly access the framebuffer for special effects. Very slow and incompatible with upscaling and wide screen. | F | X | g |  | Full framebuffer emulation |
 | **Copy Rendered Textures to VRAM** | Copy rendered-to textures back to VRAM. Slower but accurate | F | X | g |  | Copy rendered textures to VRAM |
 | **Fix Upscale Bleeding Edge** | Helps with texture bleeding case when upscaling. Disabling it can help if pixels are warping when upscaling in 2D games (MVC2, CVS, KOF, etc.) | F | X | g |  | Fix edge bleeding in upscaled pictures |
-| **Native Depth Interpolation** | Helps with texture corruption and depth issues on AMD GPUs. Can also help Intel GPUs in some cases. | F | X | g |  | Native depth interpolation |
+| **Scale Vertex Position** | Helps with texture corruption and depth issues on AMD and Mali GPUs. Can also help other GPUs in some cases. | F | X | g |  | Native depth interpolation |
 
 ### Game Patches
 

@@ -99,6 +99,7 @@ private:
 
 	template<typename T, bool PerGameOption>
 	friend class Option;
+	friend class ScalePosOption;
 };
 
 template<typename T, bool PerGameOption = true>
@@ -129,6 +130,9 @@ public:
 
 	void save() const override
 	{
+		if (name.empty())
+			// not a persistent option on this platform
+			return;
 		if (overridden) {
 			if (value == overriddenDefault)
 				return;
@@ -343,7 +347,7 @@ protected:
 	bool overridden = false;
 	Settings& settings;
 };
-#endif
+#endif // !LIBRETRO
 
 using OptionString = Option<std::string>;
 
@@ -491,7 +495,18 @@ extern Option<bool> FlickerFilter;		// the Y scaler's vertical filter (Y_COEFF) 
 extern Option<bool> ThreadedRendering;
 extern Option<bool> VblankPacing;
 extern Option<bool> DupeFrames;
-extern Option<bool> NativeDepthInterpolation;
+#ifndef LIBRETRO
+class ScalePosOption : public Option<bool> {
+public:
+	ScalePosOption(bool defaultValue)
+		: Option<bool>("rend.ScaleVertexPosition", defaultValue)
+	{}
+
+	void load() override;
+	bool& operator=(const bool& v) { return Option<bool>::operator=(v); }
+};
+extern ScalePosOption ScaleVertexPos;
+#endif
 extern Option<bool> EmulateFramebuffer;
 extern Option<bool> FixUpscaleBleedingEdge;
 extern Option<bool> CustomGpuDriver;

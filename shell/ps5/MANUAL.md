@@ -1292,7 +1292,7 @@ shows the new version's release notes once.
   lower Internal resolution.
 - A HUD or menus missing with per-pixel sorting: lower the Internal
   resolution, or use per-triangle.
-- Try Native depth interpolation the other way round, and Mipmaps off.
+- Try Scale vertex position (called Native depth interpolation before) the other way round, and Mipmaps off.
 - Try Video cable on TV, or another Region.
 
 **A game slows down or stutters.** The first time a game shows a new effect

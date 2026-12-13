@@ -25,7 +25,8 @@ enum RenderAPI {
 	OpenGL,
 	Vulkan,
 	DirectX9,
-	DirectX11
+	DirectX11,
+	Metal
 };
 
 void gui_settings_video()
@@ -63,6 +64,14 @@ void gui_settings_video()
 		renderApi = DirectX11;
 		perPixel = true;
 		break;
+	case RenderType::Metal:
+		renderApi = Metal;
+		perPixel = false;
+		break;
+	case RenderType::Metal_OIT:
+		renderApi = Metal;
+		perPixel = true;
+		break;
 	}
 	constexpr int apiCount = 0
 		#ifdef USE_VULKAN
@@ -75,6 +84,9 @@ void gui_settings_video()
 			+ 1
 		#endif
 		#ifdef USE_DX11
+			+ 1
+		#endif
+		#ifdef USE_METAL
 			+ 1
 		#endif
 			;
@@ -108,6 +120,10 @@ void gui_settings_video()
 #endif
 #ifdef USE_DX11
 			ImGui::RadioButton("DirectX 11", &renderApi, DirectX11);
+			ImGui::NextColumn();
+#endif
+#ifdef USE_METAL
+			ImGui::RadioButton("Metal", &renderApi, Metal);
 			ImGui::NextColumn();
 #endif
 			ImGui::Columns(1, nullptr, false);
@@ -212,7 +228,7 @@ void gui_settings_video()
 			OptionCheckbox(T("Frame Pacing (Experimental)"), config::FramePacing,
 					T("Provide the GPU with presentation timing for each frame to replicate original frame pacing."));
 #else
-	    	if (isVulkan(config::RendererType))
+	    	if (isVulkan(config::RendererType) || isMetal(config::RendererType))
 	    		OptionCheckbox(T("Duplicate frames"), config::DupeFrames, T("Duplicate frames on high refresh rate monitors (120 Hz and higher)"));
 #endif
     	}
@@ -293,7 +309,7 @@ void gui_settings_video()
 		OptionCheckbox(T("Widescreen Game Cheats"), config::WidescreenGameHacks,
     			T("Modify the game so that it displays in 16:9 anamorphic format and use horizontal screen stretching. Only some games are supported."));
 		{
-			DisabledScope scope(config::SuperWidescreen);
+			DisabledScope scope(config::SuperWidescreen && config::Widescreen);
 			OptionCheckbox(T("Stretch to Fill"), config::StretchToFill,
 					T("Stretch the screen to fill the entire screen or window."));
 		}
@@ -380,8 +396,8 @@ void gui_settings_video()
     			T("Useful to avoid flashing screen or glitchy videos. Not recommended on slow platforms"));
     	OptionCheckbox(T("Fix Upscale Bleeding Edge"), config::FixUpscaleBleedingEdge,
     			T("Helps with texture bleeding case when upscaling. Disabling it can help if pixels are warping when upscaling in 2D games (MVC2, CVS, KOF, etc.)"));
-    	OptionCheckbox(T("Native Depth Interpolation"), config::NativeDepthInterpolation,
-    			T("Helps with texture corruption and depth issues on AMD GPUs. Can also help Intel GPUs in some cases."));
+    	OptionCheckbox(T("Scale Vertex Position"), config::ScaleVertexPos,
+    			T("Helps with texture corruption and depth issues on AMD and Mali GPUs. Can also help other GPUs in some cases."));
     	OptionCheckbox(T("Copy Rendered Textures to VRAM"), config::RenderToTextureBuffer,
     			T("Copy rendered-to textures back to VRAM. Slower but accurate"));
 		const std::array<int, 5> aniso{ 1, 2, 4, 8, 16 };
@@ -483,6 +499,9 @@ void gui_settings_video()
     	break;
     case DirectX11:
     	config::RendererType = perPixel ? RenderType::DirectX11_OIT : RenderType::DirectX11;
+    	break;
+    case Metal:
+    	config::RendererType = perPixel ? RenderType::Metal_OIT : RenderType::Metal;
     	break;
     }
 }

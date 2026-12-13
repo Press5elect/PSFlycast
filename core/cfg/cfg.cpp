@@ -177,6 +177,10 @@ void deleteSection(const std::string& section) {
 	cfgdb.deleteSection(section);
 }
 
+bool hasEntry(const std::string& section, const std::string& key) {
+	return cfgdb.hasEntry(section, key);
+}
+
 void deleteEntry(const std::string& section, const std::string& key) {
 	PS5_SETTING_CHANGE(section, key);
 	cfgdb.deleteEntry(section, key);

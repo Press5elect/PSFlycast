@@ -1004,6 +1004,7 @@
   "Z / C"
  ],
  "acknowledged": {
+  "Native depth interpolation": "renamed \"Scale vertex position\" with Flycast's own (Flycast dev 003a77fb0): the same setting, its old value read",
   "ID  ": "a game's page shows the game's ID as the fact \"ID\" of its overview",
   "Disc Drive": "the top bar's Disc place (the disc drive's games are still there, under it)",
   "Internal": "the library's storage filter is called Console (top bar, under Library)",

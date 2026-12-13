@@ -1002,7 +1002,7 @@ int main(int argc, char *argv[])
 		// emu.cfg holds every setting, so a default that changes does not
 		// reach a console that ran an earlier build: written once here, and
 		// the user's to change after that.
-		config::NativeDepthInterpolation.set(true);
+		config::ScaleVertexPos.set(true);
 		SaveSettings();
 		ps5::options().defaults = 1;
 		ps5::saveOptions();

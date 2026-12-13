@@ -540,7 +540,7 @@ void describeStart(const std::string& path, const std::string& id)
 			config::DynarecEnabled ? "on" : "off");
 	ps5::diag::mark("game: native depth %s, framebuffer emulation %s, rendered textures to VRAM %s, mipmaps %s,"
 			" fast disc loading %s, own options %s",
-			config::NativeDepthInterpolation ? "on" : "off", config::EmulateFramebuffer ? "on" : "off",
+			config::ScaleVertexPos ? "on" : "off", config::EmulateFramebuffer ? "on" : "off",
 			config::RenderToTextureBuffer ? "on" : "off", config::UseMipmaps ? "on" : "off",
 			config::FastGDRomLoad ? "on" : "off", config::Settings::instance().hasPerGameConfig() ? "yes" : "no");
 }

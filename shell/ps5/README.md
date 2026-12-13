@@ -491,7 +491,7 @@ Everything is in the title's own folder, `/data/homebrew/PPSA99247/`
     no `/app0`: from v1.1.0 the title names the file to the driver, so the
     mode can be taken there too. Not confirmed on a console yet.
 - **A game that draws wrong, or shows nothing:**
-  - *Native depth interpolation* (Settings > Video, on by default). The console's graphics chip is AMD's, as in the Xbox, and without
+  - *Scale vertex position* (Settings > Video, on by default; called Native depth interpolation before). The console's graphics chip is AMD's, as in the Xbox, and without
     this option wall and floor textures warp and flicker as you move in
     some games. Flycast has it on for the Xbox for the same
     reason.

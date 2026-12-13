@@ -3325,9 +3325,9 @@ const std::vector<GameOption>& gameOptions()
 				"config.rend.UseMipmaps", config::UseMipmaps, G::Video),
 		pick("Automatic frame skipping", "Normal: skip a frame when the GPU and CPU are both running slow. Maximum: skip a frame when the GPU is running slow.", "config.pvr.AutoSkipFrame",
 				{ "Off", "Normal", "Maximum" }, { 0, 1, 2 }, config::AutoSkipFrame, G::Video),
-		onOff("Native depth interpolation",
-				"Helps with texture corruption and depth issues on AMD GPUs, such as the PS5's. A few games draw better with it disabled.",
-				"config.rend.NativeDepthInterpolation", config::NativeDepthInterpolation, G::Video),
+		onOff("Scale vertex position",
+				"Helps with texture corruption and depth issues on AMD GPUs, such as the PS5's (Flycast called it native depth interpolation). A few games draw better with it disabled.",
+				"config.rend.ScaleVertexPosition", config::ScaleVertexPos, G::Video),
 		onOff("Full framebuffer emulation",
 				"Fully accurate VRAM framebuffer emulation. Helps games that directly access the framebuffer for special effects. Very slow and incompatible with upscaling and wide screen.",
 				"config.rend.EmulateFramebuffer", config::EmulateFramebuffer, G::Video),
@@ -8947,7 +8947,7 @@ void captureSettingDefaults()
 		};
 		keep(config::RendererType); keep(config::RenderResolution); keep(config::ThreadedRendering); keep(config::VSync);
 		keep(config::AnisotropicFiltering); keep(config::DSPEnabled); keep(config::DynarecEnabled); keep(config::AutoSaveState);
-		keep(config::AutoLoadState); keep(config::NativeDepthInterpolation); keep(config::MapleExpansionDevices[0][1]);
+		keep(config::AutoLoadState); keep(config::ScaleVertexPos); keep(config::MapleExpansionDevices[0][1]);
 		keep(config::EnableUPnP); keep(config::Language); keep(config::PerPixelLayers); keep(config::TranslucentPolygonDepthMask);
 		keep(config::TextureFiltering); keep(config::AccurateMipmaps); keep(config::Original16Bit); keep(config::FlickerFilter);
 		keep(ps5::SidePicture); keep(ps5::VmuScreenSize); keep(ps5::Upscaling); keep(config::AudioBufferSize);
@@ -8966,7 +8966,7 @@ void captureSettingDefaults()
 		config::DynarecEnabled.set(true);
 		config::AutoSaveState.set(true);
 		config::AutoLoadState.set(false);
-		config::NativeDepthInterpolation.set(true);
+		config::ScaleVertexPos.set(true);
 		config::MapleExpansionDevices[0][1].set(MDT_PurupuruPack);
 		config::EnableUPnP.set(false);
 		config::Language.set(language);
