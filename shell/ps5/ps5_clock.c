@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0+
  * Additional term (GPL-3.0 section 7(b)): keep the attribution "Crux2 by Press5elect"; see Crux2's NOTICE.
  * Ported to PSFlyCast (from Crux2 v1.0.14, Crux2 by Press5elect): the file as Crux2 has it, but for
- * this header. It replaces the earlier copy from Crux2 v1.0.1, whose readers shared a
+ * this header and a reader's wait (current_base: it sleeps now and then, where it only gave up
+ * the processor). It replaces the earlier copy from Crux2 v1.0.1, whose readers shared a
  * compare-and-swap on one line (see below).
  *
  * shell/ps5/ps5-link.sh wraps clock_gettime for the whole title (--wrap): CLOCK_MONOTONIC is
@@ -30,7 +31,6 @@
 
 #include "ps5_clock.h"
 
-#include <sched.h>
 #include <stdatomic.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -76,11 +76,18 @@ current_base(uint64_t *tsc)
    for (unsigned turns = 0;; turns++) {
       const uint64_t before = atomic_load_explicit(&s_seq, memory_order_acquire);
       if (before & 1) {
-         /* The base is being changed: a pause each turn, and the processor given up now and
-          * then, so a writer that was preempted gets to finish. */
+         /* The base is being changed: a pause each turn, and now and then a sleep of a
+          * microsecond, so a writer that was preempted gets to finish. A sleep, not
+          * sched_yield: a yield leaves the core to threads of the reader's priority or above,
+          * so a lower-priority writer taken off this core with the count odd would never run
+          * again while the reader spun (a hang). The sleep blocks, whatever the priorities.
+          * (The kernel's clock is no way out: it is not the counter's base, and time could go
+          * back.) */
          __builtin_ia32_pause();
-         if ((turns & 63) == 63)
-            sched_yield();
+         if ((turns & 63) == 63) {
+            const struct timespec wait = {0, 1000};
+            nanosleep(&wait, NULL);
+         }
          continue;
       }
       base.tsc0 = atomic_load_explicit(&s_tsc0, memory_order_relaxed);
