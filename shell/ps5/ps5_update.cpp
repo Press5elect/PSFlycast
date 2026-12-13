@@ -26,12 +26,35 @@
 	     opened, and starts the new one next time. If any step is refused,
 	     every file already replaced gets its copy back, and the title is as
 	     it was.
-	  5. The next start, which is the new version's, deletes <root>/update/.
+	  5. The next start, which is the new version's, keeps update/old as the
+	     build before (below) and deletes the rest of <root>/update/.
 	     A start of the build that wrote installed.txt, or one with update/old
 	     and no installed.txt, is the old program's: the update was stopped
 	     half way, and the copies in update/old are put back.
 	     (A version from before build 40 does not know to: after going back
 	     to one, the folder stays until a newer version starts.)
+
+	The build before, kept (after PSSwanStation's 10b4640, itself after OGBox's
+	4bd791d, 7f8268c and 4564298; OGBox by Press5elect). The start that
+	finds an update in place does not delete update/old: it becomes
+	<root>/.previous/files/ by a rename (no copy is made), and
+	<root>/.previous/manifest is written last, once files/ is whole:
+	    PSFlyCast kept build 1
+	    name v1.4.2 (build 110)        the build kept, as the dialog names it
+	    by from 1.4.3 build 118        the build that kept it: it is offered
+	                                   only while that one runs
+	    file <SHA-256> <bytes> <path>  each file of files/
+	    added <path>                   each file the update added, which a
+	                                   going back takes away
+	Not kept when the drive would be left with under 256 MB free, nor for an
+	install of the build that runs; removed when a download may need the room,
+	and at a start when it cannot be offered. goBack() checks every file
+	against the manifest and puts them back through swapIn, as an update's:
+	update/goback.txt first (an update cut half way that has it returns the
+	kept files to .previous/files/ as it puts this build's back), and
+	installed.txt with a third line, "back": the start after it deletes
+	update/ and keeps nothing. The build gone back from is then skipped
+	(not offered at the start; Settings still offers it).
 
 	Only what a release ZIP has is replaced. Whatever is the user's is never
 	touched, whatever a ZIP says: games, bios, covers, data, logs, patches,
@@ -56,7 +79,9 @@
 #include <dirent.h>
 #include <mutex>
 #include <string>
+#include <set>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 #include <thread>
 #include <unistd.h>
 #include <vector>
@@ -465,7 +490,10 @@ void removeTree(const std::string& path)
 // (this one: the program is the last file to be replaced, so what runs now is the old one).
 // A copy that was not finished (".part") is not one: the title's file was not replaced yet.
 // Returns how many files went back; `failed` those that could not.
-int restoreFrom(const std::string& old, const std::string& root, const std::string& relative, int& failed)
+// `kept` (a going back's: .previous/files/): a file that left it for the title's folder goes back
+// to it first, so that the kept build is whole again.
+int restoreFrom(const std::string& old, const std::string& root, const std::string& relative, int& failed,
+		const std::string& kept = "")
 {
 	int count = 0;
 	std::vector<std::string> names;
@@ -486,15 +514,28 @@ int restoreFrom(const std::string& old, const std::string& root, const std::stri
 		if (lstat((old + file).c_str(), &st) != 0)
 			continue;
 		if (S_ISDIR(st.st_mode))
-			count += restoreFrom(old, root, file + "/", failed);
+			count += restoreFrom(old, root, file + "/", failed, kept);
 		else if (endsWith(name, ".part"))
 			unlink((old + file).c_str());
-		else if (rename((old + file).c_str(), (root + file).c_str()) == 0)
-			count++;
 		else
 		{
-			diag::mark("update: %s: putting this version's back failed: %s (errno %d)", file.c_str(), strerror(errno), errno);
-			failed++;
+			// A going back's: the title's file is the kept build's when it is no longer in kept/.
+			// Should it not go back there, this version's is still put over it (the title whole
+			// comes first; the kept build is then incomplete, and not offered).
+			if (!kept.empty() && exists(root + file) && !exists(kept + file))
+			{
+				makeFoldersFor(kept, file);
+				if (rename((root + file).c_str(), (kept + file).c_str()) != 0)
+					diag::mark("update: %s: returning the kept build's to .previous failed: %s (errno %d)", file.c_str(),
+							strerror(errno), errno);
+			}
+			if (rename((old + file).c_str(), (root + file).c_str()) == 0)
+				count++;
+			else
+			{
+				diag::mark("update: %s: putting this version's back failed: %s (errno %d)", file.c_str(), strerror(errno), errno);
+				failed++;
+			}
 		}
 	}
 	return count;
@@ -508,7 +549,7 @@ bool mayReplace(const std::string& relative)
 			|| relative.find('\\') != std::string::npos || relative.find(':') != std::string::npos)
 		return false;
 	const std::string top = relative.substr(0, relative.find('/'));
-	for (const char *users : { "games", "bios", "covers", "data", "logs", "patches", "update", "radv-shader-cache" })
+	for (const char *users : { "games", "bios", "covers", "data", "logs", "patches", "update", ".previous", "radv-shader-cache" })
 		if (top == users)
 			return false;
 	const std::string name = lower(relative.substr(relative.rfind('/') + 1));
@@ -687,34 +728,113 @@ bool copyFile(const std::string& from, const std::string& to)
 	return true;
 }
 
+#ifdef PS5_UPDATE_TEST
+// The test's: which build runs ("" and 0: this source's), the bytes free on the drive (-2: asked
+// of the drive), and a power cut before the folder's change number `cutAt` (0: none).
+std::string testVersion;
+int testBuildNumber = 0;
+int64_t testFree = -2;
+int cutAt = 0, changes = 0;
+bool wasCut = false;
+bool cut()
+{
+	if (cutAt > 0 && ++changes >= cutAt)
+		wasCut = true;
+	return wasCut;
+}
+#else
+constexpr bool wasCut = false;
+constexpr bool cut() { return false; }
+#endif
+
+const char *versionNumber()
+{
+#ifdef PS5_UPDATE_TEST
+	if (!testVersion.empty())
+		return testVersion.c_str();
+#endif
+	return PS5_VERSION;
+}
+
+int buildNumber()
+{
+#ifdef PS5_UPDATE_TEST
+	if (testBuildNumber != 0)
+		return testBuildNumber;
+#endif
+	return PS5_BUILD_NUMBER;
+}
+
 // Which build this is, as installed.txt records the build that wrote it.
 std::string ownIdentity()
 {
-	return std::string("from ") + PS5_VERSION + " build " + std::to_string(PS5_BUILD_NUMBER);
+	return std::string("from ") + versionNumber() + " build " + std::to_string(buildNumber());
+}
+
+// The bytes free on the drive of a folder, -1 when not known.
+int64_t freeBytes(const std::string& folder)
+{
+#ifdef PS5_UPDATE_TEST
+	if (testFree != -2)
+		return testFree;
+#endif
+	struct statvfs vfs{};
+	if (statvfs(folder.c_str(), &vfs) != 0)
+		return -1;
+	const unsigned long long bytes = (unsigned long long)vfs.f_bavail * vfs.f_frsize;
+	return bytes > (unsigned long long)INT64_MAX ? INT64_MAX : (int64_t)bytes;
 }
 
 // Puts the unpacked files in place: for each, the title's file is copied to
 // `old` and the new one from `staging` renamed over it. The program itself
-// last; before it, `marker` (when given) is written with `markerText`, and the
-// install fails when it cannot be. When a step is refused, every file already
-// replaced gets its copy back. `restored` says whether the title is then as it was.
+// last; before it, `marker` (when given) is written with `markerText` and an
+// "added <path>" line for each file that was not there before, and the
+// install fails when it cannot be. A going back first moves the files of
+// `remove` (an update's additions) to `old`, and gives the files it put in
+// place back to `staging` (`returnStaged`) if it is undone. When a step is
+// refused, every file already replaced gets its copy back. `restored` says
+// whether the title is then as it was.
 bool swapIn(const std::string& root, const std::string& staging, const std::string& old, std::vector<std::string> files,
-		std::string& why, bool& restored, const std::string& marker = "", const std::string& markerText = "")
+		std::string& why, bool& restored, const std::string& marker = "", const std::string& markerText = "",
+		const std::vector<std::string>& remove = {}, bool returnStaged = false)
 {
 	restored = true;
 	std::stable_partition(files.begin(), files.end(), [](const std::string& file) { return file != "eboot.bin"; });
-	struct Moved { std::string file; bool hadOld; };
+	struct Moved { std::string file; bool hadOld; bool removed; };
 	std::vector<Moved> moved;
+	std::string added;
 	bool ok = true;
+	for (const std::string& file : remove)
+	{
+		const std::string target = root + file;
+		if (!exists(target))
+			continue;
+		if (cut())
+			return false;
+		makeFoldersFor(old, file);
+		if (rename(target.c_str(), (old + file).c_str()) != 0)
+		{
+			why = file + " could not be taken away: " + strerror(errno);
+			diag::mark("update: %s: taking it away failed: %s (errno %d)", file.c_str(), strerror(errno), errno);
+			ok = false;
+			break;
+		}
+		diag::mark("update: %s: added by the update gone back from, moved aside", file.c_str());
+		moved.push_back({ file, false, true });
+	}
 	for (const std::string& file : files)
 	{
+		if (!ok)
+			break;
 		// Each cheat file and licence text would be a line: the others are.
 		const bool say = file.rfind("cheats/", 0) != 0 && file.rfind("licenses/", 0) != 0;
 		const std::string target = root + file;
 		const bool hadOld = exists(target);
 		makeFoldersFor(root, file);
-		if (file == "eboot.bin" && !marker.empty() && !writeWhole(marker, markerText))
+		if (file == "eboot.bin" && !marker.empty() && (cut() || !writeWhole(marker, markerText + added)))
 		{
+			if (wasCut)
+				return false;
 			why = "update/installed.txt could not be written: " + std::string(strerror(errno));
 			diag::mark("update: installed.txt could not be written: %s (errno %d)", strerror(errno), errno);
 			ok = false;
@@ -722,6 +842,8 @@ bool swapIn(const std::string& root, const std::string& staging, const std::stri
 		}
 		if (hadOld)
 		{
+			if (cut())
+				return false;
 			makeFoldersFor(old, file);
 			if (!copyFile(target, old + file))
 			{
@@ -731,6 +853,8 @@ bool swapIn(const std::string& root, const std::string& staging, const std::stri
 				break;
 			}
 		}
+		if (cut())
+			return false;
 		// Over the title's file in one step: it is the old one or the new one, never missing.
 		if (rename((staging + file).c_str(), target.c_str()) != 0)
 		{
@@ -744,7 +868,9 @@ bool swapIn(const std::string& root, const std::string& staging, const std::stri
 		}
 		if (say)
 			diag::mark("update: %s: %s", file.c_str(), hadOld ? "this version's copied aside, the new one in place" : "new, in place");
-		moved.push_back({ file, hadOld });
+		if (!hadOld)
+			added += "added " + file + "\n";
+		moved.push_back({ file, hadOld, false });
 	}
 	if (ok)
 	{
@@ -758,8 +884,12 @@ bool swapIn(const std::string& root, const std::string& staging, const std::stri
 	for (auto it = moved.rbegin(); it != moved.rend(); ++it)
 	{
 		const std::string target = root + it->file;
-		if (it->hadOld)
+		if (it->removed || it->hadOld)
 		{
+			// A going back's file goes back to where it was kept (should that fail, the copy is
+			// still put over it: the title whole comes first).
+			if (returnStaged && !it->removed && rename(target.c_str(), (staging + it->file).c_str()) != 0)
+				diag::mark("update: %s: returning the kept one failed: %s (errno %d)", it->file.c_str(), strerror(errno), errno);
 			// The copy over the new one, in one step.
 			if (rename((old + it->file).c_str(), target.c_str()) != 0)
 			{
@@ -786,6 +916,10 @@ bool offered;				// the start-up's offer was made, or is not to be
 bool justUpdated;			// this start is the first after an update was installed
 std::string ownTag;			// "v1.0.1" for a release's build, empty for a test build
 std::string buildLine;		// BUILD.txt's first line
+// The build kept from before the last update that can be gone back to (refreshKept()): its name
+// and its files' bytes; "" when none. Under `mutex`.
+std::string keptName;
+uint64_t keptBytes;
 
 void set(Phase phase)
 {
@@ -831,12 +965,310 @@ std::string readLine(const std::string& path)
 // one it follows.
 std::string baseVersion()
 {
-	return ownTag.empty() ? std::string("v") + PS5_VERSION : ownTag;
+	return ownTag.empty() ? std::string("v") + versionNumber() : ownTag;
+}
+
+// ---- the build before, kept
+
+// Kept only when the drive keeps this much free beside it.
+constexpr uint64_t KeepMargin = 256ull << 20;
+constexpr const char *KeptHeader = "PSFlyCast kept build 1";
+
+std::string keptDir()
+{
+	return rootDir + ".previous/";
+}
+
+bool readText(const std::string& path, std::string& text, size_t most = 1 << 20)
+{
+	text.clear();
+	FILE *f = fopen(path.c_str(), "rb");
+	if (f == nullptr)
+		return false;
+	char buffer[4096];
+	size_t n;
+	while ((n = fread(buffer, 1, sizeof(buffer), f)) > 0 && text.size() <= most)
+		text.append(buffer, n);
+	const bool ok = ferror(f) == 0 && text.size() <= most;
+	fclose(f);
+	return ok;
+}
+
+std::vector<std::string> linesOf(const std::string& text)
+{
+	std::vector<std::string> lines;
+	size_t at = 0;
+	while (at < text.size())
+	{
+		size_t end = text.find('\n', at);
+		if (end == std::string::npos)
+			end = text.size();
+		std::string line = text.substr(at, end - at);
+		if (!line.empty() && line.back() == '\r')
+			line.pop_back();
+		lines.push_back(line);
+		at = end + 1;
+	}
+	return lines;
+}
+
+// A build's name from its BUILD.txt's first line: "v1.4.2 (build 110)", "test build 117"; ""
+// when it does not say.
+std::string nameOfBuild(const std::string& line)
+{
+	const size_t build = line.find(", build ");
+	if (line.rfind("PSFlyCast", 0) != 0 || build == std::string::npos)
+		return "";
+	std::string number = line.substr(build + 8);
+	number = number.substr(0, number.find_first_not_of("0123456789"));
+	if (number.empty())
+		return "";
+	if (line.rfind("PSFlyCast v", 0) == 0)
+		return line.substr(10, line.find_first_of(", ", 10) - 10) + " (build " + number + ")";
+	return "test build " + number;
+}
+
+struct KeptFile
+{
+	std::string path, hash;
+	uint64_t size = 0;
+};
+
+struct Kept
+{
+	std::string name, by;
+	std::vector<KeptFile> files;
+	std::vector<std::string> added;
+	uint64_t bytes = 0;
+};
+
+// The kept build's manifest, and each of its files at its size (and, with `digests`, with its
+// SHA-256). "" when it can be put back, else why not; `unreadable` when a file could not be
+// read (not known to be damaged).
+std::string readKept(Kept& kept, bool digests, bool *unreadable = nullptr)
+{
+	kept = Kept();
+	if (unreadable != nullptr)
+		*unreadable = false;
+	const std::string dir = keptDir();
+	std::string text;
+	if (!readText(dir + "manifest", text))
+		return "No earlier version is kept";
+	const std::string damaged = "The kept version's list of files is damaged";
+	const std::vector<std::string> lines = linesOf(text);
+	if (lines.empty() || lines[0] != KeptHeader)
+		return damaged;
+	std::set<std::string> paths;
+	for (size_t i = 1; i < lines.size(); i++)
+	{
+		const std::string& line = lines[i];
+		if (line.rfind("name ", 0) == 0)
+			kept.name = line.substr(5);
+		else if (line.rfind("by ", 0) == 0)
+			kept.by = line.substr(3);
+		else if (line.rfind("added ", 0) == 0)
+		{
+			if (!mayReplace(line.substr(6)))
+				return damaged;
+			kept.added.push_back(line.substr(6));
+		}
+		else if (line.rfind("file ", 0) == 0 && line.size() > 5 + 64 + 3 && line[69] == ' '
+				&& line.find_first_not_of("0123456789abcdef", 5) >= 69)
+		{
+			KeptFile file;
+			file.hash = line.substr(5, 64);
+			const size_t space = line.find(' ', 70);
+			if (space == std::string::npos || space == 70 || space - 70 > 15)
+				return damaged;
+			const std::string digits = line.substr(70, space - 70);
+			if (digits.find_first_not_of("0123456789") != std::string::npos)
+				return damaged;
+			file.size = strtoull(digits.c_str(), nullptr, 10);
+			file.path = line.substr(space + 1);
+			if (!mayReplace(file.path) || !paths.insert(file.path).second)
+				return damaged;
+			kept.bytes += file.size;
+			kept.files.push_back(file);
+		}
+		else if (!line.empty())
+			return damaged;
+	}
+	// The program is the last file put back, after installed.txt: without it a going back
+	// could not be told from one cut half way.
+	if (kept.name.empty() || kept.by.empty() || paths.count("eboot.bin") == 0)
+		return damaged;
+	for (const KeptFile& file : kept.files)
+	{
+		struct stat st;
+		const std::string path = dir + "files/" + file.path;
+		if (lstat(path.c_str(), &st) != 0 || !S_ISREG(st.st_mode) || (uint64_t)st.st_size != file.size)
+			return "The kept copy of " + kept.name + " is incomplete (" + file.path + ")";
+		if (!digests)
+			continue;
+		const std::string hash = sha256Of(path);
+		if (hash.empty())
+		{
+			if (unreadable != nullptr)
+				*unreadable = true;
+			return "The kept copy of " + kept.name + " could not be read (" + file.path + ")";
+		}
+		if (hash != file.hash)
+			return "The kept copy of " + kept.name + " is damaged (" + file.path + " is not as it was kept)";
+	}
+	return "";
+}
+
+// What status() says of the kept build: one that is whole, kept by the update to the build
+// that runs (a folder copied over by hand is another build).
+void refreshKept()
+{
+	Kept kept;
+	const bool usable = readKept(kept, false).empty() && kept.by == ownIdentity();
+	std::lock_guard<std::mutex> lock(mutex);
+	keptName = usable ? kept.name : "";
+	keptBytes = usable ? kept.bytes : 0;
+}
+
+// The files below a folder, as paths within it (copies not finished, ".part", left out).
+void listFiles(const std::string& dir, const std::string& relative, std::vector<std::string>& out, int depth = 0)
+{
+	if (depth > 32)
+		return;
+	DIR *list = opendir((dir + relative).c_str());
+	if (list == nullptr)
+		return;
+	std::vector<std::string> names;
+	while (const dirent *entry = readdir(list))
+	{
+		const std::string name = entry->d_name;
+		if (name != "." && name != "..")
+			names.push_back(name);
+	}
+	closedir(list);
+	std::sort(names.begin(), names.end());
+	for (const std::string& name : names)
+	{
+		struct stat st;
+		if (lstat((dir + relative + name).c_str(), &st) != 0)
+			continue;
+		if (S_ISDIR(st.st_mode))
+			listFiles(dir, relative + name + "/", out, depth + 1);
+		else if (S_ISREG(st.st_mode) && !endsWith(name, ".part"))
+			out.push_back(relative + name);
+	}
+}
+
+// At the first start after an update: update/old (the files it replaced) becomes .previous/files
+// by a rename, and the manifest is written once that is done. `added` is installed.txt's
+// "added" lines. False when it is not kept (update/ is then deleted as before).
+bool keepPrevious(const std::string& work, const std::vector<std::string>& added)
+{
+	const std::string old = work + "old/";
+	const std::string dir = keptDir();
+	std::vector<std::string> files;
+	listFiles(old, "", files);
+	if (std::find(files.begin(), files.end(), "eboot.bin") == files.end())
+	{
+		diag::mark("update: the version before is not kept: its program is not among the files the update replaced");
+		return false;
+	}
+	const int64_t free = freeBytes(rootDir);
+	if (free >= 0 && (uint64_t)free < KeepMargin)
+	{
+		diag::mark("update: the version before is not kept: %lld MB free, %llu MB wanted beside it",
+				(long long)(free >> 20), (unsigned long long)(KeepMargin >> 20));
+		return false;
+	}
+	std::string name = nameOfBuild(readLine(old + "BUILD.txt"));
+	if (name.empty())
+		name = "the version before";
+	std::string manifest = std::string(KeptHeader) + "\nname " + name + "\nby " + ownIdentity() + "\n";
+	uint64_t bytes = 0;
+	for (const std::string& file : files)
+	{
+		if (!mayReplace(file))
+			continue;
+		struct stat st;
+		const std::string hash = sha256Of(old + file);
+		if (hash.empty() || stat((old + file).c_str(), &st) != 0)
+		{
+			diag::mark("update: the version before is not kept: %s cannot be read", file.c_str());
+			return false;
+		}
+		manifest += "file " + hash + " " + std::to_string((unsigned long long)st.st_size) + " " + file + "\n";
+		bytes += (uint64_t)st.st_size;
+	}
+	for (const std::string& file : added)
+		if (mayReplace(file))
+			manifest += "added " + file + "\n";
+	// One version is kept: the one before is of no use from here on.
+	if (cut())
+		return false;
+	removeTree(keptDir());
+	mkdir(dir.c_str(), 0777);
+	chmod(dir.c_str(), 0777);
+	if (cut())
+		return false;
+	if (rename((work + "old").c_str(), (dir + "files").c_str()) != 0)
+	{
+		diag::mark("update: the version before could not be kept: %s (errno %d)", strerror(errno), errno);
+		removeTree(dir);
+		return false;
+	}
+	// Written last: without it the folder is not offered, and is removed at a start.
+	if (cut())
+		return false;
+	if (!writeWhole(dir + "manifest", manifest))
+	{
+		diag::mark("update: the version before could not be kept: its list could not be written (errno %d)", errno);
+		removeTree(dir);
+		return false;
+	}
+	diag::mark("update: %s is kept in .previous (%d files, %llu KB): Settings > System > Updates can go back to it",
+			name.c_str(), (int)files.size(), (unsigned long long)(bytes >> 10));
+	return true;
+}
+
+// At a start with no update half done: a kept build that can never be offered (its list
+// missing or damaged, a file missing, or kept by an update to another build than the one that
+// runs: the folder was changed by hand) is removed, not left on the drive for good.
+void dropUnusableKept()
+{
+	if (!exists(keptDir()) || exists(workDir()))
+		return;
+	Kept kept;
+	const std::string why = readKept(kept, false);
+	if (why.empty() && kept.by == ownIdentity())
+		return;
+	diag::mark("update: the kept version cannot be gone back to (%s); removed",
+			why.empty() ? ("it was kept by the build " + kept.by + ", and this is the build " + ownIdentity()).c_str() : why.c_str());
+	removeTree(keptDir());
+}
+
+// Before a download of `size` bytes: the drive needs room for the ZIP, what it unpacks to and
+// the copies of the files it replaces. When there is not that much (four times the ZIP, and
+// 64 MB), the kept build goes first: the update would replace it anyway.
+void makeRoom(uint64_t size)
+{
+	if (!exists(keptDir()))
+		return;
+	const int64_t free = freeBytes(rootDir);
+	const uint64_t needed = size * 4 + (64ull << 20);
+	if (free < 0 || (uint64_t)free >= needed)
+		return;
+	diag::mark("update: the kept version is removed to make room (%lld MB free, %llu MB wanted)",
+			(long long)(free >> 20), (unsigned long long)(needed >> 20));
+	removeTree(keptDir());
+	refreshKept();
 }
 
 bool doCheck()
 {
-	set(Phase::Checking);
+	{
+		std::lock_guard<std::mutex> lock(mutex);
+		current.phase = Phase::Checking;
+		current.back = false;
+	}
 	diag::mark("update: asking GitHub for the newest release");
 	std::vector<uint8_t> answer;
 	const int status = net::get(ReleasesUrl, answer, 20);
@@ -893,6 +1325,7 @@ void doInstall()
 	{
 		std::lock_guard<std::mutex> lock(mutex);
 		release = found;
+		current.back = false;
 	}
 	if (release.url.empty())
 	{
@@ -921,6 +1354,7 @@ void doInstall()
 		return;
 	}
 	removeTree(work + "new");
+	makeRoom(release.size);
 	mkdir(work.c_str(), 0777);
 	chmod(work.c_str(), 0777);
 	const std::string zipPath = work + "download.zip";
@@ -997,16 +1431,129 @@ void doInstall()
 	if (!swapIn(rootDir, work + "new/", work + "old/", files, why, restored, work + "installed.txt",
 			release.tag + "\n" + ownIdentity() + "\n"))
 	{
+		if (wasCut)
+			return;		// the test's power cut: the next start finds the folder as it is
 		if (restored)
 			removeTree(work);
 		fail("The console did not let the files be replaced: " + why + (restored ? ". The title is as it was"
 				: ". Some files could not be put back: copy the release's ZIP over the title's folder"), restored);
 		return;
 	}
+	if (cut())
+		return;
 	unlink(zipPath.c_str());
 	removeTree(work + "new");
 	diag::mark("update: %s is in place; it starts the next time the title is opened", release.tag.c_str());
 	set(Phase::Installed);
+}
+
+// goBack()'s worker: the kept build checked against its manifest, then put in place by swapIn
+// from .previous/files/ as an update's files are, taking away what that update added.
+void doGoBack()
+{
+	Kept kept;
+	{
+		std::lock_guard<std::mutex> lock(mutex);
+		current = Status{};
+		current.phase = Phase::Verifying;
+		current.back = true;
+		current.latest = keptName;
+	}
+	diag::mark("update: going back to the kept version was asked for; checking its files");
+	bool unreadable = false;
+	std::string why = readKept(kept, true, &unreadable);
+	if (why.empty() && kept.by != ownIdentity())
+		why = "The kept copy of " + kept.name + " was kept by another build than this one";
+	if (!why.empty())
+	{
+		// One that is not whole, or not as it was kept, is not offered again; one that could
+		// not be read (not known to be damaged) stays.
+		if (!unreadable && exists(keptDir()))
+		{
+			diag::mark("update: the kept version is refused, and removed: %s", why.c_str());
+			removeTree(keptDir());
+			why += ". It was removed";
+		}
+		refreshKept();
+		fail(why + ". Nothing of the title was changed");
+		return;
+	}
+	const std::string work = workDir();
+	if (exists(work + "installed.txt"))
+	{
+		fail("An update is in place already: it starts the next time the title is opened");
+		return;
+	}
+	if (exists(work + "old"))
+	{
+		fail("An earlier update could not put every file back (they are in update/old). Start the title again "
+				"to put them back, or copy the release's ZIP over the title's folder", false);
+		return;
+	}
+	diag::mark("update: the kept copy of %s is sound (%d files, %llu KB)", kept.name.c_str(), (int)kept.files.size(),
+			(unsigned long long)(kept.bytes >> 10));
+	set(Phase::Swapping);
+	std::vector<std::string> files, remove;
+	std::set<std::string> putBack;
+	for (const KeptFile& file : kept.files)
+	{
+		files.push_back(file.path);
+		putBack.insert(file.path);
+	}
+	for (const std::string& file : kept.added)
+		if (putBack.count(file) == 0)
+			remove.push_back(file);
+	// What a download left goes; then the mark that this is a going back, before anything of the
+	// title's is touched: a cut from here returns the kept files to .previous/files/.
+	removeTree(work);
+	mkdir(work.c_str(), 0777);
+	chmod(work.c_str(), 0777);
+	if (cut())
+		return;
+	if (!writeWhole(work + "goback.txt", kept.name + "\n"))
+	{
+		removeTree(work);
+		fail("The title's folder cannot be written: " + std::string(strerror(errno)) + ". Nothing of the title was changed");
+		return;
+	}
+	mkdir((work + "old").c_str(), 0777);
+	bool restored = true;
+	if (!swapIn(rootDir, keptDir() + "files/", work + "old/", files, why, restored, work + "installed.txt",
+			kept.name + "\n" + ownIdentity() + "\nback\n", remove, true))
+	{
+		if (wasCut)
+			return;
+		if (restored)
+			removeTree(work);
+		refreshKept();
+		fail("The console did not let the files be replaced: " + why + (restored ? ". The title is as it was"
+				: ". Some files could not be put back: start the title again, or copy the release's ZIP over the title's folder"),
+				restored);
+		return;
+	}
+	// Used up: the program in place is the kept one's, and installed.txt says so. What is left of
+	// .previous goes now (a version before this feature would leave it for good).
+	if (cut())
+		return;
+	removeTree(keptDir());
+	refreshKept();
+	// The version gone back from is not offered at the start again; Settings still offers it,
+	// and a newer one is offered as before.
+	if (isRelease())
+	{
+		if (FILE *f = fopen(skipFile().c_str(), "w"))
+		{
+			fprintf(f, "%s\n", ownTag.c_str());
+			fclose(f);
+		}
+		diag::mark("update: %s will not be offered at start-up", ownTag.c_str());
+	}
+	diag::mark("update: %s is back in place; it starts the next time the title is opened", kept.name.c_str());
+	{
+		std::lock_guard<std::mutex> lock(mutex);
+		current.phase = Phase::Installed;
+		current.latest = kept.name;
+	}
 }
 
 void run(void (*work)())
@@ -1052,10 +1599,13 @@ void init()
 		}
 		if (stopped)
 		{
+			// A going back's (goback.txt): the kept files it had put in place return to .previous.
+			const bool goingBack = exists(work + "goback.txt");
 			unlink((work + "installed.txt").c_str());
 			int failed = 0;
-			const int back = restoreFrom(work + "old/", rootDir, "", failed);
-			diag::mark("update: an update was stopped while its files were put in place: %d of this version's files put back%s",
+			const int back = restoreFrom(work + "old/", rootDir, "", failed, goingBack ? keptDir() + "files/" : "");
+			diag::mark("update: %s was stopped while its files were put in place: %d of this version's files put back%s",
+					goingBack ? "going back to the kept version" : "an update",
 					back, failed == 0 ? "" : "; some could NOT be (see the lines above): copy the release's ZIP over the title's folder");
 			// Kept while a file is still only there, to be tried again at the next start.
 			if (failed == 0)
@@ -1074,19 +1624,42 @@ void init()
 	const std::string installed = stopped ? std::string() : readLine(work + "installed.txt");
 	if (!installed.empty())
 	{
-		// The title started with the new files in place: the ones before
-		// them are not needed again. (What started is named, in case it is
-		// not the version that was installed.)
-		diag::mark("update: %s was installed, and %s has started; the previous version's files (update/old) are deleted",
-				installed.c_str(), thisBuild().c_str());
-		removeTree(work);
-		justUpdated = true;
+		std::string text;
+		readText(work + "installed.txt", text, 1 << 20);
+		const std::vector<std::string> lines = linesOf(text);
+		if (lines.size() > 2 && lines[2] == "back")
+		{
+			// Gone back: nothing is kept (the build gone back from is offered as an update).
+			diag::mark("update: %s was put back, and %s has started; update/ is deleted", installed.c_str(), thisBuild().c_str());
+			removeTree(work);
+			removeTree(keptDir());
+		}
+		else
+		{
+			// The title started with the new files in place: the ones before them are kept, once,
+			// to go back to (.previous), or deleted. (What started is named, in case it is not
+			// the version that was installed.)
+			std::vector<std::string> added;
+			for (const std::string& line : lines)
+				if (line.rfind("added ", 0) == 0)
+					added.push_back(line.substr(6));
+			diag::mark("update: %s was installed, and %s has started", installed.c_str(), thisBuild().c_str());
+			const bool kept = exists(work + "old") && keepPrevious(work, added);
+			if (wasCut)
+				return;
+			if (!kept)
+				diag::mark("update: the previous version's files (update/old) are deleted");
+			removeTree(work);
+			justUpdated = true;
+		}
 	}
 	else if (!stopped && exists(work) && !exists(work + "old"))
 	{
 		diag::mark("update: an unfinished download is deleted");
 		removeTree(work);
 	}
+	dropUnusableKept();
+	refreshKept();
 	// A release's build looks for a newer one as it starts, unless that is off.
 	if (isRelease() && options().updateCheck)
 		check();
@@ -1107,14 +1680,17 @@ bool isRelease()
 std::string thisBuild()
 {
 	if (isRelease())
-		return ownTag + ", build " + std::to_string(PS5_BUILD_NUMBER);
-	return "Test build " + std::to_string(PS5_BUILD_NUMBER) + ", after v" PS5_VERSION;
+		return ownTag + ", build " + std::to_string(buildNumber());
+	return "Test build " + std::to_string(buildNumber()) + ", after v" + versionNumber();
 }
 
 Status status()
 {
 	std::lock_guard<std::mutex> lock(mutex);
-	return current;
+	Status now = current;
+	now.previous = keptName;
+	now.previousBytes = keptBytes;
+	return now;
 }
 
 void check()
@@ -1130,6 +1706,13 @@ void install()
 void cancel()
 {
 	stop = true;
+}
+
+void goBack()
+{
+	if (status().previous.empty())
+		return;
+	run(doGoBack);
 }
 
 void skip()
@@ -1199,6 +1782,37 @@ bool swap(const std::string& root, const std::string& staging, const std::string
 		std::string& why, bool& restored)
 {
 	return swapIn(root, staging, old, files, why, restored);
+}
+// The build the test pretends runs ("", 0: this source's), and the bytes free (-2: the drive's).
+void pretend(const std::string& version, int build)
+{
+	testVersion = version;
+	testBuildNumber = build;
+}
+void setFree(int64_t bytes) { testFree = bytes; }
+// A power cut before the folder's change number n (0: none): the work stops there, leaving the
+// folder as it is, as when the console loses power.
+void cutBefore(int n)
+{
+	cutAt = n;
+	changes = 0;
+	wasCut = false;
+}
+bool wasCutShort() { return wasCut; }
+bool idle() { return !busy.load(); }
+bool updatedThisStart() { return justUpdated; }
+// As at a new start of the title: nothing known yet. Only while idle().
+void reset()
+{
+	std::lock_guard<std::mutex> lock(mutex);
+	current = Status{};
+	found = Release{};
+	offered = false;
+	justUpdated = false;
+	ownTag.clear();
+	buildLine.clear();
+	keptName.clear();
+	keptBytes = 0;
 }
 }
 #endif

@@ -330,6 +330,13 @@ struct Status
 	uint64_t size = 0, done = 0;		// its ZIP: the size, and how much has arrived
 	std::string error;
 	bool restored = true;				// Failed: the title's files are as they were
+	// Verifying, Swapping, Installed, Failed: goBack()'s, not an update's (latest is then the
+	// kept version's name).
+	bool back = false;
+	// The version kept from before the last update, which goBack() puts back: "v1.4.2 (build
+	// 110)", and its files' bytes; "" when none is kept whole, or it was kept by another build.
+	std::string previous;
+	uint64_t previousBytes = 0;
 };
 Status status();
 // Reads which build this is, deletes what the last update left once the new
@@ -349,6 +356,12 @@ void cancel();		// a download or an unpacking; not the last step
 void skip();
 // True once, when the check at start-up found a newer release that was not skipped.
 bool offerAtStart();
+// Puts back the version kept from before the last update (Status::previous), in the background:
+// its files are checked against the SHA-256 they were kept with (Verifying, back), then put in
+// place as an update's are (Swapping), with the same recovery when it is cut short. Installed:
+// it starts the next time the title is opened, and this version is not offered at the start.
+// Failed: error says why; a kept copy that is not as it was kept is refused, and removed.
+void goBack();
 // True once, at the first start after an update, when the check at start-up
 // found that this is the newest release: its notes say what the update brought.
 bool whatsNew();

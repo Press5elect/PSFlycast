@@ -5143,6 +5143,8 @@ struct UpdateUi
 	ps5::news::News readmeNews;
 	// The notes' scroll: where it is, and where it is going.
 	float scroll = 0, target = 0;
+	// Triangle, "Go back to ...": asked first (ps5::update::goBack()).
+	bool confirmBack = false;
 } updateUi;
 
 // Settings > System > What's new: what the last versions added, changed and fixed, from the
@@ -5275,6 +5277,7 @@ void openUpdate(bool ask)
 	using ps5::update::Phase;
 	updateUi.open = true;
 	updateUi.scroll = updateUi.target = 0;
+	updateUi.confirmBack = false;
 	const Phase phase = ps5::update::status().phase;
 	if (ask && (phase == Phase::Idle || phase == Phase::UpToDate || phase == Phase::Available || phase == Phase::Failed))
 		ps5::update::check();
@@ -5401,7 +5404,31 @@ void updateDialog(ImDrawList *dl, const Input& given)
 	// Settings > System > What's new); the lines are then a footnote under it.
 	const ps5::news::News *newsShown = nullptr;
 
-	if (updateUi.readme)
+	// The version kept from before the last update (ps5_update.cpp, after PSSwanStation's):
+	// Triangle where nothing is under way, asked first.
+	const bool canGoBack = !now.previous.empty() && !updateUi.readme && !updateUi.news
+			&& (now.phase == Phase::UpToDate || now.phase == Phase::Available || now.phase == Phase::Failed);
+	if (updateUi.confirmBack && !canGoBack)
+		updateUi.confirmBack = false;
+	if (updateUi.confirmBack)
+	{
+		title = "Go back to " + now.previous + "?";
+		sub = "PSFlyCast puts back " + now.previous + ", the version it was before the last update (kept in its folder, "
+				+ megabytes(now.previousBytes) + "). It starts the next time you open PSFlyCast";
+		lines.push_back({ "Its files are checked against the checksums they were kept with first", Plain });
+		lines.push_back({ "Your games, saves, settings and covers are kept", Dim });
+		if (ps5::update::isRelease())
+			lines.push_back({ ps5::update::thisVersion() + " is not offered at the start again; Check for updates still offers it", Dim });
+		buttons = { { Glyph::Cross, "Go back", true }, { Glyph::Circle, "Cancel", false } };
+		if (given.accept)
+		{
+			updateUi.confirmBack = false;
+			ps5::update::goBack();
+		}
+		else if (given.back)
+			updateUi.confirmBack = false;
+	}
+	else if (updateUi.readme)
 	{
 		title = "What's new";
 		const std::string summary = ps5::news::summary(updateUi.readmeNews);
@@ -5499,6 +5526,16 @@ void updateDialog(ImDrawList *dl, const Input& given)
 	case Phase::Unpacking:
 	case Phase::Swapping:
 	{
+		if (now.back)
+		{
+			title = "Going back to " + now.latest;
+			sub = now.phase == Phase::Verifying ? "Checking the kept files" : "Putting the files in place";
+			bar = -2;
+			lines.push_back({ "Check each kept file against its checksum", now.phase == Phase::Verifying ? Plain : Good });
+			lines.push_back({ "Swap the files in; this version is kept until the one gone back to has started once",
+					now.phase == Phase::Verifying ? Dim : Plain });
+			break;
+		}
 		title = "Updating to " + now.latest;
 		const int step = now.phase == Phase::Downloading ? 1 : now.phase == Phase::Verifying ? 2
 				: now.phase == Phase::Unpacking ? 2 : 3;
@@ -5528,9 +5565,10 @@ void updateDialog(ImDrawList *dl, const Input& given)
 	}
 
 	case Phase::Installed:
-		title = "PSFlyCast " + now.latest + " is installed";
+		title = "PSFlyCast " + now.latest + (now.back ? " is back in place" : " is installed");
 		sub = "It starts when PSFlyCast is next started";
-		lines.push_back({ "Restarting closes PSFlyCast and opens it again, as the new version", Plain });
+		lines.push_back({ now.back ? "Restarting closes PSFlyCast and opens it again, as " + now.latest
+				: "Restarting closes PSFlyCast and opens it again, as the new version", Plain });
 		lines.push_back({ "If the console only closes it, open it again from the home screen", Dim });
 		lines.push_back({ "This version's files are kept in the update folder until the new one has started once", Dim });
 		buttons = { { Glyph::Cross, "Restart PSFlyCast now", true }, { Glyph::Circle, "Later", false } };
@@ -5544,7 +5582,7 @@ void updateDialog(ImDrawList *dl, const Input& given)
 		break;
 
 	case Phase::Failed:
-		title = "The update did not go through";
+		title = now.back ? "Going back did not go through" : "The update did not go through";
 		sub = now.error;
 		lines.push_back({ now.restored ? "Nothing of the title was changed" : "Copy the release's ZIP over the title's folder to repair it",
 				now.restored ? Dim : Plain });
@@ -5557,8 +5595,24 @@ void updateDialog(ImDrawList *dl, const Input& given)
 		break;
 	}
 
+	if (canGoBack && !updateUi.confirmBack)
+	{
+		buttons.push_back({ Glyph::Triangle, "Go back to " + now.previous, false });
+		if (given.triangle)
+			updateUi.confirmBack = true;
+	}
+
 	// With the notes: wide and as high as the screen lets it be, the notes in a box that scrolls.
-	const float w = newsShown != nullptr ? std::min(W - 160, 1500.f) : 940, pad = 52, inner = w - 2 * pad;
+	float w = newsShown != nullptr ? std::min(W - 160, 1500.f) : 940;
+	const float pad = 52;
+	{
+		// Wide enough for its buttons (a fourth, Go back, may not fit in the narrow one).
+		float row = 0;
+		for (const Button& button : buttons)
+			row += 20 + glyph(dl, button.glyph, 0, -1000) + 14 + textSize(bold(), 24, button.label.c_str()).x + 30 + 20;
+		w = std::max(w, std::min(W - 160, row - 20 + 2 * pad));
+	}
+	const float inner = w - 2 * pad;
 	const float subH = sub.empty() ? 0 : textSize(regular(), 23, sub.c_str(), inner).y + 14;
 	const float fixedH = pad + 50 + subH + (bar != -1 ? 46 : 0) + (lines.empty() ? 0 : 18 + lines.size() * 42)
 			+ (buttons.empty() ? 0 : 30 + 60) + pad - 8;
