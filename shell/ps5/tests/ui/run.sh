@@ -12,10 +12,11 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../../../.." && pwd)
 work=${1:?usage: run.sh <work folder>}
 mkdir -p "$work/fonts" "$work/shots"
+# On CI (CI=true, as GitHub's runners set) a test that cannot run is a failure, not a pass.
+notrun() { echo "$1"; [[ ${CI:-} == true ]] && { echo "  (on CI that is a failure: the job installs what it needs)"; exit 1; }; exit 0; }
 python3 "$repo/shell/ps5/tools/settings-table.py" check
 if ! pkg-config --exists freetype2; then
-	echo "ui: NOT RUN (no FreeType: apt-get install libfreetype-dev)"
-	exit 0
+	notrun "ui: NOT RUN (no FreeType: apt-get install libfreetype-dev)"
 fi
 for f in Roboto-Medium Roboto-Bold fa-solid-900; do
 	[ -f "$work/fonts/$f.ttf" ] || python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" \

@@ -25,9 +25,10 @@ case $CXX in
 	*g++*) CC=${CC:-${CXX/g++/gcc}} ;;
 	*) CC=${CC:-cc} ;;
 esac
+# On CI (CI=true, as GitHub's runners set) a test that cannot run is a failure, not a pass.
+notrun() { echo "$1"; [[ ${CI:-} == true ]] && { echo "  (on CI that is a failure: the job installs what it needs)"; exit 1; }; exit 0; }
 if ! echo '#include <zlib.h>' | "$CC" -E -x c - >/dev/null 2>&1; then
-	echo "update: NOT RUN (no zlib headers: apt-get install zlib1g-dev)"
-	exit 0
+	notrun "update: NOT RUN (no zlib headers: apt-get install zlib1g-dev)"
 fi
 
 # libzip: its two generated headers and its error strings, as its CMake makes them for this machine.

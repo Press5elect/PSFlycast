@@ -24,7 +24,7 @@ jobs:
       - name: Tools (lavapipe, the validation layer, glslang, Samba for the smb test)
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq mesa-vulkan-drivers libvulkan-dev vulkan-validationlayers glslang-tools clang samba
+          sudo apt-get install -y -qq mesa-vulkan-drivers libvulkan-dev vulkan-validationlayers glslang-tools clang samba libfreetype-dev zlib1g-dev
           # The smb test starts an smbd of its own on port 445: the system's is stopped.
           sudo systemctl stop smbd nmbd samba-ad-dc 2>/dev/null || true
       - name: mbedTLS and libsmb2, as the title is built with them (docs/dev/building.md)
