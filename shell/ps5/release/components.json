@@ -62,7 +62,7 @@
    ],
    "source": {
     "kind": "fixed",
-    "revision": "d025d77265e569296aa28ce2af3478e4fd3b5a5e",
+    "revision": "b99fcada5eda597d82e011285480a9e0143fd19a",
     "url": "https://github.com/flyinghead/flycast",
     "where": "merged into this title's repository, at the release's tag, with the libraries it carries"
    },
