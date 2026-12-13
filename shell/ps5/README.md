@@ -860,7 +860,7 @@ sine waves. The console's own setting for home-screen music governs it.
 
 Interface (above), Video (per-triangle, per-strip or per-pixel transparency with 8 to 128 layers, internal resolution up to 10x,
 widescreen and widescreen patches, stretch to fill, filtering, texture upscaling and custom textures, scaling,
-FSR 1 upscaling and the Scanlines and CRT picture filters, frame generation (experimental), the software renderer, frame skipping, mipmaps, native depth interpolation, framebuffer emulation,
+FSR 1 upscaling and the Scanlines and CRT picture filters, frame generation (experimental), the software renderer, frame skipping, mipmaps, scale vertex position, framebuffer emulation,
 the memory card's screen, frame pacing, the frame rate and speed readout, 120 Hz output, variable refresh rate), Audio, Controls (vibration, dead zone, left stick as D-pad, the controller's
 second slot, light-gun aiming and crosshair, default layout, which ports have a pad, the light bar, a USB keyboard and mouse), System (region, language, TV standard, cable, built-in BIOS,
 auto save/load states, fast loading, CPU recompiler, rewind, the memory card manager), Online (below), Achievements (below), Library
