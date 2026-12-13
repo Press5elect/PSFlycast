@@ -178,6 +178,26 @@ ImVec2 text(ImDrawList *dl, ImFont *font, float size, float x, float y, ImU32 c,
 	return textSize(font, size, s, wrap);
 }
 
+// The last character taken off, all its bytes: a UTF-8 sequence is never split.
+void popCharacter(std::string& s)
+{
+	while (!s.empty() && ((unsigned char)s.back() & 0xC0) == 0x80)
+		s.pop_back();
+	if (!s.empty())
+		s.pop_back();
+}
+
+// At most so many bytes of the text, cut between characters.
+std::string cutBytes(const std::string& s, size_t bytes)
+{
+	if (s.size() <= bytes)
+		return s;
+	size_t at = bytes;
+	while (at > 0 && ((unsigned char)s[at] & 0xC0) == 0x80)
+		at--;
+	return s.substr(0, at);
+}
+
 // Text cut to a width with an ellipsis.
 std::string fit(ImFont *font, float size, const std::string& s, float width)
 {
@@ -185,7 +205,7 @@ std::string fit(ImFont *font, float size, const std::string& s, float width)
 		return s;
 	std::string out = s;
 	while (!out.empty() && textSize(font, size, (out + "...").c_str()).x > width)
-		out.pop_back();
+		popCharacter(out);
 	while (!out.empty() && out.back() == ' ')
 		out.pop_back();
 	return out + "...";
@@ -1931,9 +1951,24 @@ bool refreshGames(bool networkOpen)
 	std::lock_guard<std::mutex> lock(sc.get_mutex());
 	const auto& list = sc.get_game_list();
 	const unsigned discGeneration = ps5::options().discDrive ? ps5::disc::generation() : 0;
-	if (list.size() == scannedCount && net.generation == shownNetGeneration && discGeneration == shownDiscGeneration)
+	// A scan may end with as many games as were shown and others among them (a drive changed):
+	// their paths are compared while a scan runs and the frame it is seen ended, not when idle.
+	static bool wasScanning = false;
+	static size_t shownPaths = 0;
+	const bool scanning = sc.busy() || !sc.done();
+	size_t paths = shownPaths;
+	if (scanning || wasScanning)
+	{
+		paths = 0;
+		for (const auto& m : list)
+			paths = paths * 31 + std::hash<std::string>()(m.path);
+	}
+	wasScanning = scanning;
+	if (list.size() == scannedCount && paths == shownPaths && net.generation == shownNetGeneration
+			&& discGeneration == shownDiscGeneration)
 		return false;
 	scannedCount = list.size();
+	shownPaths = paths;
 	shownNetGeneration = net.generation;
 	shownDiscGeneration = discGeneration;
 	games.clear();
@@ -2621,6 +2656,12 @@ struct FolderAsk
 
 void launch(Game& g, bool selectDisk, int stateSlot = -1)
 {
+	// One network disc at a time: the one going in is waited for (discSwapScreen).
+	if (selectDisk && discSwap.active)
+	{
+		ps5::sound::cue(ps5::sound::Cue::Refuse);
+		return;
+	}
 	// (A game that is running is restarted on the folders it started with: no question there.)
 	if (!selectDisk && !game_started)
 	{
@@ -3991,7 +4032,7 @@ void detailsPanel(ImDrawList *dl, Game& g, float t, bool selectDisk)
 				: !config::FetchBoxart ? "No description: downloads are off in Settings > Library."
 				: "No description available.";
 		if (overview.size() > 700)
-			overview = overview.substr(0, 700) + "...";
+			overview = cutBytes(overview, 700) + "...";
 		p.game.about = overview;
 		p.game.file = g.media.fileName;
 	}
@@ -4558,7 +4599,7 @@ void drawList(ImDrawList *dl, Game *focused, bool selectDisk)
 	{
 		std::string overview = focused->art.overview;
 		if (overview.size() > 420)
-			overview = overview.substr(0, 420) + "...";
+			overview = cutBytes(overview, 420) + "...";
 		dl->PushClipRect(V(px, y), V(px + pw, H - 72 - 150), true);
 		text(dl, regular(), 22, px, y, col::dim, overview.c_str(), pw);
 		dl->PopClipRect();
@@ -8900,8 +8941,8 @@ void settings()
 			st.all = buildCategories();
 			refilter();
 		}
-		st.cat = std::min(keepCat, (int)st.cats.size() - 1);
-		st.row = std::min(keepRow, std::max(0, (int)st.cats[st.cat].rows.size() - 1));
+		st.cat = std::max(0, std::min(keepCat, (int)st.cats.size() - 1));
+		st.row = st.cats.empty() ? 0 : std::min(keepRow, std::max(0, (int)st.cats[st.cat].rows.size() - 1));
 	}
 	ImDrawList *dl = beginScreen("##bp-settings", true);
 
@@ -9514,7 +9555,7 @@ void pageLine(float px, float pw, float y, float h, const pui::kit::Line& l, boo
 
 void cheatsPage(ImDrawList *dl, float px, float pw, float top)
 {
-	const int rows = 1 + (int)cheatManager.cheatCount();
+	int rows = 1 + (int)cheatManager.cheatCount();
 	if (in.up && qm.cheatFocus > 0) qm.cheatFocus--;
 	if (in.down && qm.cheatFocus < rows - 1) qm.cheatFocus++;
 	if (in.l2) qm.cheatFocus = std::max(0, qm.cheatFocus - 8);
@@ -9542,7 +9583,9 @@ void cheatsPage(ImDrawList *dl, float px, float pw, float top)
 		ps5::cheats::saveStates();
 		qm.cheats = false;
 	}
-	qm.cheatFocus = std::clamp(qm.cheatFocus, 0, std::max(0, (int)cheatManager.cheatCount()));
+	// Another file chosen above has another list: counted again.
+	rows = 1 + (int)cheatManager.cheatCount();
+	qm.cheatFocus = std::clamp(qm.cheatFocus, 0, rows - 1);
 
 	pageName(px, top, ICON_FA_BOLT, "Cheats");
 	const float rowH = 66;
@@ -9567,6 +9610,8 @@ void cheatsPage(ImDrawList *dl, float px, float pw, float top)
 		else
 		{
 			const size_t index = (size_t)i - 1;
+			if (index >= cheatManager.cheatCount())
+				break;
 			l.label = cheatManager.cheatDescription(index);
 			l.kind = pui::kit::Line::Toggle;
 			l.on = cheatManager.cheatEnabled(index);
@@ -11108,10 +11153,20 @@ const RunningDiscs& findRunningDiscs()
 // One of the set into the open drive, as the library's disc list does it.
 void insertRunningDisc(const std::string& path)
 {
+	if (discSwap.active)
+	{
+		ps5::sound::cue(ps5::sound::Cue::Refuse);
+		return;
+	}
 	for (Game& g : games)
 		if (g.media.path == path)
 		{
 			launch(g, true);
+			// A network disc goes in off this thread: the disc list's screen waits for it, as
+			// it does for one chosen there. The touch pad resumes the game from the quick menu,
+			// not from there, so the game stays stopped until the disc is in.
+			if (discSwap.active)
+				gui_setState(GuiState::SelectDisk);
 			return;
 		}
 	insertedPath = path;
@@ -11312,7 +11367,13 @@ void returnedToMenuCheck()
 
 void quickMenu()
 {
+	// A network disc still going in: waited for here too, whichever way the menu came back.
+	if (discSwapScreen())
+		return;
 	ImDrawList *dl = beginScreen("##bp-quick", false);
+	// The entry to be focused again once the list is built anew (arranging begun or ended shows
+	// or leaves out the hidden ones, and the focus is a place in the list): its icon and label.
+	static std::string refocusIcon, refocusLabel;
 	{
 		// Not drawn the frame before: the menu is being opened, whichever way it
 		// was closed. (The touch pad, which is the emulator's own menu button,
@@ -11324,6 +11385,8 @@ void quickMenu()
 		if (frame != lastFrame + 1)
 		{
 			qm.arranging = false;
+			refocusIcon.clear();
+			refocusLabel.clear();
 			if (qm.optionsDirty)
 			{
 				SaveSettings();
@@ -11626,6 +11689,20 @@ void quickMenu()
 		}
 		items.swap(arranged);
 	}
+	if (!refocusIcon.empty())
+	{
+		int found = -1;
+		for (int i = 0; i < (int)items.size() && found < 0; i++)
+			if (refocusIcon == items[i].icon && refocusLabel == items[i].label)
+				found = i;
+		for (int i = 0; i < (int)items.size() && found < 0; i++)
+			if (refocusIcon == items[i].icon)
+				found = i;
+		if (found >= 0)
+			qm.focus = found;
+		refocusIcon.clear();
+		refocusLabel.clear();
+	}
 
 	// ---- input
 	const int n = (int)items.size();
@@ -11671,6 +11748,14 @@ void quickMenu()
 		{
 			qm.arranging = false;
 			ps5::saveOptions();
+			// The focused entry, or when it is hidden now the next one shown (Quit game is never hidden).
+			int keepAt = std::clamp(qm.focus, 0, n - 1);
+			while (keepAt < n - 1 && items[keepAt].detail == "Hidden")
+				keepAt++;
+			while (keepAt > 0 && items[keepAt].detail == "Hidden")
+				keepAt--;
+			refocusIcon = items[keepAt].icon;
+			refocusLabel = items[keepAt].label;
 		}
 	}
 	else if (!onPage)
@@ -11679,6 +11764,8 @@ void quickMenu()
 		{
 			qm.arranging = true;
 			qm.focus = std::clamp(qm.focus, 0, n - 1);
+			refocusIcon = items[qm.focus].icon;
+			refocusLabel = items[qm.focus].label;
 		}
 		if (in.up) qm.focus = (qm.focus + n - 1) % n;
 		if (in.down) qm.focus = (qm.focus + 1) % n;
