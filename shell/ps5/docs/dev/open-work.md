@@ -36,7 +36,17 @@ N ...`; every ten seconds `sinden: aim: N pictures in 10 s, the screen found in 
 level above about 230 is a camera whose exposure is too high); shots where the gun points, a reload
 off the screen. Not known yet: whether the console gives a title the camera's isochronous transfers
 at all; how good the tracker is with a real camera; whether the first button layout suits Sinden's
-defaults (the `buttons:` lines say what each press sends); the white border's look with HDR.
+defaults (the `buttons:` lines say what each press sends); the white border's look with HDR (now
+cleared to HDR's white level, not its peak). After the review fixes, also to try: Player 2 chosen
+after Player 1 (`aim: the gun is a device on port B`); an Atomiswave light-gun game, shots off the
+screen and the pump reloading there; the crosshair on the gun's aim inside the border; a game with a
+picture shift of its own (`picture: ... shift` in the boot log not 0) hitting where it aims; a USB
+keyboard or mouse plugged in beside the gun (`usb: a Sinden Lightgun is plugged in: ...`, and they are
+not read meanwhile); the USB disc drive and the gun together (`ugen: ...: the USB disc drive's reader
+has a mass storage device there: left alone`). Not done: telling the gun's own HID reports in
+libSceMouse/libSceKeyboard apart from a real keyboard's or mouse's (their reports carry no device);
+a drive plugged in before the disc drive's reader first looks can still be opened once by the gun's
+scan; `ownedCamera` (a camera that is a device of its own) is in the numbers of the way that found it.
 
 ## RetroAchievements' unlocks as the console's trophy notifications: untested on the console
 
