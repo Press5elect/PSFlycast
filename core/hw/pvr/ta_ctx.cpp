@@ -204,15 +204,28 @@ void tactx_init()
 // is in neither list, and stayed allocated for good, 8 MiB a game, since the machine is ended
 // with each game. Freed when the machine ends (pvr::term: the emulator and the renderer have
 // stopped), before the lists are.
+// A multi-pass frame is a chain (nextContext: rend_start_render links the further passes it took
+// out of ctx_list) and ~TA_context does not follow it, so each pass of the chain is freed here,
+// with the same checks per pass: one still in ctx_list or ctx_pool is freed with that list (and
+// ends the walk: a context in a list has no chain of this frame).
 void tactx_dropQueued()
 {
 	TA_context *queued = rqueue;
 	rqueue = nullptr;
-	if (queued == nullptr || std::find(ctx_list.begin(), ctx_list.end(), queued) != ctx_list.end())
-		return;
+	std::vector<TA_context *> seen;
 	Lock _(mtx_pool);
-	if (std::find(ctx_pool.begin(), ctx_pool.end(), queued) == ctx_pool.end())
-		delete queued;
+	for (TA_context *ctx = queued; ctx != nullptr; )
+	{
+		if (std::find(seen.begin(), seen.end(), ctx) != seen.end())
+			break;	// a loop in the chain: never delete twice
+		seen.push_back(ctx);
+		if (std::find(ctx_list.begin(), ctx_list.end(), ctx) != ctx_list.end()
+				|| std::find(ctx_pool.begin(), ctx_pool.end(), ctx) != ctx_pool.end())
+			break;	// that list's: freed with it, and its nextContext is not this frame's
+		TA_context *next = ctx->nextContext;
+		delete ctx;
+		ctx = next;
+	}
 }
 #endif
 

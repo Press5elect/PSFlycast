@@ -409,7 +409,9 @@ void bm_Term()
 #endif
 	bm_Reset();
 	delete[] unprotected_pages;
+	unprotected_pages = nullptr;
 	delete[] blocks_per_page;
+	blocks_per_page = nullptr;
 	blkmap.clear();
 	all_temp_blocks.clear();
 }
@@ -552,6 +554,9 @@ u32 bm_getRamOffset(void *p)
 	else
 #endif
 	{
+		// No RAM (the machine is ended, or not made yet): nothing here is guest RAM.
+		if (mem_b.getSize() == 0)
+			return -1;
 		uintptr_t offset = virtmem::untag(p) - virtmem::untag(&mem_b[0]);
 		if (offset >= RAM_SIZE)
 			return -1;
@@ -561,6 +566,9 @@ u32 bm_getRamOffset(void *p)
 
 bool bm_RamWriteAccess(void *p)
 {
+	// The block manager is ended (bm_Term): its page tables are gone.
+	if (unprotected_pages == nullptr)
+		return false;
 	u32 offset = bm_getRamOffset(p);
 	if (offset == (u32)-1)
 		return false;

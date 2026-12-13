@@ -571,6 +571,9 @@ u32 getVramOffset(void *addr)
 	else
 #endif
 	{
+		// No VRAM (the machine is ended, or not made yet): nothing here is VRAM.
+		if (vram.getSize() == 0)
+			return -1;
 		uintptr_t offset = virtmem::untag(addr) - virtmem::untag(&vram[0]);
 		if (offset >= VRAM_SIZE)
 			return -1;

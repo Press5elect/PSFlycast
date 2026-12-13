@@ -45,6 +45,13 @@ static struct sigaction next_bus_handler;
 
 void fault_handler(int sn, siginfo_t * si, void *segfault_ctx)
 {
+#if defined(__PROSPERO__)
+	// PSFlyCast: the machine is ended with each game (addrspace::release sets p_sh4rcb to null and
+	// the memory regions to nothing). Without a machine no fault is the emulator's own: it goes
+	// straight to the next handler (the crash report), not to the block manager's freed tables.
+	if (p_sh4rcb != nullptr)
+	{
+#endif
 	// Ram watcher for net rollback
 	if (memwatch::writeAccess(si->si_addr))
 		return;
@@ -69,6 +76,11 @@ void fault_handler(int sn, siginfo_t * si, void *segfault_ctx)
 	}
 
 	ERROR_LOG(COMMON, "SIGSEGV @ %p invalid access to %p", (void *)ctx.pc, si->si_addr);
+#endif
+#if defined(__PROSPERO__)
+	}
+	else
+		ERROR_LOG(COMMON, "SIGSEGV (no machine) invalid access to %p", si->si_addr);
 #endif
 
 #if defined(__PROSPERO__)
