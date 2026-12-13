@@ -15,7 +15,10 @@ extern "C" {
 #include "unarr-imp.h"
 }
 
+#include "ps5_diag.h"
+
 #include <cstring>
+#include <new>
 
 namespace
 {
@@ -121,7 +124,23 @@ public:
 	{
 		if (name == nullptr || !seekTo(name))
 			return nullptr;
-		std::vector<u8> data(ar_entry_get_size(archive));
+		// The size is the archive's word for it: a damaged one can say anything, and the whole
+		// entry is kept in memory. Over MaxEntry (far over any ROM part a game is made of), or
+		// more than there is memory for, the entry is not opened (the game says it is missing).
+		const size_t size = ar_entry_get_size(archive);
+		if (size > MaxEntry)
+		{
+			ps5::diag::mark("rar: %s: says it is %zu MiB, over the %zu MiB an entry may be: not opened (a damaged archive?)",
+					name, size >> 20, MaxEntry >> 20);
+			return nullptr;
+		}
+		std::vector<u8> data;
+		try {
+			data.resize(size);
+		} catch (const std::bad_alloc&) {
+			ps5::diag::mark("rar: %s: no memory for its %zu MiB: not opened", name, size >> 20);
+			return nullptr;
+		}
 		if (!data.empty() && !ar_entry_uncompress(archive, data.data(), data.size()))
 			return nullptr;
 		return new RarFile(std::move(data), name);
@@ -154,6 +173,7 @@ private:
 		return false;
 	}
 
+	static constexpr size_t MaxEntry = (size_t)1 << 30;
 	ar_stream *stream = nullptr;
 	ar_archive *archive = nullptr;
 };
