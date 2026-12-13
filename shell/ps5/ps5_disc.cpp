@@ -246,6 +246,7 @@ private:
 	uint32_t scratchBlock = ~0u;
 	std::set<uint32_t> bad;					// sectors the drive would not give
 	std::set<uint32_t> badBlocks;			// blocks with such a sector: not read ahead again
+	std::set<uint32_t> retried;				// those read ahead once more, after the rest (the filler's)
 	std::atomic<uint32_t> used{ 0 };
 	std::atomic<int> waiting{ 0 };
 	std::atomic<uint32_t> lastBlock{ 0 };
@@ -400,6 +401,12 @@ private:
 			bad.insert(lba);
 		if (!failed.empty())
 			badBlocks.insert(b);
+		else if (badBlocks.erase(b) != 0)
+		{
+			// A block that failed before read whole now (read ahead again): its sectors are good.
+			bad.erase(bad.lower_bound(first), bad.lower_bound(first + count));
+			diag::mark("disc: %s: the sectors from %u that could not be read were read now", device.c_str(), first);
+		}
 		// A block with a sector that will not read is not kept as if it were whole.
 		if (keepBlocks && failed.empty() && (size_t)used.load() * Block * each < BudgetBytes)
 		{
@@ -429,7 +436,9 @@ private:
 				break;
 			// The next block that is not in memory, from just after the one the game read last. A block
 			// with a sector that would not read is not asked for again: the drive would seek to it all
-			// the session (the game's own reads of it still try).
+			// the session (the game's own reads of it still try). Once the rest is read, each such
+			// block is read ahead once more (the drive may have been slowed down since, or the read
+			// failed by chance), so the whole disc can still come into memory.
 			uint32_t b = ~0u;
 			{
 				std::lock_guard<std::mutex> lock(cacheMutex);
@@ -444,6 +453,13 @@ private:
 						break;
 					}
 				}
+				if (b == ~0u)
+					for (const uint32_t c : badBlocks)
+						if (!have[c] && retried.insert(c).second)
+						{
+							b = c;
+							break;
+						}
 			}
 			if (b == ~0u)
 				break;
