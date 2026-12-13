@@ -646,6 +646,43 @@ void testGoBackCut()
 	CHECK(backs >= 1);
 	printf("  a going back cut at each of its %d changes, then started\n", cuts);
 
+	// A kept file the title does not have (taken away by hand): put in place without a copy of
+	// the title's to put back; a going back cut short returns it to .previous all the same.
+	cuts = 0;
+	for (int n = 1; n < 200; n++)
+	{
+		scene = "going back to a file the title lacks, cut before change " + std::to_string(n);
+		updatedOnce();
+		unlink((root + "cheats/one.cht").c_str());
+		up::test::cutBefore(n);
+		up::goBack();
+		waitIdle();
+		const bool wasCut = up::test::wasCutShort();
+		up::test::cutBefore(0);
+		if (!wasCut)
+		{
+			CHECK(up::status().phase == Phase::Installed);
+			start();
+			CHECK(titleIs(v100));
+			break;
+		}
+		cuts++;
+		const Release *next = running();
+		start();
+		CHECK(!exists(root + "update"));
+		if (next == &v100)
+			CHECK(titleIs(v100));
+		else
+		{
+			CHECK(next == &v110);
+			CHECK(!exists(root + "cheats/one.cht"));
+			CHECK(readFile(root + ".previous/files/cheats/one.cht") == v100.files.at("cheats/one.cht"));
+			CHECK(up::status().previous == "v1.0.0 (build 10)");
+		}
+	}
+	scene = "going back to a file the title lacks, cuts";
+	CHECK(cuts >= 15);
+
 	// The start that puts a going back cut short right again, itself cut at each of its changes:
 	// at no point is a file of the title missing, and the next start finishes it.
 	int recoveries = 0;

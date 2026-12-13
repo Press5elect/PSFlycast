@@ -715,6 +715,17 @@ bool writeWhole(const std::string& path, const std::string& text)
 	return true;
 }
 
+// A line added at the end of a file, on the drive before it returns.
+bool appendLine(const std::string& path, const std::string& line)
+{
+	FILE *f = fopen(path.c_str(), "a");
+	if (f == nullptr)
+		return false;
+	bool ok = fwrite(line.data(), 1, line.size(), f) == line.size();
+	ok = ok && fflush(f) == 0 && (fsync(fileno(f)) == 0 || errno == EINVAL || errno == ENOSYS || errno == ENOTSUP);
+	return fclose(f) == 0 && ok;
+}
+
 // A copy of a file, with its permissions: whole and on the drive, or not there (a ".part"
 // may stay after a sudden stop; restoreFrom leaves it out).
 bool copyFile(const std::string& from, const std::string& to)
@@ -799,12 +810,13 @@ int64_t freeBytes(const std::string& folder)
 // "added <path>" line for each file that was not there before, and the
 // install fails when it cannot be. A going back first moves the files of
 // `remove` (an update's additions) to `old`, and gives the files it put in
-// place back to `staging` (`returnStaged`) if it is undone. When a step is
+// place back to `staging` (`returnStaged`) if it is undone, and records in `record` (goback.txt)
+// an "added <path>" line for each it puts where the title had none. When a step is
 // refused, every file already replaced gets its copy back. `restored` says
 // whether the title is then as it was.
 bool swapIn(const std::string& root, const std::string& staging, const std::string& old, std::vector<std::string> files,
 		std::string& why, bool& restored, const std::string& marker = "", const std::string& markerText = "",
-		const std::vector<std::string>& remove = {}, bool returnStaged = false)
+		const std::vector<std::string>& remove = {}, bool returnStaged = false, const std::string& record = "")
 {
 	restored = true;
 	std::stable_partition(files.begin(), files.end(), [](const std::string& file) { return file != "eboot.bin"; });
@@ -857,6 +869,20 @@ bool swapIn(const std::string& root, const std::string& staging, const std::stri
 			{
 				why = "this version's " + file + " could not be copied aside: " + strerror(errno);
 				diag::mark("update: %s: copying this version's aside failed: %s (errno %d)", file.c_str(), strerror(errno), errno);
+				ok = false;
+				break;
+			}
+		}
+		// A file the title does not have yet (a going back's: one the update took away) is
+		// recorded first, in `record`: a start after a cut returns it to where it was kept.
+		if (!hadOld && !record.empty())
+		{
+			if (cut())
+				return false;
+			if (!appendLine(record, "added " + file + "\n"))
+			{
+				why = "update/" + record.substr(record.rfind('/') + 1) + " could not be written: " + strerror(errno);
+				diag::mark("update: %s: recording it failed: %s (errno %d)", file.c_str(), strerror(errno), errno);
 				ok = false;
 				break;
 			}
@@ -1528,7 +1554,7 @@ void doGoBack()
 	mkdir((work + "old").c_str(), 0777);
 	bool restored = true;
 	if (!swapIn(rootDir, keptDir() + "files/", work + "old/", files, why, restored, work + "installed.txt",
-			kept.name + "\n" + ownIdentity() + "\nback\n", remove, true))
+			kept.name + "\n" + ownIdentity() + "\nback\n", remove, true, work + "goback.txt"))
 	{
 		if (wasCut)
 			return;
@@ -1618,6 +1644,27 @@ void init()
 			unlink((work + "installed.txt").c_str());
 			int failed = 0;
 			const int back = restoreFrom(work + "old/", rootDir, "", failed, goingBack ? keptDir() + "files/" : "");
+			// A going back's kept file the title did not have goes back to .previous in one step
+			// (should it not, the title is still whole: the kept build is then not offered).
+			if (goingBack && !wasCut)
+			{
+				std::string text;
+				readText(work + "goback.txt", text);
+				for (const std::string& line : linesOf(text))
+				{
+					if (line.rfind("added ", 0) != 0 || !mayReplace(line.substr(6)))
+						continue;
+					const std::string file = line.substr(6), kept = keptDir() + "files/";
+					if (!exists(rootDir + file) || exists(kept + file))
+						continue;
+					if (cut())
+						break;
+					makeFoldersFor(kept, file);
+					if (rename((rootDir + file).c_str(), (kept + file).c_str()) != 0)
+						diag::mark("update: %s: returning the kept build's to .previous failed: %s (errno %d)", file.c_str(),
+								strerror(errno), errno);
+				}
+			}
 			if (wasCut)
 				return;		// the test's power cut: the next start finds the folder as it is
 			diag::mark("update: %s was stopped while its files were put in place: %d of this version's files put back%s",
