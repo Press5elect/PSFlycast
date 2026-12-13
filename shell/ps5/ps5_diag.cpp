@@ -445,6 +445,8 @@ void report(int signal, siginfo_t *info, void *contextPointer)
 	}
 	// One report: the first thread to crash writes it. Another that crashes meanwhile waits
 	// (the first ends the title); the same thread crashing again inside the report ends it now.
+	// The wait has an end: a report that blocks (its log on a USB drive or a share gone) would
+	// otherwise turn the crash into a hang; after 10 s the waiting thread ends the title.
 	{
 		static std::atomic<uintptr_t> owner{0};
 		const uintptr_t self = (uintptr_t)pthread_self();
@@ -457,8 +459,11 @@ void report(int signal, siginfo_t *info, void *contextPointer)
 				std::raise(signal);
 				return;
 			}
-			for (;;)
+			for (int waited = 0; waited < 10; waited++)
 				sleep(1);
+			std::signal(signal, SIG_DFL);
+			std::raise(signal);
+			return;
 		}
 	}
 	keepForCrash(signal == SIGXCPU ? "the console's processor time limit ended PSFlyCast" : "of a crash");

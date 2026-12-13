@@ -14,6 +14,7 @@
 #   in-malloc    a fault inside malloc, its lock held: the report is whole all the same
 #   memory       the log kept in memory: the crash writes it to the file, the report after it
 #   terminate    an uncaught exception: its type and message, then the report of SIGABRT
+#   stuck        the report blocks for ever and a second thread faults: it waits 10 s, then ends it
 # No case may allocate after its fault (status 42).
 #
 # Copyright 2026 Press5elect and the PSFlyCast contributors
@@ -92,6 +93,10 @@ check "memory: the file says why it was written" \
 check "memory: the lines kept in memory come first" \
 	$(awk '!a && /before the log is open/ { a = NR } !b && /the crash test: memory/ { b = NR } !c && /^=== CRASH/ { c = NR } END { exit !(a && b && c && a < b && b < c) }' "$log"; echo $?)
 check "memory: the report is whole" $([[ $ends == 1 ]]; echo $?)
+
+# A report that blocks (its log on a drive or a share gone): the second thread's wait ends.
+nested=hang where=late crash stuck 11 1
+check "stuck: the report is the first thread's" $(grep -q '^thread: first$' "$work/log/flycast-boot.log"; echo $?)
 
 # An exception nobody catches.
 crash terminate 6 1

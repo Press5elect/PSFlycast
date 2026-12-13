@@ -10,6 +10,8 @@
 	  in-malloc    a thread faults inside malloc, holding malloc's lock: the report still comes
 	  memory       the log kept in memory (Settings > System > Logs): the crash writes it out
 	  terminate    an exception nobody catches: its type in the log, then the report of SIGABRT
+	  stuck        the report blocks for ever (its last step, as a log on a drive gone would) and
+	               another thread faults meanwhile: that one ends the title after its wait, not a hang
 
 	Every allocation is watched (malloc and the rest are replaced here, the C library's are behind
 	them): one made by a thread after it faulted ends the program with status 42, which run.sh
@@ -189,6 +191,9 @@ void faultAgain(const char *where)
 		segv(32);
 	if (strcmp(nested, "ill") == 0)
 		__builtin_trap();	// ud2: SIGILL
+	if (strcmp(nested, "hang") == 0)
+		for (;;)
+			pause();
 }
 
 int sceKernelSendNotificationRequest(int, void *, size_t, int)
@@ -279,6 +284,15 @@ int main(int argc, char **argv)
 		pthread_t t;
 		pthread_create(&t, nullptr, inMalloc, nullptr);
 		pthread_join(t, nullptr);
+	}
+	else if (what == "stuck")
+	{
+		// One thread's report blocks at its end (CRASH_TEST_NESTED=hang); this one faults a second
+		// later, and waits for it.
+		pthread_t t;
+		pthread_create(&t, nullptr, [](void *) -> void * { fault("first"); return nullptr; }, nullptr);
+		sleep(1);
+		fault("second");
 	}
 	else if (what == "terminate")
 		throw std::runtime_error("nobody catches this");
