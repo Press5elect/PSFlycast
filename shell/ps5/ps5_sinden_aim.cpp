@@ -19,8 +19,10 @@
 	(the sides of a widescreen picture are off the game's). A picture in which
 	the screen is not found, or whose aim is off the picture, is an aim off the
 	screen: the gun is put just past the nearest edge, and the trigger pulled
-	then is Flycast's reload (DC_BTN_RELOAD), which the Dreamcast's gun, the
-	NAOMI's and the Atomiswave's each turn into their own.
+	then is Flycast's reload (DC_BTN_RELOAD), which the Dreamcast's gun and the
+	NAOMI's each turn into their own. The Atomiswave's gun has no reload (a
+	shot off the screen is one): there the trigger stays the trigger off the
+	screen, and the reload (the pump) pulls it with the gun off the screen.
 
 	The buttons are a device of its own on that port, "Sinden Lightgun", as
 	the PlayStation Move's are (ps5_pad.cpp): its codes (ps5_sinden_map.h) are
@@ -161,13 +163,29 @@ public:
 		else
 			input_mapper = std::make_shared<SindenMapping<false>>();
 	}
-	void update(const Buttons& b, bool off)
+	void update(const Buttons& b, bool off, bool offIsReload = true)
 	{
-		held.update(b, off, [this](uint32_t code, bool down) { gamepad_btn_input(code, down); });
+		held.update(b, off, [this](uint32_t code, bool down) { gamepad_btn_input(code, down); }, offIsReload);
+	}
+	// The Atomiswave: Flycast's reload held on the port is the trigger pulled off the screen
+	// (map::ReloadShot). True while the gun is to be put off the screen.
+	bool reloadShot()
+	{
+		const int port = maple_port();
+		if (port < 0 || port >= 4)
+			return false;
+		const bool triggerHeld = held.held(map::MouseButton) || held.held(map::JoystickButton);
+		return reload.update((kcode[port] & DC_BTN_RELOAD) == 0, triggerHeld, [port](bool down) { pullA(port, down); });
 	}
 	void releaseAll()
 	{
 		held.release([this](uint32_t code, bool down) { gamepad_btn_input(code, down); });
+		releaseReload();
+	}
+	void releaseReload()
+	{
+		const int port = maple_port();
+		reload.release([port](bool down) { pullA(port, down); });
 	}
 
 protected:
@@ -176,8 +194,19 @@ protected:
 	}
 
 private:
+	static void pullA(int port, bool down)
+	{
+		if (port < 0 || port >= 4)
+			return;
+		if (down)
+			kcode[port] &= ~(u32)DC_BTN_A;
+		else
+			kcode[port] |= (u32)DC_BTN_A;
+	}
+
 	std::string names[map::Codes];
 	map::Held held;
+	map::ReloadShot reload;
 };
 
 std::shared_ptr<SindenGamepad> device;
@@ -423,14 +452,28 @@ void aimFrame()
 		}
 		// No picture for half a second (the camera stalled): off the screen, so nothing is shot by chance.
 		aiming = lastAimAt >= 0 && now() - lastAimAt < 0.5;
-		const map::Aim aim = aiming ? lastAim : map::Aim();
-		mo_x_abs[port] = aim.x;
-		mo_y_abs[port] = aim.y;
-		device->update(buttons(), aim.off);
+		map::Aim aim = aiming ? lastAim : map::Aim();
+		if (::settings.platform.isAtomiswave())
+		{
+			// No reload on the Atomiswave's gun: the trigger off the screen stays the trigger, and
+			// the reload (the pump) is the trigger pulled with the gun off the screen.
+			device->update(buttons(), aim.off, false);
+			if (device->reloadShot())
+				aim = map::Aim();
+			mo_x_abs[port] = aim.x;
+			mo_y_abs[port] = aim.y;
+		}
+		else
+		{
+			mo_x_abs[port] = aim.x;
+			mo_y_abs[port] = aim.y;
+			device->update(buttons(), aim.off);
+		}
 	}
 	else
 	{
 		aiming = false;
+		device->releaseReload();
 		device->update(buttons(), false);
 	}
 }

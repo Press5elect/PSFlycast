@@ -118,12 +118,14 @@ enum Code : uint32_t
 
 // The codes held now, from the gun's buttons: the trigger (the first mouse or joystick button)
 // pulled while the gun points off the picture is OffTrigger in its place (a reload), decided as it
-// is pulled and kept until it is let go. `changed(code, down)` is told each change.
+// is pulled and kept until it is let go. `changed(code, down)` is told each change. With
+// `offIsReload` false (the Atomiswave, whose gun has no reload: a shot off the screen is one) the
+// trigger stays the trigger off the picture too.
 class Held
 {
 public:
 	template<typename Changed>
-	void update(const Buttons& b, bool off, Changed changed)
+	void update(const Buttons& b, bool off, Changed changed, bool offIsReload = true)
 	{
 		bool now[Codes] = {};
 		for (uint32_t i = 0; i < 16; i++)
@@ -142,7 +144,7 @@ public:
 			const uint32_t trigger = t == 0 ? (uint32_t)MouseButton : (uint32_t)JoystickButton;
 			const bool pulled = now[trigger];
 			if (pulled && !pulled_[t])
-				offShot_[t] = off;
+				offShot_[t] = off && offIsReload;
 			pulled_[t] = pulled;
 			if (!pulled)
 				offShot_[t] = false;
@@ -177,6 +179,48 @@ private:
 	bool held_[Codes] = {};
 	bool pulled_[2] = {};		// the mouse's and the joystick's trigger, as the gun sends them
 	bool offShot_[2] = {};		// that pull began off the picture
+};
+
+// The Atomiswave's gun has no reload of its own (maple_devs.cpp's atomiswave_lightgun reports the
+// trigger only, and maple_cfg.cpp's DC_BTN_RELOAD goes nowhere): a game reloads on a shot off the
+// screen. So there, while Flycast's reload is held on the gun's port (the pump, by the first
+// layout), the trigger is pulled with the gun put off the screen. `update` is told whether the
+// reload is held and whether the gun's trigger is (then the trigger is already down: it is neither
+// pulled nor let go here); `pull(down)` pulls or lets go the game's trigger. It returns whether the
+// gun is to be put off the screen.
+class ReloadShot
+{
+public:
+	template<typename Pull>
+	bool update(bool reloadHeld, bool triggerHeld, Pull pull)
+	{
+		if (reloadHeld && !active_)
+		{
+			active_ = true;
+			pulled_ = !triggerHeld;
+			if (pulled_)
+				pull(true);
+		}
+		else if (!reloadHeld && active_)
+		{
+			active_ = false;
+			if (pulled_ && !triggerHeld)
+				pull(false);
+			pulled_ = false;
+		}
+		return active_;
+	}
+	template<typename Pull>
+	void release(Pull pull)
+	{
+		if (pulled_)
+			pull(false);
+		active_ = pulled_ = false;
+	}
+
+private:
+	bool active_ = false;	// the reload held
+	bool pulled_ = false;	// and the trigger pulled for it here
 };
 
 }

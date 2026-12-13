@@ -144,6 +144,39 @@ void heldChecks()
 	c = {};
 	h.update(Buttons(), false, std::ref(c));
 	check(c.list.empty(), "buttons: nothing more after letting go");
+
+	// The Atomiswave: no reload, the trigger off the picture stays the trigger.
+	map::Held aw;
+	c = {};
+	b = Buttons();
+	b.mouse = 1;
+	aw.update(b, true, std::ref(c), false);
+	check(c.list.size() == 1 && c.has(map::MouseButton, true), "buttons (Atomiswave): the trigger off the picture is the trigger");
+	c = {};
+	b.mouse = 0;
+	aw.update(b, true, std::ref(c), false);
+	check(c.list.size() == 1 && c.has(map::MouseButton, false), "buttons (Atomiswave): let go");
+}
+
+void reloadShotChecks()
+{
+	map::ReloadShot r;
+	std::vector<bool> pulls;
+	auto pull = [&pulls](bool down) { pulls.push_back(down); };
+	check(!r.update(false, false, pull) && pulls.empty(), "reload shot: nothing without the reload");
+	check(r.update(true, false, pull) && pulls.size() == 1 && pulls[0], "reload shot: the reload pulls the trigger, off the screen");
+	check(r.update(true, false, pull) && pulls.size() == 1, "reload shot: held, nothing more");
+	check(!r.update(false, false, pull) && pulls.size() == 2 && !pulls[1], "reload shot: let go, the trigger let go");
+	pulls.clear();
+	check(r.update(true, true, pull) && pulls.empty(), "reload shot: the trigger already down is not pulled again");
+	check(!r.update(false, false, pull) && pulls.empty(), "reload shot: nor let go by it");
+	pulls.clear();
+	r.update(true, false, pull);
+	check(!r.update(false, true, pull) && pulls.size() == 1, "reload shot: the trigger pulled meanwhile keeps it down");
+	pulls.clear();
+	r.update(true, false, pull);
+	r.release(pull);
+	check(pulls.size() == 2 && !pulls[1] && !r.update(false, false, pull), "reload shot: released with the device");
 }
 
 // ---- The whole way
@@ -240,6 +273,7 @@ int main()
 	fitChecks();
 	toGameChecks();
 	heldChecks();
+	reloadShotChecks();
 	wholeWay("4:3, the middle", false, 320, 240, false);
 	wholeWay("4:3, top left", false, 60, 50, false);
 	wholeWay("4:3, bottom right", false, 590, 430, false);

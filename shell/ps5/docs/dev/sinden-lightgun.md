@@ -373,9 +373,12 @@ are mapped in Controls like any controller's. The trigger pulled while the gun p
 picture is code 320 instead, decided as it is pulled and kept until it is let go (`map::Held`), so
 a shot that began off the screen stays a reload. The first layout, a first choice: the trigger
 (mouse 1 or joystick 1) A, which is button 1 on an arcade board; code 320 and the pump (mouse 2 or
-joystick 2) `DC_BTN_RELOAD`, which the Dreamcast's gun turns into A off the screen, the NAOMI's
-into its off-screen sensor with button 1, and the Atomiswave's into button 1 (a position outside the
-640 x 480 is off the screen for each of them too); mouse 3, joystick 3 and the keys b and d B; the
+joystick 2) `DC_BTN_RELOAD`, which the Dreamcast's gun turns into A off the screen and the NAOMI's
+into its off-screen sensor with button 1 (a position outside the 640 x 480 is off the screen for each
+of them too). The Atomiswave's gun has no reload (`atomiswave_lightgun` reports the trigger only;
+`DC_BTN_RELOAD` goes nowhere there): a shot off the screen is its reload, so on the Atomiswave the
+trigger stays A off the picture, and while `DC_BTN_RELOAD` is held on the gun's port (the pump) A is
+pulled with the gun put off the screen (`map::ReloadShot`); mouse 3, joystick 3 and the keys b and d B; the
 keys a, c and 1 Start; on an arcade board 5 a coin; the arrows the D-pad. While the gun aims a
 port, that port's DualSense aiming (touch pad, motion) stands down (`ps5::sinden::aims`), as it does
 for a Move.
