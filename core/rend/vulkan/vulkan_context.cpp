@@ -1532,9 +1532,14 @@ void VulkanContext::Present() noexcept
 // The game's picture on the screen (getWindowboxDimensions), made smaller where the Sinden
 // Lightgun's white border is to go round it (ps5_sinden_aim.cpp; 0 while its setting is off, so
 // nothing changes then): the border's thickness in pixels, 0 for none.
-static int ps5PictureBox(int width, int height, float aspectRatio, int& dx, int& dy)
+static int ps5PictureBox(int width, int height, float aspectRatio, int& dx, int& dy, int *plainDx = nullptr,
+		int *plainDy = nullptr)
 {
 	getWindowboxDimensions(width, height, aspectRatio, dx, dy, config::Rotate90);
+	if (plainDx != nullptr)
+		*plainDx = dx;
+	if (plainDy != nullptr)
+		*plainDy = dy;
 	const int band = config::Rotate90 ? 0 : ps5::sinden::borderBand(height);
 	if (band > 0)
 	{
@@ -1560,7 +1565,14 @@ void VulkanContext::DrawFrame(vk::ImageView imageView, const vk::Extent2D& exten
 #ifdef USE_PS5
 	int dx = 0;
 	int dy = 0;
-	const int sindenBand = ps5PictureBox(width, height, aspectRatio, dx, dy);
+	int plainDx = 0, plainDy = 0;
+	const int sindenBand = ps5PictureBox(width, height, aspectRatio, dx, dy, &plainDx, &plainDy);
+	{
+		// For the crosshair (osd.cpp): where the picture went inside the border.
+		const int plain[4] = { plainDx, plainDy, (int)width - plainDx * 2, (int)height - plainDy * 2 };
+		const int drawn[4] = { dx, dy, (int)width - dx * 2, (int)height - dy * 2 };
+		ps5::sinden::notePictureBox(sindenBand, plain, drawn);
+	}
 	// The Sinden Lightgun's border is the picture's edge to its camera: the OLED care's shift stands
 	// still inside it. The game's own shift (getVideoShift, VO_STARTX/Y) stays: the gun's place in
 	// the game's 640 x 480 is the beam's, as on a real screen, so the picture moved by it is where

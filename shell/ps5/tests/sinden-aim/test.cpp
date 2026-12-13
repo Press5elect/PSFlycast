@@ -158,6 +158,26 @@ void heldChecks()
 	check(c.list.size() == 1 && c.has(map::MouseButton, false), "buttons (Atomiswave): let go");
 }
 
+void moveIntoChecks()
+{
+	// The crosshair of a 4:3 picture on a 1080p screen, the picture made smaller for a 32 px border.
+	const map::Rect plain{ 240, 0, 1440, 1080 };
+	const map::Rect drawn = map::fit(1920, 1080, plain, 32);
+	float x = 240.f, y = 0.f;
+	map::moveInto(plain, drawn, x, y);
+	check(std::fabs(x - drawn.x) < 1e-3f && std::fabs(y - drawn.y) < 1e-3f, "crosshair: the top left corner to the picture's");
+	x = 960.f;
+	y = 540.f;
+	map::moveInto(plain, drawn, x, y);
+	check(std::fabs(x - (drawn.x + drawn.w / 2.f)) < 1e-3f && std::fabs(y - (drawn.y + drawn.h / 2.f)) < 1e-3f,
+			"crosshair: the middle stays the middle");
+	x = 1680.f;
+	y = 1080.f;
+	map::moveInto(plain, drawn, x, y);
+	check(std::fabs(x - (drawn.x + drawn.w)) < 1e-3f && std::fabs(y - (drawn.y + drawn.h)) < 1e-3f,
+			"crosshair: the bottom right corner inside the border");
+}
+
 void reloadShotChecks()
 {
 	map::ReloadShot r;
@@ -274,6 +294,7 @@ int main()
 	toGameChecks();
 	heldChecks();
 	reloadShotChecks();
+	moveIntoChecks();
 	wholeWay("4:3, the middle", false, 320, 240, false);
 	wholeWay("4:3, top left", false, 60, 50, false);
 	wholeWay("4:3, bottom right", false, 590, 430, false);

@@ -349,7 +349,9 @@ aim from the DualSense or the Move) and a light gun game runs on that player's p
 white frame of the chosen thickness (Border size, 1 to 8% of the screen's height, 3 by default) fits
 round it (`map::fit`), and clears that frame white in the swapchain's pass (`clearAttachments`: no
 pipeline of its own), after "Beside the picture" and before the picture, so none of the picture is
-covered. The picture's place goes to FSR, SMAA and the side picture alike (`ps5PictureBox`). The OLED
+covered. The picture's place goes to FSR, SMAA and the side picture alike (`ps5PictureBox`), and to the
+crosshair (`osd.cpp`'s `getCrosshairPosition`, through `notePictureBox` and `map::moveInto`), which
+otherwise stood where the picture was before it was made smaller. The OLED
 shift stands still meanwhile: the border is the picture's edge to the camera. The game's own shift
 (`getVideoShift`, its VO_STARTX/Y) stays, as everywhere: the gun's place in the 640 x 480 is the
 beam's, as on a real screen, so the picture moved by it is where the game expects its shots (a game

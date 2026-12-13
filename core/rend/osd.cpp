@@ -92,6 +92,9 @@ const u32 *getCrosshairTextureData()
 
 #ifndef LIBRETRO
 #include "input/mouse.h"
+#ifdef USE_PS5
+#include "ps5_sinden.h"
+#endif
 
 std::pair<float, float> getCrosshairPosition(int playerNum)
 {
@@ -111,6 +114,10 @@ std::pair<float, float> getCrosshairPosition(int playerNum)
 	fy /= scale;
 	scale /= config::ScreenStretching / 100.f;
 	fx = fx / scale + (settings.display.width - width / scale) / 2.f;
+#ifdef USE_PS5
+	// The picture made smaller inside the Sinden Lightgun's border: the crosshair with it.
+	ps5::sinden::toBorderedPicture(fx, fy);
+#endif
 
 	return std::make_pair(fx, fy);
 }

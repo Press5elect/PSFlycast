@@ -504,6 +504,30 @@ void notePicture(int width, int height, int band)
 	pictureShape[2] = (float)band / (float)height;
 }
 
+// The picture's place without the border and with it (DrawFrame), for the crosshair.
+int boxBand = 0;
+int plainBox[4] = {}, drawnBox[4] = {};
+
+void notePictureBox(int band, const int plain[4], const int drawn[4])
+{
+	std::lock_guard<std::mutex> lock(pictureLock);
+	boxBand = band > 0 && plain[2] > 0 && plain[3] > 0 ? band : 0;
+	if (boxBand > 0)
+	{
+		std::copy(plain, plain + 4, plainBox);
+		std::copy(drawn, drawn + 4, drawnBox);
+	}
+}
+
+void toBorderedPicture(float& x, float& y)
+{
+	std::lock_guard<std::mutex> lock(pictureLock);
+	if (boxBand <= 0)
+		return;
+	map::moveInto(map::Rect{ plainBox[0], plainBox[1], plainBox[2], plainBox[3] },
+			map::Rect{ drawnBox[0], drawnBox[1], drawnBox[2], drawnBox[3] }, x, y);
+}
+
 const AimView& aimView()
 {
 	return view;

@@ -64,6 +64,16 @@ inline Rect fit(int width, int height, const Rect& picture, int band)
 	return r;
 }
 
+// A place on the screen for the picture at `from` moved to the same place in it at `to` (the
+// crosshair, osd.cpp's, for a picture made smaller by fit).
+inline void moveInto(const Rect& from, const Rect& to, float& x, float& y)
+{
+	if (from.w <= 0 || from.h <= 0)
+		return;
+	x = (float)to.x + (x - (float)from.x) * (float)to.w / (float)from.w;
+	y = (float)to.y + (y - (float)from.y) * (float)to.h / (float)from.h;
+}
+
 // Where the gun points, in Flycast's light gun coordinates.
 struct Aim
 {

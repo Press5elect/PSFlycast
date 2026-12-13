@@ -159,6 +159,13 @@ int borderBand(int screenHeight);
 // Where the game's picture went inside the border this frame (the render
 // thread, vulkan_context.cpp): the tracker is made for its shape.
 void notePicture(int width, int height, int band);
+// The picture's place on the screen as Flycast puts it (getWindowboxDimensions:
+// x, y, w, h) and as drawn inside the border, `band` 0 for no border (the render
+// thread, vulkan_context.cpp, each frame).
+void notePictureBox(int band, const int plain[4], const int drawn[4]);
+// A place on the screen for the picture as Flycast puts it (osd.cpp's crosshair)
+// moved to where that is inside the border; unchanged without the border.
+void toBorderedPicture(float& x, float& y);
 
 // What the status page shows (Settings, Controls, Sinden Lightgun status):
 // the last picture tracked and what was found in it. Kept by aimFrame and by
