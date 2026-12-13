@@ -402,6 +402,9 @@ void aimFrame()
 	{
 		device = std::make_shared<SindenGamepad>(player - 1);
 		GamepadDevice::Register(device);
+		// Register puts the device on the port saved for it (input/maple_ps5_sinden), which
+		// SaveMaplePorts wrote from an earlier choice: the setting names the player.
+		device->set_maple_port(player - 1);
 		ps5::diag::mark("sinden: aim: the gun is a device on port %c", 'A' + device->maple_port());
 	}
 	const int port = device->maple_port();
