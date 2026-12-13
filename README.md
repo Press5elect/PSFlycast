@@ -1,6 +1,8 @@
 <div align="center">
 
 # PSFlyCast
+<img width="1280" height="640" alt="psflycast-social-preview" src="https://github.com/user-attachments/assets/0d50a45e-0a0d-43b5-ad65-b2725e4d8a14" />
+
 
 ### A native Flycast port for jailbroken PlayStation 5
 
