@@ -876,6 +876,19 @@ pui::Host& kitHost();
 
 enum class Glyph { Cross, Circle, Square, Triangle, L1, R1, L1R1, L2, R2, L2R2, R3, Options, TouchPad, DPadLR, DPadUD };
 
+// A glyph's width as glyph() draws it, without drawing it.
+float glyphWidth(Glyph g, float size = 34.f)
+{
+	switch (g)
+	{
+	case Glyph::L1: case Glyph::R1: case Glyph::L2: case Glyph::R2: case Glyph::R3: return size * 1.35f;
+	case Glyph::L1R1: case Glyph::L2R2: return size * 1.35f * 2 + size * 0.2f;
+	case Glyph::Options: return size * 1.1f;
+	case Glyph::TouchPad: return size * 1.6f;
+	default: return size;
+	}
+}
+
 // A DualSense button, as the face buttons are printed: white symbol on a dark disc.
 float glyph(ImDrawList *dl, Glyph g, float x, float cy, float size = 34.f)
 {
@@ -4687,7 +4700,7 @@ ImVec2 dialogPanel(ImDrawList *dl, float w, float h)
 float dialogButton(ImDrawList *dl, float x, float y, Glyph g, const char *label, bool primary)
 {
 	const float h = 60;
-	const float gw = glyph(dl, g, 0, -1000);	// measure
+	const float gw = glyphWidth(g);
 	const float w = 20 + gw + 14 + textSize(bold(), 24, label).x + 30;
 	if (primary)
 		glow(dl, x, y, w, h, h / 2, alpha(col::accent, 0.5f), 12);
@@ -5618,7 +5631,7 @@ void updateDialog(ImDrawList *dl, const Input& given)
 		// Wide enough for its buttons (a fourth, Go back, may not fit in the narrow one).
 		float row = 0;
 		for (const Button& button : buttons)
-			row += 20 + glyph(dl, button.glyph, 0, -1000) + 14 + textSize(bold(), 24, button.label.c_str()).x + 30 + 20;
+			row += 20 + glyphWidth(button.glyph) + 14 + textSize(bold(), 24, button.label.c_str()).x + 30 + 20;
 		w = std::max(w, std::min(W - 160, row - 20 + 2 * pad));
 	}
 	const float inner = w - 2 * pad;
