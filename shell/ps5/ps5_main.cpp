@@ -823,6 +823,9 @@ int main(int argc, char *argv[])
 		ps5::dataJailbroken = ps5::elevated;
 		ps5::diag::mark("usb: sandbox elevation %s (status %u)%s", ps5::elevated ? "granted" : "not granted", status,
 				status == 11 ? ": the old way, the console's root references unbalanced" : "");
+		if (!ps5::options().usb && !ps5::options().discDrive)
+			ps5::diag::mark("usb: the sandbox is left for the Sinden Lightgun only (Settings > Controls > Sinden Lightgun: "
+					"player %d)", ps5::options().sinden);
 		ps5::diag::mark("ids: uid %d euid %d gid %d egid %d", (int)getuid(), (int)geteuid(), (int)getgid(), (int)getegid());
 		// The helper zeroes the real and saved ids but leaves the effective
 		// group as it was. Mesa only uses its on-disk shader cache for a
