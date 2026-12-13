@@ -26,6 +26,10 @@
 #include "mouse.h"
 
 #include <algorithm>
+#ifdef USE_PS5
+#include <cstdio>
+#include <sys/stat.h>
+#endif
 #include <mutex>
 #include <vector>
 
@@ -611,6 +615,28 @@ bool GamepadDevice::find_mapping(int system /* = settings.platform.system */)
 		return true;
 	instanceMapping = false;
 	bool cloneMapping = false;
+#ifdef USE_PS5
+	// PSFlyCast: mapping files are named with the untranslated name since Flycast dev 37b5ebdbf;
+	// one a build before saved under the translated name (a USB keyboard or mouse with the
+	// interface in another language) takes the new name, so that it is found again.
+	if (!rawName.empty() && rawName != _name)
+	{
+		const std::string raw = rawName;
+		for (int sys : { system, (int)DC_PLATFORM_DREAMCAST })
+			for (bool instance : { true, false })
+				for (bool perGame : { true, false })
+				{
+					const std::string now = get_writable_config_path("mappings/" + make_mapping_filename(instance, sys, perGame));
+					rawName.clear();	// getRawName() is then the translated name
+					const std::string before = get_writable_config_path("mappings/" + make_mapping_filename(instance, sys, perGame));
+					rawName = raw;
+					struct stat st;
+					if (before != now && stat(now.c_str(), &st) != 0 && stat(before.c_str(), &st) == 0
+							&& rename(before.c_str(), now.c_str()) == 0)
+						NOTICE_LOG(INPUT, "Mapping file %s renamed %s", before.c_str(), now.c_str());
+				}
+	}
+#endif
 	while (true)
 	{
 		bool perGame = !settings.content.gameId.empty();
