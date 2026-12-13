@@ -70,13 +70,23 @@ def handle(c):
             send(b'HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nuntil the close, ' + b'z' * 50000)
         elif path == '/short':
             send(b'HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nonly some')
-        elif path == '/reset':
-            send(b'HTTP/1.1 200 OK\r\nConnection: close\r\n\r\npartial')
+        elif path in ('/reset', '/reset-length', '/reset-chunked', '/reset-no-body'):
+            send({'/reset': b'HTTP/1.1 200 OK\r\nConnection: close\r\n\r\npartial',
+                  '/reset-length': b'HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\npartial',
+                  '/reset-chunked': b'HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n7\r\npartial\r\n',
+                  '/reset-no-body': b'HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n'}[path])
             time.sleep(0.05)
             # Linger 0: the close is a reset, and SSLSocket.close() sends no TLS goodbye.
             c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack('ii', 1, 0))
             c.close()
             return
+        elif path == '/fragment':
+            send(answer(302, b'', b'Location: /ok#part\r\n'))
+        elif path == '/control-location':
+            # A lone CR inside the value: the next request's head would get a line of the server's.
+            send(answer(302, b'', b'Location: /ok\rX-Injected: 1\r\n'))
+        elif path == '/nul-location':
+            send(answer(302, b'', b'Location: /o\x00k\r\n'))
         elif path == '/continue':
             send(b'HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 103 Early Hints\r\nLink: </x>\r\n\r\n' + answer(200, b'after 1xx'))
         elif path == '/endless-103':

@@ -211,6 +211,9 @@ int main(int argc, char **argv)
 	ok("redirect relative to the folder", ask(tls + "/dir/rel"), "sibling");
 	ok("redirect absolute", ask(tls + "/abs"), "hello ua=PSFlyCast-test/1");
 	refused("https to plain http refused", ask(tls + "/to-plain"), "plain http");
+	ok("a redirect's #fragment is not sent", ask(tls + "/fragment"), "hello ua=PSFlyCast-test/1");
+	refused("a redirect with a lone CR in its address", ask(tls + "/control-location"), "control character");
+	refused("a redirect with a NUL in its address", ask(plain + "/nul-location"), "control character");
 	refused("endless redirects end", ask(tls + "/loop"), "too many redirects");
 	{
 		const std::vector<std::pair<std::string, std::string>> auth{ { "Authorization", "Bearer secret" } };

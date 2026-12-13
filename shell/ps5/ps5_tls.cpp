@@ -795,6 +795,12 @@ int request(const char *startMethod, const std::string& start, const std::vector
 		}
 		if ((status == 301 || status == 302 || status == 303 || status == 307 || status == 308) && !location.empty())
 		{
+			// A control character (a lone CR, a NUL) would go into the next request's head.
+			if (std::any_of(location.begin(), location.end(), [](char c) { return (unsigned char)c < 0x20 || c == 0x7f; }))
+			{
+				why = "the server redirected to an address with a control character in it";
+				return -1;
+			}
 			current = resolveLocation(url, location);
 			// 301, 302 and 303 go on as a GET, as browsers do; 307 and 308 keep the method and its body.
 			if (status != 307 && status != 308)
