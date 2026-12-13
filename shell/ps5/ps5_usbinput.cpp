@@ -28,6 +28,7 @@
 #include "ps5_frontend.h"
 #include "ps5_diag.h"
 #include "ps5_pad.h"
+#include "ps5_sinden.h"
 #include "cfg/option.h"
 #include "input/keyboard_device.h"
 #include "input/mouse.h"
@@ -283,6 +284,20 @@ void poll()
 		nextScan = now + std::chrono::seconds(3);
 		open();
 	}
+	// The Sinden Lightgun is a USB mouse and keyboard too: until its thread has taken its HID
+	// interfaces from the system's drivers (or when it could not), its reports reach these, and
+	// they say nothing of which device sent them (no vendor, no device: a slot). So while a gun is
+	// plugged in, what they read is let go of and dropped, and the boot log says so once.
+	const ps5::sinden::State gun = ps5::sinden::state();
+	const bool gunThere = gun == ps5::sinden::State::Found || gun == ps5::sinden::State::Streaming
+			|| gun == ps5::sinden::State::Failed;
+	static bool gunSaid;
+	if (gunThere != gunSaid)
+	{
+		gunSaid = gunThere;
+		diag::mark(gunThere ? "usb: a Sinden Lightgun is plugged in: the USB keyboard and mouse are not read while it is "
+				"(they cannot be told from the gun's own)" : "usb: the Sinden Lightgun is gone: the USB keyboard and mouse are read again");
+	}
 	bool anyKeyboard = false, anyMouse = false;
 	if (keyboard)
 		for (int i = 0; i < Slots; i++)
@@ -292,7 +307,9 @@ void poll()
 			KeyboardState states[16];
 			const int count = std::min(sceKeyboardRead(keyboardHandle[i], states, 16), 16);
 			for (int n = 0; n < count; n++)
-				feedKeyboard(keyboardLast[i], states[n]);
+				feedKeyboard(keyboardLast[i], gunThere ? KeyboardState{} : states[n]);
+			if (gunThere)
+				feedKeyboard(keyboardLast[i], KeyboardState{});
 			anyKeyboard |= keyboardLast[i].connected != 0;
 		}
 	if (mouse)
@@ -304,13 +321,17 @@ void poll()
 			const int count = std::min(sceMouseRead(mouseHandle[i], reports, 64), 64);
 			for (int n = 0; n < count; n++)
 			{
-				feedMouse(mouseLast[i], reports[n]);
-				anyMouse |= reports[n].connected != 0;
+				feedMouse(mouseLast[i], gunThere ? MouseData{} : reports[n]);
+				anyMouse |= !gunThere && reports[n].connected != 0;
 			}
+			if (gunThere)
+				feedMouse(mouseLast[i], MouseData{});
 			// A mouse that sends nothing is still there.
 			static bool seen[Slots];
 			if (count > 0)
-				seen[i] = reports[count - 1].connected != 0;
+				seen[i] = !gunThere && reports[count - 1].connected != 0;
+			if (gunThere)
+				seen[i] = false;
 			anyMouse |= seen[i];
 		}
 	if (anyKeyboard != keyboardThere || anyMouse != mouseThere)

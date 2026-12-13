@@ -388,6 +388,15 @@ keys a, c and 1 Start; on an arcade board 5 a coin; the arrows the D-pad. While 
 port, that port's DualSense aiming (touch pad, motion) stands down (`ps5::sinden::aims`), as it does
 for a Move.
 
+**The USB keyboard and mouse stand down.** The gun is a USB mouse and keyboard too: until its thread
+has taken the HID interfaces from the system's drivers, or if it could not, its reports reach
+libSceMouse and libSceKeyboard, which would make a Dreamcast port a mouse and its keys the arcade
+layout's. Their reports say nothing of which device sent them (a slot, no vendor), so while a gun is
+plugged in (`found`, `camera streaming`, `failed`) `ps5_usbinput.cpp` reads and drops them, lets go
+of what they held, and does not count a keyboard or a mouse as there; the boot log says
+`usb: a Sinden Lightgun is plugged in: ...` once, and `usb: the Sinden Lightgun is gone: ...`.
+A real keyboard or mouse beside the gun is not read meanwhile.
+
 The title's own calibration (`sinden_offset_x`, `sinden_offset_y` in `frontend.cfg`, ten-thousandths
 of the picture, from the status page's Calibrate) is added to the gun's own, as in PSSwanStation.
 

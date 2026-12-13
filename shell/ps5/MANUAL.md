@@ -732,6 +732,9 @@ thicker is easier from far away). Turn the TV's overscan off ("Just Scan",
 - While the gun aims a player's gun, that player's DualSense does not. The
   border is not drawn, and the gun does not aim, with the picture turned 90
   degrees. The boot log's `sinden:` lines say what the gun and its camera did.
+- While the gun is plugged in, a USB keyboard and mouse are not read: the gun
+  is a keyboard and a mouse too, and the console does not say which one sent
+  what.
 
 **A USB keyboard and mouse.** Plug them into the console before starting a
 game. For a Dreamcast game the keyboard goes into the first port no
