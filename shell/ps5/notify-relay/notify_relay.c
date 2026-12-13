@@ -14,7 +14,10 @@
  * of RetroAchievements' unlocks go through the payload loader instead: PSFlyCast
  * (shell/ps5/ps5_notify.cpp) writes the notification's JSON over g_payload's marker in a copy of
  * this program (notify-relay.elf in the title folder, built by shell/ps5/build.sh) and sends it to
- * 127.0.0.1:9021, where the loader runs it as a process of its own.
+ * 127.0.0.1:9021, where the loader runs it as a process of its own. The loader hands the payload
+ * that same connection as its stdin and stdout (shell/ps5/elevation/elevation.cpp relies on it),
+ * so the relay says there how sceNotificationSend answered: "notify-relay: ok" or
+ * "notify-relay: failed 0x<code>", one line.
  */
 
 #include <stdbool.h>
@@ -32,6 +35,22 @@ int main(void)
         return 1;
     /* 0xFE: the system user. Only a notification kept in the list shows. */
     const int rc = sceNotificationSend(0xFE, true, (const char *)g_payload);
+    /* The answer, for the title, before the wait. */
+    char line[40] = "notify-relay: ok\n";
+    unsigned length = 17;
+    if (rc != 0)
+    {
+        static const char failed[] = "notify-relay: failed 0x";
+        static const char hex[] = "0123456789abcdef";
+        length = sizeof(failed) - 1;
+        for (unsigned i = 0; i < length; i++)
+            line[i] = failed[i];
+        for (int shift = 28; shift >= 0; shift -= 4)
+            line[length++] = hex[((unsigned)rc >> shift) & 15];
+        line[length++] = '\n';
+    }
+    const ssize_t written = write(STDOUT_FILENO, line, length);
+    (void)written;    /* nobody to tell: the title counts the relay as sent */
     /* The library posts from a thread of its own: give it time, then end without unloading
      * anything under it. */
     sleep(3);

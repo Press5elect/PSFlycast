@@ -234,7 +234,10 @@ const std::string& relay()
 	return *data;
 }
 
-// The relay with this JSON to the payload loader; true once it ran.
+// The relay with this JSON to the payload loader; true once it ran, unless it said that
+// sceNotificationSend refused it ("notify-relay: failed 0x<code>" on the connection, which the
+// loader gives the payload as its stdout). A relay that says nothing (one built before it said,
+// or a loader that does not hand it the connection) is counted as sent, as it always was.
 bool sendRelay(const std::string& json)
 {
 	const std::string image = relayImage(relay(), json);
@@ -273,7 +276,8 @@ bool sendRelay(const std::string& json)
 	{
 		shutdown(fd, SHUT_WR);
 		// The loader closes the connection when the payload has ended, which keeps the
-		// notifications in order (5 s at most).
+		// notifications in order (5 s at most). What the relay says comes first.
+		std::string said;
 		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
 		for (;;)
 		{
@@ -281,8 +285,25 @@ bool sendRelay(const std::string& json)
 					deadline - std::chrono::steady_clock::now()).count();
 			pollfd q{ fd, POLLIN, 0 };
 			char buffer[256];
-			if (left <= 0 || poll(&q, 1, left) != 1 || recv(fd, buffer, sizeof(buffer), 0) <= 0)
+			ssize_t n = 0;
+			if (left <= 0 || poll(&q, 1, left) != 1 || (n = recv(fd, buffer, sizeof(buffer), 0)) <= 0)
 				break;
+			if (said.size() < 1024)
+				said.append(buffer, (size_t)n);
+		}
+		const size_t failed = said.find("notify-relay: failed ");
+		if (failed != std::string::npos)
+		{
+			const std::string code = said.substr(failed + 21, said.find('\n', failed) - failed - 21);
+			diag::mark("notify: the relay ran; sceNotificationSend answered it %s", code.substr(0, 16).c_str());
+			ok = false;
+		}
+		else if (said.find("notify-relay: ok") == std::string::npos)
+		{
+			static bool told = false;
+			if (!told)
+				diag::mark("notify: the relay said nothing of how it went (%zu bytes back): counted as sent", said.size());
+			told = true;
 		}
 	}
 	close(fd);
