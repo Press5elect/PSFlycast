@@ -223,7 +223,8 @@ void loadOptions(const std::string& dir)
 }
 
 // Every settings change in the boot log, with its scope: what a player changed before a problem
-// is read from there (after Crux2 and PSSwanStation). Passwords and tokens are named, not shown.
+// is read from there (after Crux2 and PSSwanStation). Passwords, tokens and who the player is
+// (a user name, a login, an e-mail address, an account) are named, not shown.
 namespace
 {
 bool secret(const std::string& name)
@@ -231,10 +232,12 @@ bool secret(const std::string& name)
 	std::string lower = name;
 	for (char& c : lower)
 		c = (char)tolower((unsigned char)c);
-	for (const char *word : { "password", "passwd", "token", "secret" })
+	for (const char *word : { "password", "passwd", "token", "secret", "username", "user_name", "login", "email",
+			"e-mail", "account" })
 		if (lower.find(word) != std::string::npos)
 			return true;
-	return false;
+	// "user" alone (a share's), not inside another word (UseReios).
+	return lower == "user" || (lower.size() > 5 && lower.compare(lower.size() - 5, 5, ".user") == 0);
 }
 
 std::string shownValue(const std::string *value, bool hidden)
@@ -266,8 +269,10 @@ std::vector<std::pair<std::string, std::string>> optionLines(const std::string& 
 }
 
 // What changed in frontend.cfg from one write to the next. Not its bookkeeping (the settings
-// update reached, the last splash picture shown).
-void logOptionChanges(const std::string& before, const std::string& after)
+// update reached, the last splash picture shown). `first`: the first write of this start, compared
+// with the file as it was found: an option the file does not have yet is one this build added,
+// written with its default, not a change, so those are one line, counted.
+void logOptionChanges(const std::string& before, const std::string& after, bool first)
 {
 	const auto was = optionLines(before);
 	const auto now = optionLines(after);
@@ -283,27 +288,36 @@ void logOptionChanges(const std::string& before, const std::string& after)
 		ps5::diag::mark("settings: %s: %s -> %s (general, frontend.cfg)", key.c_str(), shownValue(from, false).c_str(),
 				shownValue(to, false).c_str());
 	};
+	int added = 0;
 	for (const auto& line : now)
 	{
 		const std::string *from = find(was, line.first);
-		if (from == nullptr || *from != line.second)
+		if (first && from == nullptr)
+			added++;
+		else if (from == nullptr || *from != line.second)
 			say(line.first, from, &line.second);
 	}
 	for (const auto& line : was)
 		if (find(now, line.first) == nullptr)
 			say(line.first, &line.second, nullptr);
+	if (added > 0)
+		ps5::diag::mark("settings: %d option(s) frontend.cfg did not have yet, written with their values (general, frontend.cfg)",
+				added);
 }
 } // namespace
 
 // config::saveStr and the others (core/cfg/cfg.cpp): an entry of emu.cfg changed. Scope: the
-// game's own when the section is the loaded game's, otherwise general. Settings::save writes
-// every option: an entry it adds is one a new build brought, written with the value it already
-// had, and is not a change.
+// game's own when the section is the loaded game's, or another game's (edited from the library,
+// no game loaded): a game's section names its entries "section.option" (Flycast's per-game
+// options, config.*, and PSFlyCast's ps5.*), which no general entry does. Otherwise general.
+// Settings::save writes every option: an entry it adds is one a new build brought, written with
+// the value it already had, and is not a change.
 void settingChanged(const std::string& section, const std::string& key, const std::string *before,
 		const std::string *after, bool batch)
 {
-	const std::string& gameId = ::settings.content.gameId;
-	const bool own = !gameId.empty() && section == gameId;
+	const bool loaded = !::settings.content.gameId.empty() && section == ::settings.content.gameId;
+	const bool own = loaded || (section != "config" && key.find('.') != std::string::npos);
+	const std::string& gameId = section;
 	if (key.empty())
 	{
 		ps5::diag::mark("settings: every one of the game's own taken away (%s)", section.c_str());
@@ -366,7 +380,8 @@ void saveOptions()
 	// What changed since the last write, or since the file as this start found it.
 	{
 		std::string before = lastSaved;
-		if (before.empty())
+		const bool first = before.empty();
+		if (first)
 			if (FILE *old = fopen(optionsFile.c_str(), "r"))
 			{
 				char buffer[4096];
@@ -376,7 +391,7 @@ void saveOptions()
 				fclose(old);
 			}
 		if (!before.empty())
-			logOptionChanges(before, std::string(text, length));
+			logOptionChanges(before, std::string(text, length), first);
 	}
 	FILE *f = fopen(optionsFile.c_str(), "w");
 	if (f == nullptr)
