@@ -122,6 +122,18 @@ Account currentAccount()
 	return account;
 }
 
+// A name a share lists that can be used as one: not empty, not "." or "..", no slash,
+// backslash or control character (a name from a server is joined into paths here).
+bool usableName(const char *name)
+{
+	if (name == nullptr || name[0] == 0 || strcmp(name, ".") == 0 || strcmp(name, "..") == 0)
+		return false;
+	for (const char *c = name; *c != 0; c++)
+		if (*c == '/' || *c == '\\' || (unsigned char)*c < 0x20 || *c == 0x7f)
+			return false;
+	return true;
+}
+
 // ---------------------------------------------------- what the share is doing
 
 std::atomic<bool> loading{false};		// a network game is being loaded
@@ -971,9 +983,9 @@ public:
 				base.pop_back();
 			while (smb2dirent *entry = smb2_readdir(share->context, dir))
 			{
-				const std::string name = entry->name;
-				if (name == "." || name == "..")
+				if (!usableName(entry->name))
 					continue;
+				const std::string name = entry->name;
 				list.emplace_back(name, base + "/" + name, entry->st.smb2_type == SMB2_TYPE_DIRECTORY,
 						(size_t)entry->st.smb2_size, false, entry->st.smb2_mtime);
 			}
@@ -1227,8 +1239,9 @@ void loadConfig()
 // Writes network.cfg as the Settings > Library > Network rows leave it.
 static void saveConfig()
 {
-	const std::string file = rootDir + "network.cfg";
-	FILE *f = fopen(file.c_str(), "w");
+	// Written whole beside it and put in its place: a cut write never loses the old one.
+	const std::string file = rootDir + "network.cfg", part = file + ".part";
+	FILE *f = fopen(part.c_str(), "w");
 	if (f == nullptr)
 	{
 		diag::mark("smb: network.cfg cannot be written");
@@ -1249,7 +1262,12 @@ static void saveConfig()
 	fprintf(f, "user = %s\npassword = %s\n", login.user.c_str(), login.password.c_str());
 	if (!login.domain.empty())
 		fprintf(f, "domain = %s\n", login.domain.c_str());
-	fclose(f);
+	const bool written = fflush(f) == 0 && ferror(f) == 0;
+	if (fclose(f) != 0 || !written || rename(part.c_str(), file.c_str()) != 0)
+	{
+		diag::mark("smb: network.cfg cannot be written");
+		remove(part.c_str());
+	}
 }
 
 // Connections made with the old account are let go; the next request connects again. A share
@@ -1492,7 +1510,7 @@ bool listFiles(const std::string& folder, std::vector<std::string>& names, std::
 		if (dir == nullptr)
 			return false;
 		while (smb2dirent *entry = smb2_readdir(c, dir))
-			if (entry->st.smb2_type == SMB2_TYPE_FILE && entry->name != nullptr)
+			if (entry->st.smb2_type == SMB2_TYPE_FILE && usableName(entry->name))
 				names.push_back(entry->name);
 		smb2_closedir(c, dir);
 		return true;

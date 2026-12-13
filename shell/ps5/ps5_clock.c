@@ -30,6 +30,7 @@
 
 #include "ps5_clock.h"
 
+#include <sched.h>
 #include <stdatomic.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -72,10 +73,16 @@ static struct ps5_clock_base
 current_base(uint64_t *tsc)
 {
    struct ps5_clock_base base;
-   for (;;) {
+   for (unsigned turns = 0;; turns++) {
       const uint64_t before = atomic_load_explicit(&s_seq, memory_order_acquire);
-      if (before & 1)
+      if (before & 1) {
+         /* The base is being changed: a pause each turn, and the processor given up now and
+          * then, so a writer that was preempted gets to finish. */
+         __builtin_ia32_pause();
+         if ((turns & 63) == 63)
+            sched_yield();
          continue;
+      }
       base.tsc0 = atomic_load_explicit(&s_tsc0, memory_order_relaxed);
       base.mono0 = atomic_load_explicit(&s_mono0, memory_order_relaxed);
       base.mult = atomic_load_explicit(&s_mult, memory_order_relaxed);

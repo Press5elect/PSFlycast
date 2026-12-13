@@ -443,6 +443,24 @@ void report(int signal, siginfo_t *info, void *contextPointer)
 		std::raise(signal);
 		return;
 	}
+	// One report: the first thread to crash writes it. Another that crashes meanwhile waits
+	// (the first ends the title); the same thread crashing again inside the report ends it now.
+	{
+		static std::atomic<uintptr_t> owner{0};
+		const uintptr_t self = (uintptr_t)pthread_self();
+		uintptr_t none = 0;
+		if (!owner.compare_exchange_strong(none, self))
+		{
+			if (none == self)
+			{
+				std::signal(signal, SIG_DFL);
+				std::raise(signal);
+				return;
+			}
+			for (;;)
+				sleep(1);
+		}
+	}
 	keepForCrash(signal == SIGXCPU ? "the console's processor time limit ended PSFlyCast" : "of a crash");
 	const mcontext_t& mc = context->uc_mcontext;
 	const uintptr_t rip = mc.mc_rip;
@@ -823,7 +841,8 @@ void installCrashHandler()
 	struct sigaction action;
 	memset(&action, 0, sizeof(action));
 	action.sa_sigaction = report;
-	action.sa_flags = SA_SIGINFO | SA_RESETHAND;
+	// Not reset after the first: a second thread's crash waits for the first's report (report).
+	action.sa_flags = SA_SIGINFO;
 	sigemptyset(&action.sa_mask);
 	for (const int signal : { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGSYS, SIGTRAP, SIGXCPU, SIGTERM })
 		sigaction(signal, &action, nullptr);
