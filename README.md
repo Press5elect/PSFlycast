@@ -1,137 +1,142 @@
+<div align="center">
+
 # PSFlyCast
 
-![Important warning](shell/ps5/screenshots/important-warning.png)
+### A native Flycast port for jailbroken PlayStation 5
 
-## PSFlyCast is a passion project, not a piracy project.
+[![Latest release](https://img.shields.io/github/v/release/Press5elect/PSFlycast?display_name=tag)](https://github.com/Press5elect/PSFlycast/releases/latest)
+[![License](https://img.shields.io/badge/license-see%20release%20notices-blue)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-PlayStation%205-003791)](https://www.playstation.com/)
 
-It exists so you can play the games you own on the console you own.
+**Dreamcast · NAOMI · NAOMI 2 · Atomiswave**
 
-- **Piracy is not condoned.**
-- **No games, BIOS files, console firmware or decryption keys are included, and they never will be.**
-- **Use only legally obtained backups of games you own**, made yourself from your own discs.
-- **Use only BIOS files dumped from hardware you own.**
-- **Requests for, or links to, games, BIOS files, firmware or keys are not welcome** in this project's issues or discussions.
+[Download](https://github.com/Press5elect/PSFlycast/releases/latest) ·
+[User manual](shell/ps5/MANUAL.md) ·
+[PS5 technical documentation](shell/ps5/README.md) ·
+[Console testing record](shell/ps5/docs/history/console-testing.md)
 
----
-
-**PSFlyCast** is an unofficial port of Flycast to a jailbroken PS5: a native
-app with a controller-only interface, drawing through RADV. Everything about
-it - installing, the controls, building, credits - is in
-**[shell/ps5/README.md](shell/ps5/README.md)**, how to use it is in the
-**[user manual](shell/ps5/MANUAL.md)**, and its code is in
-[`shell/ps5/`](shell/ps5). Builds are on this repository's Releases page.
-
-It is not made or supported by Flycast's developers. What follows is
-Flycast's own README, as it is upstream.
-
-![PSFlyCast's library](shell/ps5/screenshots/01-library.png)
+</div>
 
 ---
 
-# Flycast
+## What is PSFlyCast?
 
-[![Android CI](https://github.com/flyinghead/flycast/actions/workflows/android.yml/badge.svg)](https://github.com/flyinghead/flycast/actions/workflows/android.yml)
-[![C/C++ CI](https://github.com/flyinghead/flycast/actions/workflows/c-cpp.yml/badge.svg)](https://github.com/flyinghead/flycast/actions/workflows/c-cpp.yml)
-[![Nintendo Switch CI](https://github.com/flyinghead/flycast/actions/workflows/switch.yml/badge.svg)](https://github.com/flyinghead/flycast/actions/workflows/switch.yml)
-[![Windows UWP CI](https://github.com/flyinghead/flycast/actions/workflows/uwp.yml/badge.svg)](https://github.com/flyinghead/flycast/actions/workflows/uwp.yml)
-[![BSD CI](https://github.com/flyinghead/flycast/actions/workflows/bsd.yml/badge.svg)](https://github.com/flyinghead/flycast/actions/workflows/bsd.yml)
+PSFlyCast is an independent, unofficial PlayStation 5 port of [Flycast](https://github.com/flyinghead/flycast), the multi-platform emulator for Sega Dreamcast, NAOMI, NAOMI 2 and Atomiswave.
 
-<img src="shell/linux/flycast.png" alt="flycast logo" width="150"/>
+It runs as a native homebrew application on a jailbroken PS5. It has its own title on the console's home screen, a controller-first interface, and a Vulkan graphics path powered by a PS5 port of Mesa RADV.
 
-**Flycast** is a multi-platform Sega Dreamcast, Naomi, Naomi 2, and Atomiswave emulator derived from [**reicast**](https://github.com/skmp/reicast-emulator).
+PSFlyCast is a passion project, not a piracy project. It is intended for playing games you own using your own legally created backups.
 
-Information about configuration and supported features can be found on [**TheArcadeStriker's flycast wiki**](https://github.com/TheArcadeStriker/flycast-wiki/wiki).
+> **PSFlyCast is not an official Flycast release.** It is not made, maintained or supported by the upstream Flycast developers. Please report PS5-port issues in this repository.
 
-Join us on our [**Discord server**](https://discord.gg/X8YWP8w) for a chat.
+## Supported systems and formats
 
-## Downloads ![android](https://flyinghead.github.io/flycast-builds/android.jpg) ![windows](https://flyinghead.github.io/flycast-builds/windows.png) ![linux](https://flyinghead.github.io/flycast-builds/ubuntu.png) ![apple](https://flyinghead.github.io/flycast-builds/apple.png) ![switch](https://flyinghead.github.io/flycast-builds/switch.png) ![xbox](https://flyinghead.github.io/flycast-builds/xbox.png)
+| System | Supported content formats |
+| --- | --- |
+| Sega Dreamcast | `.chd`, `.gdi` (including its track files), `.cdi`, `.cue` (with its track files) |
+| Dreamcast archives | `.zip`, `.7z` or `.rar` containing a supported disc image |
+| NAOMI / NAOMI 2 | `.zip` or `.7z` arcade sets |
+| Atomiswave | `.zip` or `.7z` arcade sets |
 
-Get builds for your system from the [**builds page**](https://flyinghead.github.io/flycast-builds/) or [**GitHub Releases**](https://github.com/flyinghead/flycast/releases).
+Compatibility depends on the game, its data, BIOS requirements and emulator settings. A supported file extension does not guarantee that every title will run correctly.
 
-- **Latest master builds:** regular builds from the `master` branch with recent fixes and updates.
-- **Nightly dev builds:** experimental builds with the latest features and changes.
-- **Stable tagged releases:** versioned release builds published on GitHub Releases.
+## Highlights
 
-Automated test results are available from the builds page as well.
+### Built for the PS5
 
-## Install
+- Native PS5 homebrew title with its own icon and startup presentation.
+- Controller-driven interface designed for use from the sofa; a keyboard is not required to navigate the menus.
+- Vulkan rendering through RADV, integrated using the [PS5_Vulkan](https://github.com/mihawk-99/PS5_Vulkan) and [PS5_Mesa](https://github.com/mihawk-99/PS5_Mesa) projects.
+- DualSense integration, including controller input, rumble and light-gun aiming options.
 
-### Android ![android](https://flyinghead.github.io/flycast-builds/android.jpg)
+### Graphics and presentation
 
-&emsp;Install Flycast from [**Google Play**](https://play.google.com/store/apps/details?id=com.flycast.emulator).
+- Internal-resolution scaling for higher-resolution rendering.
+- AMD FidelityFX Super Resolution 1 (FSR 1) upscaling.
+- SMAA and supersampling down-sampling options.
+- CRT and scanline presentation filters.
+- HDR10 output and experimental frame-generation options.
 
-### Flatpak (Linux ![ubuntu logo](https://flyinghead.github.io/flycast-builds/ubuntu.png))
+These enhancements do not have identical verification status. Some were tested on earlier console builds; others remain experimental or await testing on the latest release. Check the [console testing record](shell/ps5/docs/history/console-testing.md) before treating an option as confirmed on hardware.
 
-1. [Set up Flatpak](https://www.flatpak.org/setup/).
+### Library and storage
 
-2. Install Flycast from [Flathub](https://flathub.org/apps/details/org.flycast.Flycast):
+- Game library with search, favourites, hidden entries, play history and cover management.
+- Per-game settings and game details.
+- Internal storage, USB storage and SMB network shares.
+- Extended-storage support was added in v1.4.3; this specific addition had not yet been verified on a console when that release was published.
 
-&emsp;`flatpak install -y org.flycast.Flycast`
+### Gameplay tools
 
-3. Run Flycast:
+- Save states and a quick menu available while a game is running.
+- Dreamcast VMU and memory-card management.
+- Cheats and optional community game patches.
+- Multi-disc game handling.
+- In-app update checking and installation.
 
-&emsp;`flatpak run org.flycast.Flycast`
+Some additional Flycast features, including online services, netplay and RetroAchievements, are present in the code but have not all been confirmed on PS5 hardware. See the technical README and testing history for the exact status.
 
-### Homebrew (macOS ![apple logo](https://flyinghead.github.io/flycast-builds/apple.png))
+## Latest release
 
-1. [Set up Homebrew](https://brew.sh) or run `brew update` if already installed.
+The latest published release is **[v1.4.3](https://github.com/Press5elect/PSFlycast/releases/tag/v1.4.3)** (build 117, published 30 November 2026).
 
-2. Choose one channel:
+The v1.4.3 test build (build 116) was run on a PS5. The What's New screen and the update screen were checked. The release notes explicitly list several changes that had **not** yet been tested on a console at release time:
 
-| Channel              | Install command                                         |
-| -------------------- | ------------------------------------------------------- |
-| Master (recommended) | `brew install --cask flyinghead/flycast/flycast@master` |
-| Stable               | `brew install --cask flyinghead/flycast/flycast`        |
-| Nightly dev          | `brew install --cask flyinghead/flycast/flycast@dev`    |
+- Full Flycast MMU emulation on demand.
+- Extended-storage support.
+- The RADV memory-reclamation change.
+- The updated cover-matching logic.
 
-3. Run Flycast from your Application folder
+Earlier releases and test builds have their own console-test history. See [What has run on a console](shell/ps5/docs/history/console-testing.md) for a version-by-version record. Do not assume that every feature listed above or in Flycast's upstream documentation has been validated on PS5.
 
-&emsp;See the <a href="https://github.com/flyinghead/homebrew-flycast#readme">Flycast tap</a> for updating, uninstalling, and switching channels.
+## Quick start
 
-### iOS
+1. Download the latest release ZIP from [GitHub Releases](https://github.com/Press5elect/PSFlycast/releases/latest).
+2. Extract the `PPSA99247` folder from the archive.
+3. Copy it to `/data/homebrew/` on your jailbroken PS5, so the final path is `/data/homebrew/PPSA99247/`.
+4. Start the title with [ShadowMountPlus](https://github.com/drakmor/ShadowMountPlus) or another launcher that can run titles from `/data/homebrew/`.
+5. Put your own games in `PPSA99247/games/` and your own BIOS dumps, where required, in `PPSA99247/bios/`. Scan the library from inside PSFlyCast.
 
-&emsp;Due to persistent harassment from an iOS user, support for this platform has been dropped.
+PSFlyCast itself does not require a HEN payload. A jailbroken console and a compatible title launcher are required.
 
-### Xbox One/Series ![xbox logo](https://flyinghead.github.io/flycast-builds/xbox.png)
+For updating, copy the new `PPSA99247` folder over the existing one. **Do not delete the old folder first**: your games, settings, saves and covers are stored inside it. The in-app updater is also available.
 
-&emsp;Grab the latest build from [**the builds page**](https://flyinghead.github.io/flycast-builds/), or the [**GitHub Actions**](https://github.com/flyinghead/flycast/actions/workflows/uwp.yml). Then install it using the **Xbox Device Portal**.
+For controller mappings, settings, storage configuration and troubleshooting, read the [user manual](shell/ps5/MANUAL.md). The manual's version header currently refers to v1.3.8, so use the current release notes and testing record for information introduced in later releases.
 
-## Build from source
+## Documentation
 
-### macOS
+| Document | What it covers |
+| --- | --- |
+| [User manual](shell/ps5/MANUAL.md) | Installing, configuring and using PSFlyCast |
+| [PS5 technical README](shell/ps5/README.md) | Port architecture, runtime requirements, build process, testing and third-party components |
+| [Console testing record](shell/ps5/docs/history/console-testing.md) | What has actually been run on a PS5, by version |
+| [PC testing](shell/ps5/docs/dev/testing.md) | Automated tests and their scope |
+| [Build notes](shell/ps5/docs/dev/building.md) | Build dependency and revision notes; check the release's component manifest for exact release pins |
+| [Release history](https://github.com/Press5elect/PSFlycast/releases) | Version notes and downloadable builds |
 
-&emsp;Right-click the bootstrap script and choose **Open**:
+## Reporting a problem
 
-&emsp;`shell/apple/generate_xcode_project.command`
+Before opening an issue, check whether the behaviour is already documented or listed as untested.
 
-### Windows
+When reporting a problem, include:
 
-&emsp;Double-click the bootstrap script:
+- PSFlyCast version and build number (shown in **Settings → About**).
+- The game/system involved and a short description of what happened.
+- The steps needed to reproduce the problem.
+- `flycast-boot.log` from the PSFlyCast title folder. Copy it **before starting PSFlyCast again**, because a new run can replace the log.
 
-&emsp;`shell\windows\generate_vs_project.bat`
+Do not attach or link game images, BIOS files, console firmware, decryption keys or other copyrighted material. Do not post account tokens or private configuration files.
 
-### Linux
+## Legal and project scope
 
-#### Dependencies
+- No games, BIOS files, console firmware or decryption keys are included, and none will be provided by this project.
+- Use only content you are legally entitled to use. BIOS files should be dumped from hardware you own.
+- Requests for copyrighted game downloads, BIOS files, firmware or keys are not welcome in Issues or Discussions.
+- PSFlyCast is an independent community project. It is not affiliated with or endorsed by Sony Interactive Entertainment, Sega or the Flycast project.
+- Flycast and the other components retain their respective licences. Consult the repository licence and the `licenses/` notices included with each release before redistributing a build.
 
-- **C/C++ compiler toolchain** (e.g. `gcc`/`g++`)
-- **CMake**
-- **make**
-- **libcurl** (development headers)
-- **libudev** (development headers)
-- **SDL2** (development headers)
-- **Graphics API**: Vulkan, OpenGL
+## Credits
 
-#### Build
+PSFlyCast is built on [Flycast](https://github.com/flyinghead/flycast) and makes use of work from the [PS5_Vulkan](https://github.com/mihawk-99/PS5_Vulkan), [PS5_Mesa](https://github.com/mihawk-99/PS5_Mesa), [PS5_PayloadSDK](https://github.com/mihawk-99/PS5_PayloadSDK), [Crux2](https://github.com/Press5elect/Crux2), and other open-source projects.
 
-```
-$ git clone --recursive https://github.com/flyinghead/flycast.git
-$ cd flycast
-$ mkdir build && cd build
-$ cmake ..
-$ make
-```
-
-## Packaging status
-
-[![Packaging status](https://repology.org/badge/vertical-allrepos/flycast.svg)](https://repology.org/project/flycast/versions)
+The PS5 release includes a component and licence manifest. For precise attribution, source revisions and licence texts, use `licenses/README.txt`, `licenses/components.json` and the files in `licenses/` inside the release package.
