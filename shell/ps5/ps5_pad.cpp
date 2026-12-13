@@ -400,14 +400,21 @@ public:
 			if ((now() / halfMs[std::clamp((int)TurboRate, 0, 2)]) % 2 == 1)
 				buttons &= ~turbo;
 		}
+		// A press can close the menu from within gamepad_btn_input (the touch pad, OPTIONS:
+		// gui_open_settings resumes the game), and the menu's watch then feeds this pad again,
+		// gated (gateHeld): so what the game was given is kept bit by bit as it is sent, and once
+		// the gate was armed in there, that feed has done this one's work.
+		const u32 armsBefore = arms;
 		u32 changed = buttons ^ lastButtons;
 		while (changed != 0)
 		{
 			const u32 bit = changed & -changed;
 			changed &= ~bit;
+			lastButtons ^= bit;
 			gamepad_btn_input(pad::code(bit), (buttons & bit) != 0);
+			if (arms != armsBefore)
+				return;
 		}
-		lastButtons = buttons;
 		// The sticks' directions, as buttons for whatever is mapped to them.
 		{
 			ps5::usb::Taken taken;
@@ -428,9 +435,11 @@ public:
 			{
 				const u32 bit = moved & -moved;
 				moved &= ~bit;
+				lastSticks ^= bit;
 				gamepad_btn_input(StickCodeBase + (u32)__builtin_ctz(bit), (sticks & bit) != 0);
+				if (arms != armsBefore)
+					return;
 			}
-			lastSticks = sticks;
 		}
 
 		int axes[6] = {
@@ -469,8 +478,10 @@ public:
 		for (u32 i = 0; i < 6; i++)
 			if (axes[i] != lastAxes[i])
 			{
-				gamepad_axis_input(i, axes[i]);
 				lastAxes[i] = axes[i];
+				gamepad_axis_input(i, axes[i]);
+				if (arms != armsBefore)
+					return;
 			}
 	}
 
@@ -487,6 +498,7 @@ public:
 	// go on the pad. The last poll fed again, with no new press in it.
 	void gateHeld()
 	{
+		arms++;
 		gate.arm();
 		State s = lastState;
 		s.pressed = 0;
@@ -749,6 +761,7 @@ private:
 	u32 lastButtons = 0;
 	u32 lastSticks = 0;		// the sticks' directions held, as buttons
 	ReleaseGate gate;		// what was held when the menu closed (ps5_release_gate.h)
+	u32 arms = 0;			// how often the gate was armed, for a feed the menu closed within
 	State lastState;		// the last poll, for gateHeld
 	PadData lastRaw{ .lx = 128, .ly = 128, .rx = 128, .ry = 128 };
 	int lastAxes[6] = { 0, 0, 0, 0, -32768, -32768 };

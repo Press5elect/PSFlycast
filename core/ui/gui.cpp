@@ -490,6 +490,12 @@ void gui_open_settings()
 	{
 		const bool resumeNow = gui_resume_game();
 		GamepadDevice::load_system_mappings();
+#ifdef USE_PS5
+		// PSFlyCast: the touch pad or OPTIONS that closed the menu is let go in the game before
+		// it runs again (this runs from within the pad's feed).
+		if (resumeNow)
+			ps5::pad::watchMenu();
+#endif
 		if (resumeNow)
 			emu.start();
 	}
@@ -1831,7 +1837,13 @@ void gui_togglePause()
 		{
 			GamepadDevice::load_system_mappings();
 			if (gui_resume_game())
+			{
+#ifdef USE_PS5
+				// PSFlyCast: what closed the pause is let go in the game before it runs again.
+				ps5::pad::watchMenu();
+#endif
 				emu.start();
+			}
 		}
 	} catch (const FlycastException& e) {
 		gui_stop_game(e.what());

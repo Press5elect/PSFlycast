@@ -54,6 +54,68 @@ std::vector<uint32_t> run(const std::vector<Frame>& frames, bool gated)
 
 int failures = 0;
 
+// The menu closed from within the feed (ps5_pad.cpp): the touch pad's press reaches
+// gamepad_btn_input, gui_open_settings resumes the game and starts it at once. With `fixed`, as
+// the port does now: the menu's watch runs before that start and feeds the pad again, gated, and
+// the outer feed keeps what the game was given bit by bit and stops once the gate was armed.
+// Without it, as before: the watch ran only after the poll, and the feed set lastButtons after
+// its loop. What the game holds when it starts and after each frame is recorded.
+struct NestedClose
+{
+	explicit NestedClose(bool f) : fixed(f) {}
+	bool fixed;
+	ps5::pad::ReleaseGate gate;
+	ps5::pad::MenuWatch menu;
+	uint32_t last = 0, game = 0, arms = 0, state = 0;
+	bool open = true;
+	uint32_t atStart = ~0u;	// what the game held when it was started
+
+	void watch()
+	{
+		if (menu.closed(open, true))
+		{
+			arms++;
+			gate.arm();
+			feed(state);
+		}
+	}
+	void send(uint32_t bit, bool down)
+	{
+		game = down ? game | bit : game & ~bit;
+		if (bit == TouchPad && down && open)
+		{
+			open = false;		// gui_resume_game
+			if (fixed)
+				watch();
+			atStart = game;		// emu.start()
+		}
+	}
+	void feed(uint32_t buttons)
+	{
+		state = buttons;
+		buttons = gate.pass(buttons);
+		const uint32_t armsBefore = arms;
+		uint32_t changed = buttons ^ last;
+		while (changed != 0)
+		{
+			const uint32_t bit = changed & -changed;
+			changed &= ~bit;
+			if (fixed)
+				last ^= bit;
+			send(bit, (buttons & bit) != 0);
+			if (fixed && arms != armsBefore)
+				return;
+		}
+		if (!fixed)
+			last = buttons;
+	}
+	void poll(uint32_t buttons)
+	{
+		feed(buttons);
+		watch();
+	}
+};
+
 void expect(bool ok, const char *what)
 {
 	std::printf("menu-release: %s: %s\n", what, ok ? "passed" : "FAILED");
@@ -123,6 +185,31 @@ int main()
 		int presses, held;
 		count(run(f, true), Circle, presses, held);
 		expect(presses == 1 && held == 4, "a press after the menu closed reaches the game");
+	}
+	// R2 held through the menu, the touch pad closing it with a button above it pressed in the
+	// same poll (0x400000): nothing held reaches the game when it starts, and R2 waits for a new press.
+	for (bool fixed : { false, true })
+	{
+		NestedClose n(fixed);
+		constexpr uint32_t Above = 0x400000;
+		for (int i = 0; i < 5; i++)
+		{
+			n.menu.closed(true, true);	// the menu is open
+			n.poll(R2);
+		}
+		n.poll(R2 | TouchPad | Above);
+		const uint32_t started = n.atStart;
+		const uint32_t afterFirst = n.game;
+		n.poll(R2);
+		n.poll(0);
+		n.poll(R2);
+		const bool ok = started == 0 && afterFirst == 0 && n.game == R2;
+		std::printf("menu-release: closed within the feed, %s: the game held %#x when started, %#x after\n",
+				fixed ? "now" : "before", (unsigned)started, (unsigned)afterFirst);
+		if (fixed)
+			expect(ok, "closed within the feed: nothing held reaches the game, a new press does");
+		else
+			expect(!ok, "closed within the feed: without the watch there, the held buttons reach the game");
 	}
 	if (failures != 0)
 	{
