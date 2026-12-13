@@ -903,9 +903,12 @@
    "id": "radv",
    "name": "RADV, Mesa's Vulkan driver, and the parts of Mesa it links, zlib 1.3.1 among them (PS5_Mesa fork with the PS5 winsys)",
    "kind": "code",
-   "licence": "MIT AND others stated per file (see Mesa-license.rst); zlib: Zlib",
+   "licence": "MIT AND others stated per file (see Mesa-license.rst); patches 0005 and 0014: GPL-3.0-or-later (the text is psflycast's GPL-3.0.txt); zlib: Zlib",
    "copyright": [
     "Copyright the Mesa contributors (per-file notices in the source)",
+    "Copyright (C) 2026 Press5elect (the PS5 driver patches of Crux2, OGBox and PSFlyCast)",
+    "Copyright (C) 2026 PS5CEMU-HAR (two of the driver patches, among them 0005)",
+    "Copyright (C) 2026 ZiZc3 (VLC for PS5's HDR10 video-out patch, which patch 0014 follows)",
     "Copyright (C) 1995-2024 Jean-loup Gailly and Mark Adler (zlib)"
    ],
    "texts": [

@@ -183,7 +183,7 @@ def main():
         mesa = parts["radv"]["source"]
         add(f"PS5_Mesa-{mesa['revision'][:12]}.tar.xz",
             f"RADV and the parts of Mesa it links, as built: {mesa['url']} at {mesa['base']} with this repository's "
-            f"shell/ps5/mesa/ patch applied (revision {mesa['revision']} of the build's checkout). zlib 1.3.1, which the "
+            f"shell/ps5/mesa/ patches applied (revision {mesa['revision']} of the build's checkout). zlib 1.3.1, which the "
             f"archive links, is Mesa's subproject (subprojects/zlib.wrap names its source).",
             [archive_members(names["MESA"], mesa["revision"], f"PS5_Mesa-{mesa['revision'][:12]}/")])
 
@@ -191,7 +191,7 @@ def main():
         clean(names["VULKAN"])
         add(f"PS5_Vulkan-{vulkan['revision'][:12]}.tar.xz",
             f"The RADV build and link recipe, the linker script, the tool that makes eboot.bin and sce_module/libc.prx: "
-            f"{vulkan['url']} at {vulkan['base']}, {vulkan.get('localnote', '')} (revision {vulkan['revision']} of the build's checkout).",
+            f"{vulkan['url']} at {vulkan.get('base', vulkan['revision'])}, {vulkan.get('localnote', '')} (revision {vulkan['revision']} of the build's checkout).",
             [archive_members(names["VULKAN"], vulkan["revision"], f"PS5_Vulkan-{vulkan['revision'][:12]}/")])
 
         sdk = parts["payload-sdk"]["source"]
@@ -199,7 +199,7 @@ def main():
             if revision:
                 add(f"PS5_PayloadSDK-{revision[:12]}.tar.xz",
                     f"The payload SDK fork and its platform layer, {sdk['url']} at {revision}: {role}. It installs over the "
-                    f"ps5-payload-dev SDK v0.42 release (https://github.com/ps5-payload-dev/sdk/releases/tag/v0.42), whose "
+                    f"ps5-payload-dev SDK v0.45 release (https://github.com/ps5-payload-dev/sdk/releases/tag/v0.45), whose "
                     f"archives hold the LLVM runtime the title links.",
                     [archive_members(names["SDK_FORK"], revision, f"PS5_PayloadSDK-{revision[:12]}/")])
 
