@@ -405,17 +405,16 @@ bool startWorker(Shared& s)
 	return s.started;
 }
 
+// False when it is not taken (the thread did not start, or the queue is full): the caller then
+// shows Flycast's own notice, so that no unlock goes unsaid.
 bool queue(Toast t)
 {
 	Shared& s = shared();
 	std::lock_guard<std::mutex> lock(s.lock);
-	if (!startWorker(s))
+	if (!startWorker(s) || s.queue.size() >= MostQueued)
 		return false;
-	if (s.queue.size() < MostQueued)
-	{
-		s.queue.push_back(std::move(t));
-		s.wake.notify_one();
-	}
+	s.queue.push_back(std::move(t));
+	s.wake.notify_one();
 	return true;
 }
 
