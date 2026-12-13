@@ -3,6 +3,15 @@
 The console test record of every version, as the README's Status had it up to v1.3.8, newest
 first. Each later version adds its own paragraph at the top. Say plainly what was not run.
 
+## v1.4.4
+
+v1.4.4's test build 121 ran on a console (13 December 2026), confirmed by the owner as working.
+Which of its new parts were tried was not recorded, so they still count as not run: the Sinden
+Lightgun (never used with a gun), going back to the build before, the trophy notifications, the
+release gate, a game started from a USB disc drive, the new driver's HDR10, 119.88 Hz and VRR, and
+frame generation's still guard. Builds 118 to 120 were not run. The release is build 122, the same
+code as build 121.
+
 ## v1.4.0 to v1.4.3
 
 v1.4.0 ran on a console: its new Settings, and a game's own options, which crashed on leaving

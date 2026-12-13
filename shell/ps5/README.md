@@ -49,9 +49,11 @@ v1.4.0 ran on a console: its new Settings, and a game's own options, which crash
 the crash found in them: leaving them read what was already freed). v1.4.2's code ran on a console and
 crashed at the start of a second game; v1.4.3 fixes the cause found (the recompiler's code moved
 between games), and its test build (116) ran on a console as it should, What's new and the update
-screen among it. Not run on a console yet: v1.4.4's changes (its test builds 118 to 121: the Sinden
-Lightgun, never used with a gun, going back to the build before, the trophy notifications, the new
-driver and Flycast of 12 December, frame generation's still guard); the Flycast update (the full MMU on
+screen among it. v1.4.4's test build 121 ran on a console, confirmed by the owner as working; which
+of its new parts were tried was not recorded, so these still count as not run: the Sinden
+Lightgun (never used with a gun), going back to the build before, the trophy notifications, the
+new driver's HDR10, 119.88 Hz and VRR, frame generation's still guard. Not run on a console yet
+either: the Flycast update (the full MMU on
 demand among it), extended storage and the driver's memory fix; v1.4.1's fixes and faster menus;
 the one look on the other screens (Home, a game's page, the quick menu and its pages, the
 dialogs, the bars); the new cover matching; and from v1.3.9 PlayStation Move, SSAA's
