@@ -211,6 +211,34 @@ int main()
 		else
 			expect(!ok, "closed within the feed: without the watch there, the held buttons reach the game");
 	}
+	// Cross given to the keyboard's Enter (the pad as a keyboard, ps5_usbinput.cpp) chooses
+	// Resume: the key is not the controller's, so the controller's gate never sees it; the pad's
+	// second gate over every button (aside, asked through bind::inputHeldBack) keeps Enter up
+	// until Cross is let go, and a new press is a key press.
+	{
+		ps5::pad::ReleaseGate aside;
+		ps5::pad::MenuWatch menu;
+		int keyPresses = 0, keyFrames = 0;
+		bool key = false, open = true;
+		auto frame = [&](uint32_t pad, bool menuOpen) {
+			aside.pass(pad);	// feed
+			const bool now = !open && (pad & Cross) != 0 && (aside.held & Cross) == 0;	// padInput
+			keyPresses += now && !key;
+			keyFrames += now;
+			key = now;
+			open = menuOpen;
+			if (menu.closed(open, true))	// watchMenu
+			{
+				aside.arm();
+				aside.pass(pad);
+			}
+		};
+		for (int i = 0; i < 5; i++) frame(0, true);
+		for (int i = 0; i < 10; i++) frame(Cross, i == 0);
+		for (int i = 0; i < 3; i++) frame(0, false);
+		for (int i = 0; i < 4; i++) frame(Cross, false);
+		expect(keyPresses == 1 && keyFrames == 4, "a button the keyboard has: the closing press is not a key press");
+	}
 	if (failures != 0)
 	{
 		std::printf("menu-release: %d FAILED\n", failures);

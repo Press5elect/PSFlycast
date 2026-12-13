@@ -421,7 +421,8 @@ void padInput(const ps5::pad::State& pad)
 		{
 			const int a = profile.action[i];
 			const bool taken = active && (a == B::Blocked || (a >= B::MouseLeft && a <= B::WheelDown && mouseOn) || (a >= B::Key && keysOn));
-			inputsNow[i] = taken && B::inputHeld(i, pad);
+			// What was held when the menu closed is not the game's until let go, as on the controller.
+			inputsNow[i] = taken && B::inputHeld(i, pad) && !B::inputHeldBack(i);
 			if (!taken)
 				continue;
 			buttons |= B::inputButton(i);

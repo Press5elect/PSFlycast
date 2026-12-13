@@ -210,6 +210,9 @@ const char *inputName(int input);
 uint32_t inputButton(int input);
 // Whether an entry is held on this pad state.
 bool inputHeld(int input, const State& s);
+// Whether the release gate keeps an entry of player 1's pad (the one player1() reads) from the
+// game: held when the menu closed over it, and not let go since (ps5_release_gate.h).
+bool inputHeldBack(int input);
 const std::vector<KeyName>& keys();	// every key that can be given, in the order a list shows
 std::string actionName(int action);
 }

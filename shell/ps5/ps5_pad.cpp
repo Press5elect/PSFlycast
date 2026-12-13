@@ -366,6 +366,11 @@ public:
 	{
 		lastState = s;
 		lastRaw = rawIn;
+		// What was held when the menu closed, of the whole pad: the buttons the mouse and the
+		// keyboard have (ps5_usbinput.cpp asks player1InputGated) and the sticks' directions
+		// are kept from the game as the controller's buttons are (gate, below).
+		aside.pass(s.buttons);
+		sticksGate.pass(stickBits(s));
 		u32 buttons = s.buttons;
 		// What the mouse and keyboard have of this pad is not the controller's as well.
 		PadData raw = rawIn;
@@ -430,6 +435,7 @@ public:
 			if (s.py > t) sticks |= 1u << StickRightDown;
 			if (s.px < -t) sticks |= 1u << StickRightLeft;
 			if (s.px > t) sticks |= 1u << StickRightRight;
+			sticks &= ~sticksGate.held;
 			u32 moved = sticks ^ lastSticks;
 			while (moved != 0)
 			{
@@ -466,8 +472,11 @@ public:
 				&& !xBound;
 		if (asTriggers)
 		{
-			const int left = (int)std::lround(std::clamp(-rightX, 0.f, 1.f) * 65535.f) - 32768;
-			const int right = (int)std::lround(std::clamp(rightX, 0.f, 1.f) * 65535.f) - 32768;
+			// A push held when the menu closed is the game's once let go, as L2 and R2 are.
+			const float toLeft = (sticksGate.held & (1u << RightPushedLeft)) != 0 ? 0.f : -rightX;
+			const float toRight = (sticksGate.held & (1u << RightPushedRight)) != 0 ? 0.f : rightX;
+			const int left = (int)std::lround(std::clamp(toLeft, 0.f, 1.f) * 65535.f) - 32768;
+			const int right = (int)std::lround(std::clamp(toRight, 0.f, 1.f) * 65535.f) - 32768;
 			axes[4] = std::max(axes[4], left);
 			axes[5] = std::max(axes[5], right);
 			axes[2] = 0;	// and not a second stick as well
@@ -485,6 +494,31 @@ public:
 			}
 	}
 
+	// What the release gate holds back of every button and of the sticks' directions
+	// (stickBits), for the mouse and the keyboard (player1InputGated).
+	u32 buttonsHeldBack() const { return aside.held; }
+	u32 sticksHeldBack() const { return sticksGate.held; }
+
+	// The sticks' directions pushed past half way, bits as StickLeftUp to StickRightRight, and
+	// the right stick pushed left or right at all (for it as the triggers).
+	enum { RightPushedLeft = StickDirections, RightPushedRight };
+	static u32 stickBits(const State& s)
+	{
+		u32 b = 0;
+		const float t = 0.5f;
+		if (s.ly < -t) b |= 1u << StickLeftUp;
+		if (s.ly > t) b |= 1u << StickLeftDown;
+		if (s.lx < -t) b |= 1u << StickLeftLeft;
+		if (s.lx > t) b |= 1u << StickLeftRight;
+		if (s.py < -t) b |= 1u << StickRightUp;
+		if (s.py > t) b |= 1u << StickRightDown;
+		if (s.px < -t) b |= 1u << StickRightLeft;
+		if (s.px > t) b |= 1u << StickRightRight;
+		if (s.px < 0.f) b |= 1u << RightPushedLeft;
+		if (s.px > 0.f) b |= 1u << RightPushedRight;
+		return b;
+	}
+
 	void releaseAll()
 	{
 		State none;
@@ -500,6 +534,8 @@ public:
 	{
 		arms++;
 		gate.arm();
+		aside.arm();
+		sticksGate.arm();
 		State s = lastState;
 		s.pressed = 0;
 		feed(s, lastRaw);
@@ -761,6 +797,8 @@ private:
 	u32 lastButtons = 0;
 	u32 lastSticks = 0;		// the sticks' directions held, as buttons
 	ReleaseGate gate;		// what was held when the menu closed (ps5_release_gate.h)
+	ReleaseGate aside;		// the same, of every button, for what the mouse and keyboard have
+	ReleaseGate sticksGate;	// the same, of the sticks' directions (stickBits)
 	u32 arms = 0;			// how often the gate was armed, for a feed the menu closed within
 	State lastState;		// the last poll, for gateHeld
 	PadData lastRaw{ .lx = 128, .ly = 128, .rx = 128, .ry = 128 };
@@ -1420,21 +1458,54 @@ public:
 			input_mapper = std::make_shared<MoveMapping<false>>();
 	}
 
-	// What changed since the last packet, to Flycast.
+	// What changed since the last packet, to Flycast. What was held when the menu closed is
+	// kept from the game until let go (ps5_release_gate.h), as on the DualSense; a press that
+	// closes the menu in here has the menu's watch feed this again, gated (gateHeld), so what
+	// the game was given is kept as it is sent, and that feed then does this one's work.
 	void buttons(u32 move, bool t, u32 nav)
 	{
+		rawMove = move;
+		rawT = t;
+		rawNav = nav;
+		move = moveGate.pass(move);
+		t = tGate.pass(t ? 1u : 0u) != 0;
+		nav = navGate.pass(nav);
+		const u32 armsBefore = arms;
 		for (u32 i = 0; i < 18; i++)
 			if (((move ^ lastMove) >> i) & 1)
+			{
+				lastMove ^= 1u << i;
 				gamepad_btn_input(i, (move >> i) & 1);
+				if (arms != armsBefore)
+					return;
+			}
 		if (t != lastT)
+		{
+			lastT = t;
 			gamepad_btn_input(MoveT, t);
+			if (arms != armsBefore)
+				return;
+		}
 		for (u32 i = 0; i < 18; i++)
 			if (((nav ^ lastNav) >> i) & 1)
+			{
+				lastNav ^= 1u << i;
 				gamepad_btn_input(NavBase + i, (nav >> i) & 1);
-		lastMove = move;
-		lastT = t;
-		lastNav = nav;
+				if (arms != armsBefore)
+					return;
+			}
 	}
+	// The menu closed over the game (watchMenu): what is held now is let go in the game.
+	void gateHeld()
+	{
+		arms++;
+		moveGate.arm();
+		tGate.arm();
+		navGate.arm();
+		buttons(rawMove, rawT, rawNav);
+	}
+	// T held since the menu closed: its axis is not the game's either.
+	bool tHeldBack() const { return tGate.held != 0; }
 	void axis(u32 code, int value)
 	{
 		if (code < lastAxes.size() && lastAxes[code] != value)
@@ -1460,6 +1531,10 @@ protected:
 private:
 	u32 lastMove = 0, lastNav = 0;
 	bool lastT = false;
+	u32 rawMove = 0, rawNav = 0;	// the last packet's, for gateHeld
+	bool rawT = false;
+	ReleaseGate moveGate, tGate, navGate;
+	u32 arms = 0;
 	std::array<int, 4> lastAxes{ 0, 0, -32768, -32768 };
 };
 
@@ -1652,7 +1727,7 @@ void pollMove()
 		const uint8_t t = move ? mp[8] : 0;
 		seat.tHeld = seat.tHeld ? t > 96 : t > 160;
 		seat.device->buttons(moveButtons, seat.tHeld, navButtons);
-		seat.device->axis(MoveAxisT, triggerAxis(t));
+		seat.device->axis(MoveAxisT, seat.device->tHeldBack() ? -32768 : triggerAxis(t));
 		seat.device->axis(MoveAxisNavX, nav ? stickAxis(np[4]) : 0);
 		seat.device->axis(MoveAxisNavY, nav ? stickAxis(np[5]) : 0);
 		seat.device->axis(MoveAxisNavL2, triggerAxis(nav ? np[8] : 0));
@@ -1739,6 +1814,9 @@ void watchMenu()
 	for (auto& pad : pads)
 		if (pad)
 			pad->gateHeld();
+	for (MoveSeat& seat : moveSeats)
+		if (seat.device)
+			seat.device->gateHeld();
 }
 
 void menuBuzz(float strength, u32 durationMs)
@@ -2016,6 +2094,29 @@ bool inputHeld(int input, const State& s)
 	case InStickRight: return s.lx > 0.5f;
 	default: return input >= 0 && input < Inputs && (s.buttons & inputs[input].button) != 0;
 	}
+}
+
+bool inputHeldBack(int input)
+{
+	for (int i = 0; i < MaxPads; i++)
+	{
+		if (!states[i].connected)
+			continue;
+		if (!pads[i])
+			return false;
+		const u32 sticks = pads[i]->sticksHeldBack();
+		switch (input)
+		{
+		case InL2: return (pads[i]->buttonsHeldBack() & L2) != 0;
+		case InR2: return (pads[i]->buttonsHeldBack() & R2) != 0;
+		case InStickUp: return (sticks & (1u << StickLeftUp)) != 0;
+		case InStickDown: return (sticks & (1u << StickLeftDown)) != 0;
+		case InStickLeft: return (sticks & (1u << StickLeftLeft)) != 0;
+		case InStickRight: return (sticks & (1u << StickLeftRight)) != 0;
+		default: return (pads[i]->buttonsHeldBack() & inputButton(input)) != 0;
+		}
+	}
+	return false;
 }
 
 const std::vector<KeyName>& keys()
