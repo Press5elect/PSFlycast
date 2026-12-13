@@ -116,13 +116,19 @@ Result Sync(const Io& io, const Folders& folders, Records* records, time_t now)
 	io.list(folders.here, &here_names);
 
 	const auto card = [&](const std::string& n) { return io.is_card ? io.is_card(n) : IsCard(n); };
-	std::set<std::string> names;
+	std::set<std::string> names, listed_here, listed_there;
 	for (const std::string& n : here_names)
 		if (card(n))
+		{
 			names.insert(n);
+			listed_here.insert(n);
+		}
 	for (const std::string& n : there_names)
 		if (card(n))
+		{
 			names.insert(n);
+			listed_there.insert(n);
+		}
 
 	const auto remember = [&](const std::string& name) {
 		const FileInfo h = io.stat(Join(folders.here, name));
@@ -144,6 +150,15 @@ Result Sync(const Io& io, const Folders& folders, Records* records, time_t now)
 		const FileInfo h = io.stat(here), t = io.stat(there);
 		const auto found = records->find(name);
 		const Record* rec = (found == records->end()) ? nullptr : &found->second;
+
+		// PSFlyCast: a card the list shows but its stat does not (the share did not answer it) is
+		// not known to be missing: left as it is on both sides, and tried again next time.
+		if ((!h.exists && listed_here.count(name)) || (!t.exists && listed_there.count(name)))
+		{
+			result.failed++;
+			result.lines.push_back(name + ": could not be looked at: left as it is");
+			continue;
+		}
 
 		if (h.exists && !t.exists)
 		{

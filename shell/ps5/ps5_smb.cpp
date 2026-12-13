@@ -111,8 +111,16 @@ struct Account
 	std::string password;
 	std::string domain;
 };
+// Changed on the interface's thread, read by the threads that connect: both under configMutex.
+std::mutex configMutex;
 Account account;
 std::vector<std::string> folders;	// smb://server/share/folder, from network.cfg
+
+Account currentAccount()
+{
+	std::lock_guard<std::mutex> lock(configMutex);
+	return account;
+}
 
 // ---------------------------------------------------- what the share is doing
 
@@ -352,9 +360,16 @@ struct Share
 	unsigned generation = 0;	// changes when the connection is made again
 	long long failedAt = 0;		// nowMs() of the last failure to connect; 0 for none
 	int preferred = 0;			// the login that worked last time
+	std::atomic<bool> stale{false};	// the account changed: the connection is made again
 
 	bool connect()
 	{
+		// Let go here, under the share's lock: a file open on it sees the new generation.
+		if (stale.exchange(false))
+		{
+			drop();
+			failedAt = 0;
+		}
 		if (context != nullptr)
 			return true;
 		if (stopping() || (failedAt != 0 && nowMs() - failedAt < RetrySeconds * 1000))
@@ -390,7 +405,8 @@ struct Share
 				{ true, SMB2_VERSION_0210, "SMB 2.1" } };
 		static const Attempt asGuest[] = { { false, 0, "SMB 3, no password" }, { true, SMB2_VERSION_0302, "SMB 3.0.2" },
 				{ true, SMB2_VERSION_0210, "SMB 2.1" } };
-		const Attempt *attempts = account.password.empty() ? asGuest : withPassword;
+		const Account login = currentAccount();
+		const Attempt *attempts = login.password.empty() ? asGuest : withPassword;
 		smb2_context *c = nullptr;
 		std::string error;
 		for (int i = 0; i < 3 && !stopping(); i++)
@@ -402,21 +418,21 @@ struct Share
 			smb2_set_timeout(c, RequestSeconds);
 			if (attempt.version != 0)
 				smb2_set_version(c, (smb2_negotiate_version)attempt.version);
-			smb2_set_user(c, account.user.c_str());
+			smb2_set_user(c, login.user.c_str());
 			if (attempt.password)
-				smb2_set_password(c, account.password.c_str());
-			if (!account.domain.empty())
-				smb2_set_domain(c, account.domain.c_str());
+				smb2_set_password(c, login.password.c_str());
+			if (!login.domain.empty())
+				smb2_set_domain(c, login.domain.c_str());
 			const time_t started = time(nullptr);
-			if (smb2_connect_share(c, server.c_str(), share.c_str(), account.user.c_str()) == 0)
+			if (smb2_connect_share(c, server.c_str(), share.c_str(), login.user.c_str()) == 0)
 			{
 				preferred = (i + preferred) % 3;
 				diag::mark("smb: connected to //%s/%s as %s (%s) in %d s", server.c_str(), share.c_str(),
-						account.user.c_str(), attempt.name, (int)(time(nullptr) - started));
+						login.user.c_str(), attempt.name, (int)(time(nullptr) - started));
 				break;
 			}
 			error = stripped(smb2_get_error(c));
-			diag::mark("smb: //%s/%s as %s (%s): %s", server.c_str(), share.c_str(), account.user.c_str(), attempt.name,
+			diag::mark("smb: //%s/%s as %s (%s): %s", server.c_str(), share.c_str(), login.user.c_str(), attempt.name,
 					error.c_str());
 			smb2_destroy_context(c);
 			c = nullptr;
@@ -1176,6 +1192,7 @@ void loadConfig()
 		}
 		return;
 	}
+	std::lock_guard<std::mutex> lock(configMutex);
 	char line[1024];
 	while (fgets(line, sizeof(line), f) != nullptr)
 	{
@@ -1217,30 +1234,32 @@ static void saveConfig()
 		diag::mark("smb: network.cfg cannot be written");
 		return;
 	}
+	std::vector<std::string> paths;
+	Account login;
+	{
+		std::lock_guard<std::mutex> lock(configMutex);
+		paths = folders;
+		login = account;
+	}
 	fputs("# PSFlyCast - games on a network share (SMB / Windows sharing).\n"
 			"# Written by Settings > Library > Network; it can also be edited here.\n"
 			"# One \"path\" line for each folder to scan: server/share/folder.\n\n", f);
-	for (const std::string& folder : folders)
+	for (const std::string& folder : paths)
 		fprintf(f, "path = %s\n", folder.c_str() + 6);
-	fprintf(f, "user = %s\npassword = %s\n", account.user.c_str(), account.password.c_str());
-	if (!account.domain.empty())
-		fprintf(f, "domain = %s\n", account.domain.c_str());
+	fprintf(f, "user = %s\npassword = %s\n", login.user.c_str(), login.password.c_str());
+	if (!login.domain.empty())
+		fprintf(f, "domain = %s\n", login.domain.c_str());
 	fclose(f);
 }
 
-// Connections made with the old account are let go; the next request connects again.
+// Connections made with the old account are let go; the next request connects again. A share
+// is never taken out of the list (a file open on it holds it): its connection is let go by its
+// next request, under its own lock (Share::connect), and a file open on it opens again.
 static void dropShares()
 {
 	std::lock_guard<std::mutex> lock(sharesMutex);
-	for (auto it = shares.begin(); it != shares.end();)
-	{
-		bool free;
-		{
-			std::unique_lock<std::recursive_mutex> own(it->second->mutex, std::try_to_lock);
-			free = own.owns_lock();
-		}
-		it = free ? shares.erase(it) : std::next(it);
-	}
+	for (auto& [name, share] : shares)
+		share->stale = true;
 }
 
 bool addFolder(const std::string& typed, std::string& why)
@@ -1251,13 +1270,16 @@ bool addFolder(const std::string& typed, std::string& why)
 		why = "Give it as server/share/folder, the server by its IP address";
 		return false;
 	}
-	for (const std::string& have : folders)
-		if (have == folder)
-		{
-			why = "That folder is in the list already";
-			return false;
-		}
-	folders.push_back(folder);
+	{
+		std::lock_guard<std::mutex> lock(configMutex);
+		for (const std::string& have : folders)
+			if (have == folder)
+			{
+				why = "That folder is in the list already";
+				return false;
+			}
+		folders.push_back(folder);
+	}
 	saveConfig();
 	diag::mark("smb: games folder added: %s", folder.c_str());
 	return true;
@@ -1265,10 +1287,14 @@ bool addFolder(const std::string& typed, std::string& why)
 
 std::string removeFolder(size_t index)
 {
-	if (index >= folders.size())
-		return "";
-	const std::string gone = folders[index];
-	folders.erase(folders.begin() + index);
+	std::string gone;
+	{
+		std::lock_guard<std::mutex> lock(configMutex);
+		if (index >= folders.size())
+			return "";
+		gone = folders[index];
+		folders.erase(folders.begin() + index);
+	}
 	saveConfig();
 	diag::mark("smb: games folder removed: %s", gone.c_str());
 	return gone;
@@ -1276,30 +1302,39 @@ std::string removeFolder(size_t index)
 
 void setUser(const std::string& user)
 {
-	account.user = user.empty() ? "guest" : user;
+	{
+		std::lock_guard<std::mutex> lock(configMutex);
+		account.user = user.empty() ? "guest" : user;
+	}
 	saveConfig();
 	dropShares();
 }
 
 void setPassword(const std::string& password)
 {
-	account.password = password;
+	{
+		std::lock_guard<std::mutex> lock(configMutex);
+		account.password = password;
+	}
 	saveConfig();
 	dropShares();
 }
 
 std::string user()
 {
+	std::lock_guard<std::mutex> lock(configMutex);
 	return account.user;
 }
 
 bool hasPassword()
 {
+	std::lock_guard<std::mutex> lock(configMutex);
 	return !account.password.empty();
 }
 
-const std::vector<std::string>& gameFolders()
+std::vector<std::string> gameFolders()
 {
+	std::lock_guard<std::mutex> lock(configMutex);
 	return folders;
 }
 
@@ -1313,7 +1348,7 @@ config::Option<bool> CardBackup("MemoryCardBackup", true, "ps5");
 std::string backupFolder()
 {
 	// The first games folder's share: smb://server/share, then our own folder.
-	for (const std::string& folder : folders)
+	for (const std::string& folder : gameFolders())
 	{
 		const size_t serverEnd = folder.find('/', 6);
 		if (serverEnd == std::string::npos)
@@ -1413,9 +1448,10 @@ bool putFile(const std::string& folder, const std::string& name, const void *dat
 
 namespace
 {
-// One request with the share's lock held, made again once on a new connection.
+// One request with the share's lock held, made again once on a new connection. `answered`, when
+// given, says whether the share answered the last try (it refused, the connection is not gone).
 template<typename F>
-bool onShare(const std::string& path, std::string& why, F&& run)
+bool onShare(const std::string& path, std::string& why, F&& run, bool *answered = nullptr)
 {
 	std::string relative;
 	Share *share = locate(path, relative);
@@ -1438,7 +1474,11 @@ bool onShare(const std::string& path, std::string& why, F&& run)
 			return true;
 		why = stripped(smb2_get_error(share->context));
 		if (!share->lost(started))
+		{
+			if (answered != nullptr)
+				*answered = true;
 			return false;
+		}
 	}
 	return false;
 }
@@ -1464,22 +1504,24 @@ bool fileInfo(const std::string& path, bool& exists, u64& size, s64& mtime, std:
 	exists = false;
 	size = 0;
 	mtime = 0;
-	// A file that is not there is an answer, not a failure: the share is asked for its root
-	// then (Share::lost), and only a share that does not answer fails.
-	bool answered = false;
+	// A file that is not there is an answer, not a failure: the server said "not found" and its
+	// root can be read (Share::lost). Anything else (a timeout, a refusal) is not known, and
+	// fails: a card taken for missing would be written over.
+	bool notFound = false, answered = false;
 	const bool ok = onShare(path, why, [&](smb2_context *c, const std::string& relative) {
 		smb2_stat_64 st{};
-		if (smb2_stat(c, relative.c_str(), &st) == 0)
+		const int rc = smb2_stat(c, relative.c_str(), &st);
+		notFound = rc == -ENOENT;
+		if (rc == 0)
 		{
 			exists = st.smb2_type == SMB2_TYPE_FILE;
 			size = st.smb2_size;
 			mtime = (s64)st.smb2_mtime;
 			return true;
 		}
-		answered = true;
 		return false;
-	});
-	return ok || (answered && why != "the share does not answer");
+	}, &answered);
+	return ok || (answered && notFound);
 }
 
 bool getFile(const std::string& path, std::vector<uint8_t>& data, size_t limit, std::string& why)
@@ -1517,15 +1559,31 @@ bool getFile(const std::string& path, std::vector<uint8_t>& data, size_t limit, 
 bool storeFile(const std::string& folder, const std::string& name, const void *data, size_t size, std::string& why)
 {
 	// Written beside it first, then put in its place: a cut-off write leaves the old file or
-	// none, never half a card. (libsmb2's rename does not replace a file, so the old one is
-	// removed just before.)
+	// none, never half a card. libsmb2's rename does not replace a file, so the old one is moved
+	// aside to ".old" first and put back if the new one cannot take its place.
 	const std::string part = name + ".part";
 	if (!putFile(folder, part, data, size, why))
 		return false;
 	return onShare(folder, why, [&](smb2_context *c, const std::string& relative) {
 		const std::string base = relative.empty() ? "" : relative + "/";
-		smb2_unlink(c, (base + name).c_str());
-		return smb2_rename(c, (base + part).c_str(), (base + name).c_str()) == 0;
+		const std::string target = base + name, old = base + name + ".old";
+		smb2_stat_64 st{};
+		const bool there = smb2_stat(c, target.c_str(), &st) == 0;
+		if (there)
+		{
+			// An ".old" beside a card that is there is left from an earlier try.
+			smb2_unlink(c, old.c_str());
+			if (smb2_rename(c, target.c_str(), old.c_str()) != 0)
+				return false;
+		}
+		if (smb2_rename(c, (base + part).c_str(), target.c_str()) != 0)
+		{
+			if (there)
+				smb2_rename(c, old.c_str(), target.c_str());
+			return false;
+		}
+		smb2_unlink(c, old.c_str());
+		return true;
 	});
 }
 

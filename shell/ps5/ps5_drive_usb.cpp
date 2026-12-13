@@ -45,6 +45,7 @@
 #include <dirent.h>
 #include <fcntl.h>
 #include <map>
+#include <mutex>
 #include <poll.h>
 #include <set>
 #include <sys/ioctl.h>
@@ -990,6 +991,9 @@ private:
 
 // --------------------------------------------------------------- looking
 
+// The watcher's thread looks every 2 s (deviceNames); a game's or a copy's thread opens a drive
+// (openDevice): what is known of the nodes, the ports and the kernel's lines is under lookMutex.
+std::mutex lookMutex;
 std::map<std::string, Found> known;		// per ugen node, as last looked at
 std::set<std::string> taken;			// nodes read as drives
 unsigned passes = 0;
@@ -1130,12 +1134,11 @@ std::unique_ptr<BotDrive> openFound(const Found& f, std::string& error)
 // control endpoint): what is electrically on each port, enabled or not. A
 // drive the console never lists may still show as a connection on a port
 // that was not enabled (enumeration failed, or the console refused it), or
-// as an over-current. A port that holds a connection with no device on it is
-// reset once, which makes the console try to enumerate it again. Told once
-// per set of ports; the open of each hub's node is tried every way, as the
+// as an over-current. Only told: a port is never reset, as a device the
+// console drives (a USB disk, a pad) is not listed when its node cannot be
+// opened read-write, and would be reset with it. Told once per set of ports; the open of each hub's node is tried every way, as the
 // console's ugen refused the root hubs read-write.
 std::set<std::string> portsTold;
-std::set<std::string> portsReset;
 
 int openHub(const std::string& node, std::string& how)
 {
@@ -1272,20 +1275,6 @@ void reportPorts(const std::vector<std::string>& nodes)
 					overCurrent ? ", OVER-CURRENT" : "", powered ? "" : ", unpowered",
 					it != atPort.end() ? (", " + it->second).c_str() : connected ? (", no device listed; " + speed).c_str() : "",
 					st, change);
-			// A connection the console did not enumerate: the port reset once,
-			// so the console looks at the device again.
-			if (connected && it == atPort.end() && addr == 1 && portsReset.insert(key).second)
-			{
-				usb_ctl_request rs = {};
-				rs.ucr_request.bmRequestType = 0x23;
-				rs.ucr_request.bRequest = 0x03;		// SET FEATURE
-				USETW(rs.ucr_request.wValue, powered ? 4 : 8);	// PORT_RESET, or PORT_POWER first
-				USETW(rs.ucr_request.wIndex, (uint16_t)port);
-				USETW(rs.ucr_request.wLength, 0);
-				const int rc = ioctl(fd, USB_DO_REQUEST, &rs);
-				diag::mark("usb bus: %s port %d holds a connection the console did not list: %s asked for (%s)", node.c_str(), port,
-						powered ? "a port reset" : "port power", rc == 0 ? "accepted" : strerror(errno));
-			}
 		}
 		::close(fd);
 		if (portsTold.insert(node + "|" + report).second)
@@ -1369,6 +1358,7 @@ void readKernelLog()
 
 std::vector<std::string> deviceNames()
 {
+	std::lock_guard<std::mutex> lock(lookMutex);
 	std::vector<std::string> out;
 	std::vector<std::string> nodes;
 	if (DIR *dir = opendir("/dev"))
@@ -1475,13 +1465,18 @@ std::vector<std::string> deviceNames()
 std::unique_ptr<Drive> openDevice(const std::string& device, std::string& error)
 {
 	const std::string node = device.rfind("/dev/", 0) == 0 ? device.substr(5) : device;
-	const auto it = known.find(node);
-	if (it == known.end() || taken.count(node) == 0)
+	Found f;
 	{
-		error = device + ": not a drive PSFlyCast reads";
-		return nullptr;
+		std::lock_guard<std::mutex> lock(lookMutex);
+		const auto it = known.find(node);
+		if (it == known.end() || taken.count(node) == 0)
+		{
+			error = device + ": not a drive PSFlyCast reads";
+			return nullptr;
+		}
+		f = it->second;
 	}
-	return openFound(it->second, error);
+	return openFound(f, error);
 }
 
 }

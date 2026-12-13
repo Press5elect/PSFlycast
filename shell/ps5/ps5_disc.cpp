@@ -242,6 +242,7 @@ private:
 	std::vector<uint8_t> scratch;			// the block last read that was not kept
 	uint32_t scratchBlock = ~0u;
 	std::set<uint32_t> bad;					// sectors the drive would not give
+	std::set<uint32_t> badBlocks;			// blocks with such a sector: not read ahead again
 	std::atomic<uint32_t> used{ 0 };
 	std::atomic<int> waiting{ 0 };
 	std::atomic<uint32_t> lastBlock{ 0 };
@@ -394,6 +395,8 @@ private:
 		std::lock_guard<std::mutex> lock(cacheMutex);
 		for (uint32_t lba : failed)
 			bad.insert(lba);
+		if (!failed.empty())
+			badBlocks.insert(b);
 		// A block with a sector that will not read is not kept as if it were whole.
 		if (keepBlocks && failed.empty() && (size_t)used.load() * Block * each < BudgetBytes)
 		{
@@ -421,7 +424,9 @@ private:
 		{
 			if ((size_t)used.load() * Block * stride() >= BudgetBytes || used.load() >= total)
 				break;
-			// The next block that is not in memory, from just after the one the game read last.
+			// The next block that is not in memory, from just after the one the game read last. A block
+			// with a sector that would not read is not asked for again: the drive would seek to it all
+			// the session (the game's own reads of it still try).
 			uint32_t b = ~0u;
 			{
 				std::lock_guard<std::mutex> lock(cacheMutex);
@@ -429,7 +434,8 @@ private:
 				for (uint32_t k = 0; k < total; k++)
 				{
 					const uint32_t c = (cursor + k) % total;
-					if (!have[c] && !(c * Block < sectors && !readable(c * Block) && !readable(std::min(c * Block + Block, sectors) - 1)))
+					if (!have[c] && badBlocks.count(c) == 0
+							&& !(c * Block < sectors && !readable(c * Block) && !readable(std::min(c * Block + Block, sectors) - 1)))
 					{
 						b = c;
 						break;
@@ -556,7 +562,8 @@ std::vector<Info> infos;
 std::atomic<unsigned> listGeneration{ 1 };
 std::string noDrive;
 std::map<std::string, int> inUse;			// drives a game is played from: left alone by the watcher
-std::atomic<Source *> playing{ nullptr };
+std::mutex playingMutex;
+std::weak_ptr<Source> playing;				// the disc a game is played from, for cached()
 std::thread watcher;
 std::atomic<bool> watching{ false };
 std::atomic<bool> stopWatching{ false };
@@ -647,10 +654,19 @@ void watch()
 		bool changed = false;
 		for (const std::string& name : names)
 		{
+			bool busy;
 			{
 				std::lock_guard<std::mutex> lock(listMutex);
-				if (inUse[name] > 0)
-					continue;
+				busy = inUse[name] > 0;
+			}
+			if (busy)
+			{
+				// A game or a copy opens the drive itself: the watcher's own is let go, and opened
+				// again once the drive is free.
+				const auto it = drives.find(name);
+				if (it != drives.end() && it->second.drive)
+					it->second.drive.reset();
+				continue;
 			}
 			Watched& w = drives[name];
 			w.info.device = name;
@@ -716,6 +732,9 @@ void watch()
 			w.info.title.clear();
 			w.info.id.clear();
 			w.info.path.clear();
+			// The disc is read through a drive of its own: the watcher's is let go meanwhile (a USB
+			// drive's endpoints may be one opener's at a time), and opened again after.
+			w.drive.reset();
 			auto source = std::make_shared<Source>();
 			std::string why;
 			if (source->open(name, why))
@@ -726,6 +745,8 @@ void watch()
 				w.info.problem = why;
 			}
 			source.reset();
+			std::string reopenError;
+			w.drive = drive::openDevice(name, reopenError);
 			diag::mark("disc: %s: %s%s%s%s", name.c_str(), w.info.state.c_str(), w.info.title.empty() ? "" : ": ",
 					w.info.title.c_str(), w.info.id.empty() ? "" : (" (" + w.info.id + ")").c_str());
 			changed = true;
@@ -1323,7 +1344,11 @@ bool exists(const std::string& path)
 
 float cached()
 {
-	Source *s = playing.load();
+	std::shared_ptr<Source> s;
+	{
+		std::lock_guard<std::mutex> lock(playingMutex);
+		s = playing.lock();
+	}
 	return s != nullptr ? s->share() : -1.f;
 }
 
@@ -1415,6 +1440,7 @@ Disc *ps5disc_parse(const char *path, std::vector<u8> *digest)
 	struct Lease
 	{
 		std::string device;
+		std::weak_ptr<Source> source;	// what it made `playing`: cleared only if no other disc set it since
 		explicit Lease(std::string d) : device(std::move(d))
 		{
 			std::lock_guard<std::mutex> lock(listMutex);
@@ -1422,9 +1448,13 @@ Disc *ps5disc_parse(const char *path, std::vector<u8> *digest)
 		}
 		~Lease()
 		{
+			{
+				std::lock_guard<std::mutex> lock(playingMutex);
+				if (!playing.owner_before(source) && !source.owner_before(playing))
+					playing.reset();
+			}
 			std::lock_guard<std::mutex> lock(listMutex);
 			inUse[device]--;
-			playing = nullptr;
 			listGeneration++;
 		}
 	};
@@ -1440,7 +1470,11 @@ Disc *ps5disc_parse(const char *path, std::vector<u8> *digest)
 	if (!disc->build())
 		return nullptr;
 	disc->lease = lease;
-	playing = source.get();
+	{
+		std::lock_guard<std::mutex> lock(playingMutex);
+		playing = source;
+		lease->source = source;
+	}
 	source->startFill();
 	if (digest != nullptr)
 	{

@@ -204,7 +204,7 @@ namespace smb
 // Reads <root>/network.cfg (and writes a template when there is none).
 void loadConfig();
 // The folders it names, as smb://server/share/folder.
-const std::vector<std::string>& gameFolders();
+std::vector<std::string> gameFolders();
 bool isNetworkPath(const std::string& path);
 // Changed from Settings > Library > Network, and written to network.cfg: a folder (as typed,
 // server/share/folder; false with the reason), removing one (its name), the account.

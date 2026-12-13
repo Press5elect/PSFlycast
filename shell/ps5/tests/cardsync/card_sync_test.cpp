@@ -9,6 +9,7 @@
 
 #include <cstdio>
 #include <map>
+#include <set>
 #include <string>
 
 namespace
@@ -32,6 +33,7 @@ struct Files
 	bool there_answers = true;
 	bool stop = false;
 	bool fail_writes_there = false;
+	std::set<std::string> stat_fails;	// paths whose stat does not answer (exists false)
 
 	void Put(const std::string& path, const std::string& data) { files[path] = {data, ++clock}; }
 	std::string Get(const std::string& path) const
@@ -63,7 +65,7 @@ struct Files
 		io.stat = [this](const std::string& path) {
 			PS5CardSync::FileInfo info;
 			const auto f = files.find(path);
-			if (f != files.end())
+			if (f != files.end() && !stat_fails.count(path))
 			{
 				info.exists = true;
 				info.size = f->second.first.size();
@@ -174,6 +176,18 @@ int main()
 		fs.fail_writes_there = false;
 		const Result r2 = Sync(fs.Io(), kFolders, &records, 0);
 		Expect(r2.sent == 1 && fs.Get("there/Mcd001.ps2") == "AAA", "and is copied the next time");
+	}
+	{
+		// PSFlyCast: the share lists a card but its stat does not answer: not taken for missing,
+		// nothing is copied either way.
+		Files fs;
+		Records records;
+		fs.Put("here/Mcd001.ps2", "CONSOLE");
+		fs.Put("there/Mcd001.ps2", "SHARE");
+		fs.stat_fails.insert("there/Mcd001.ps2");
+		const Result r = Sync(fs.Io(), kFolders, &records, 0);
+		Expect(r.failed == 1 && r.sent == 0 && fs.Get("there/Mcd001.ps2") == "SHARE" && records.empty(),
+				"a card whose stat does not answer is left as it is");
 	}
 	{
 		// A game starting stops it before the console's cards are written.
