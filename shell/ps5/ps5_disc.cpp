@@ -440,6 +440,7 @@ private:
 			// block is read ahead once more (the drive may have been slowed down since, or the read
 			// failed by chance), so the whole disc can still come into memory.
 			uint32_t b = ~0u;
+			bool again = false;		// b is a failed block's one more try
 			{
 				std::lock_guard<std::mutex> lock(cacheMutex);
 				cursor = std::max(cursor, (uint32_t)lastBlock.load() + 1) % total;
@@ -455,9 +456,10 @@ private:
 				}
 				if (b == ~0u)
 					for (const uint32_t c : badBlocks)
-						if (!have[c] && retried.insert(c).second)
+						if (!have[c] && retried.count(c) == 0)
 						{
 							b = c;
+							again = true;
 							break;
 						}
 			}
@@ -474,6 +476,9 @@ private:
 				std::lock_guard<std::mutex> lock(cacheMutex);
 				if (have[b])
 					continue;
+				// The one more try is used up only by a read, not by a pass that waited for the game.
+				if (again)
+					retried.insert(b);
 			}
 			fetch(b, false);
 			if (!told && used.load() >= total)
