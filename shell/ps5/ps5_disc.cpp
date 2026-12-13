@@ -116,6 +116,9 @@ std::string trimmed(const uint8_t *text, size_t size)
 class Source
 {
 public:
+	// The drive marked as in use (a game's lease): declared first, so it is let go only after
+	// everything else of the Source, the drive's handle included, is gone.
+	std::shared_ptr<void> lease;
 	std::string device;
 	std::vector<drive::TocEntry> toc;	// the tracks, then the lead-out
 	uint32_t sectors = 0;				// the lead-out's address
@@ -551,8 +554,9 @@ struct DriveDisc final : Disc
 		return true;
 	}
 
+	// The drive stays marked as in use while the tracks (deleted by ~Disc, after this) hold the
+	// Source: the lease is the Source's own (Source::lease), let go when the last of them goes.
 	std::shared_ptr<Source> source;
-	std::shared_ptr<void> lease;		// keeps the drive marked as in use
 };
 
 // ---- what the library lists
@@ -562,6 +566,38 @@ std::vector<Info> infos;
 std::atomic<unsigned> listGeneration{ 1 };
 std::string noDrive;
 std::map<std::string, int> inUse;			// drives a game is played from: left alone by the watcher
+
+// One per drive: the watcher holds `mutex` while it uses its own handle of the drive (`drive`),
+// so a game or a copy that marked the drive in use (claim) waits for the watcher's look to end,
+// then closes that handle itself before it opens the drive (a USB drive's endpoints may be one
+// opener's at a time). Taken with listMutex free; the watcher takes listMutex inside it.
+struct DeviceLock
+{
+	std::mutex mutex;
+	std::unique_ptr<drive::Drive> drive;	// the watcher's handle, under mutex
+};
+std::map<std::string, std::shared_ptr<DeviceLock>> deviceLocks;	// under listMutex
+
+std::shared_ptr<DeviceLock> deviceLock(const std::string& device)
+{
+	std::lock_guard<std::mutex> lock(listMutex);
+	std::shared_ptr<DeviceLock>& d = deviceLocks[device];
+	if (!d)
+		d = std::make_shared<DeviceLock>();
+	return d;
+}
+
+// A game or a copy is about to open the drive: marked in use, and the watcher's handle closed.
+void claim(const std::string& device)
+{
+	{
+		std::lock_guard<std::mutex> lock(listMutex);
+		inUse[device]++;
+	}
+	const std::shared_ptr<DeviceLock> d = deviceLock(device);
+	std::lock_guard<std::mutex> lock(d->mutex);
+	d->drive.reset();
+}
 std::mutex playingMutex;
 std::weak_ptr<Source> playing;				// the disc a game is played from, for cached()
 std::thread watcher;
@@ -627,7 +663,6 @@ void identify(const std::shared_ptr<Source>& source, Info& info)
 
 struct Watched
 {
-	std::unique_ptr<drive::Drive> drive;
 	std::string signature;
 	std::string tocError;
 	Info info;
@@ -654,6 +689,10 @@ void watch()
 		bool changed = false;
 		for (const std::string& name : names)
 		{
+			// The drive is the watcher's while it looks (a game's or a copy's claim waits for it).
+			const std::shared_ptr<DeviceLock> lockOf = deviceLock(name);
+			std::lock_guard<std::mutex> hold(lockOf->mutex);
+			std::unique_ptr<drive::Drive>& own = lockOf->drive;
 			bool busy;
 			{
 				std::lock_guard<std::mutex> lock(listMutex);
@@ -661,20 +700,18 @@ void watch()
 			}
 			if (busy)
 			{
-				// A game or a copy opens the drive itself: the watcher's own is let go, and opened
-				// again once the drive is free.
-				const auto it = drives.find(name);
-				if (it != drives.end() && it->second.drive)
-					it->second.drive.reset();
+				// A game or a copy opens the drive itself: the watcher's own is let go (claim
+				// did already), and opened again once the drive is free.
+				own.reset();
 				continue;
 			}
 			Watched& w = drives[name];
 			w.info.device = name;
-			if (!w.drive)
+			if (!own)
 			{
 				std::string error;
-				w.drive = drive::openDevice(name, error);
-				if (!w.drive)
+				own = drive::openDevice(name, error);
+				if (!own)
 				{
 					if (w.info.problem != error)
 						changed = true;
@@ -683,15 +720,15 @@ void watch()
 					w.info.problem = error;
 					continue;
 				}
-				w.info.drive = w.drive->identity();
-				const int usb = w.drive->onUsb();
+				w.info.drive = own->identity();
+				const int usb = own->onUsb();
 				w.info.onUsb = usb != 0;
 				diag::mark("disc: %s: %s%s", name.c_str(), w.info.drive.empty() ? "a drive" : w.info.drive.c_str(),
 						usb == 0 ? " (the console's own drive: left alone)" : "");
 				changed = true;
 			}
 			// The console's own drive is not offered: its discs are the console's.
-			if (w.drive->onUsb() == 0)
+			if (own->onUsb() == 0)
 			{
 				if (w.info.state != "The console's own drive")
 					changed = true;
@@ -703,13 +740,13 @@ void watch()
 			{
 				// A console started with a disc in a USB drive locks the tray.
 				std::string how;
-				const bool ok = w.drive->allowRemoval(how);
+				const bool ok = own->allowRemoval(how);
 				diag::mark("disc: %s: tray %s (%s)", name.c_str(), ok ? "unlocked" : "left locked", how.c_str());
 				w.unlocked = true;
 			}
 			std::vector<drive::TocEntry> toc;
 			std::string error;
-			if (!w.drive->readToc(toc, error))
+			if (!own->readToc(toc, error))
 			{
 				if (w.info.present || w.info.problem != error || w.info.state != "No disc")
 					changed = true;
@@ -734,7 +771,7 @@ void watch()
 			w.info.path.clear();
 			// The disc is read through a drive of its own: the watcher's is let go meanwhile (a USB
 			// drive's endpoints may be one opener's at a time), and opened again after.
-			w.drive.reset();
+			own.reset();
 			auto source = std::make_shared<Source>();
 			std::string why;
 			if (source->open(name, why))
@@ -745,8 +782,18 @@ void watch()
 				w.info.problem = why;
 			}
 			source.reset();
-			std::string reopenError;
-			w.drive = drive::openDevice(name, reopenError);
+			// Opened again unless a game or a copy claimed the drive meanwhile (its claim waits
+			// for this look, and would close it again at once).
+			bool claimed;
+			{
+				std::lock_guard<std::mutex> lock(listMutex);
+				claimed = inUse[name] > 0;
+			}
+			if (!claimed)
+			{
+				std::string reopenError;
+				own = drive::openDevice(name, reopenError);
+			}
 			diag::mark("disc: %s: %s%s%s%s", name.c_str(), w.info.state.c_str(), w.info.title.empty() ? "" : ": ",
 					w.info.title.c_str(), w.info.id.empty() ? "" : (" (" + w.info.id + ")").c_str());
 			changed = true;
@@ -756,6 +803,11 @@ void watch()
 		{
 			if (std::find(names.begin(), names.end(), it->first) == names.end())
 			{
+				const std::shared_ptr<DeviceLock> lockOf = deviceLock(it->first);
+				{
+					std::lock_guard<std::mutex> hold(lockOf->mutex);
+					lockOf->drive.reset();
+				}
 				it = drives.erase(it);
 				changed = true;
 			}
@@ -794,6 +846,13 @@ void watch()
 			listGeneration++;
 		for (int waited = 0; waited < 2000 && !stopWatching; waited += 100)
 			usleep(100000);
+	}
+	// The watcher's handles go with it.
+	for (const auto& entry : drives)
+	{
+		const std::shared_ptr<DeviceLock> lockOf = deviceLock(entry.first);
+		std::lock_guard<std::mutex> hold(lockOf->mutex);
+		lockOf->drive.reset();
 	}
 }
 
@@ -1188,10 +1247,7 @@ void copyWork(std::string device, CopyFormat format, std::string title, std::str
 		copyState.status.progress = ok ? 1.f : copyState.status.progress;
 		copyState.running = false;
 	};
-	{
-		std::lock_guard<std::mutex> lock(listMutex);
-		inUse[device]++;
-	}
+	claim(device);
 	struct Release
 	{
 		std::string device;
@@ -1443,8 +1499,7 @@ Disc *ps5disc_parse(const char *path, std::vector<u8> *digest)
 		std::weak_ptr<Source> source;	// what it made `playing`: cleared only if no other disc set it since
 		explicit Lease(std::string d) : device(std::move(d))
 		{
-			std::lock_guard<std::mutex> lock(listMutex);
-			inUse[device]++;
+			claim(device);
 		}
 		~Lease()
 		{
@@ -1460,6 +1515,7 @@ Disc *ps5disc_parse(const char *path, std::vector<u8> *digest)
 	};
 	auto lease = std::make_shared<Lease>(device);
 	auto source = std::make_shared<Source>();
+	source->lease = lease;
 	std::string error;
 	if (!source->open(device, error))
 	{
@@ -1469,7 +1525,6 @@ Disc *ps5disc_parse(const char *path, std::vector<u8> *digest)
 	auto disc = std::make_unique<DriveDisc>(source);
 	if (!disc->build())
 		return nullptr;
-	disc->lease = lease;
 	{
 		std::lock_guard<std::mutex> lock(playingMutex);
 		playing = source;
