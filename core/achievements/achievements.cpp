@@ -41,6 +41,9 @@
 #include <functional>
 #include "util/worker_thread.h"
 #include "util/periodic_thread.h"
+#ifdef USE_PS5
+#include "ps5_notify.h"
+#endif
 
 namespace achievements
 {
@@ -631,6 +634,17 @@ void Achievements::handleUnlockEvent(const rc_client_event_t *event)
 	std::string description(cheevo->description);
 	std::string url(512, '\0');
 	int rc = rc_client_achievement_get_image_url(cheevo, cheevo->state, url.data(), url.size());
+#ifdef USE_PS5
+	// PSFlyCast: as the console's own trophy notification (badge, title, points), when that is on
+	// and the console takes one (shell/ps5/ps5_notify.h); only queued here. Else Flycast's notice.
+	{
+		std::string sub = description;
+		if (cheevo->points > 0)
+			sub += (sub.empty() ? "" : "  \xc2\xb7  ") + strprintf(cheevo->points == 1 ? "%u point" : "%u points", cheevo->points);
+		if (ps5::notify::achievementUnlocked(title, sub, rc == RC_OK ? std::string(url.c_str()) : std::string()))
+			return;
+	}
+#endif
 	if (rc == RC_OK)
 	{
 		asyncTask([this, url, title, description]() {
@@ -723,6 +737,11 @@ void Achievements::handleGameCompleted(const rc_client_event_t *event)
 	std::string url(512, '\0');
 	if (rc_client_game_get_image_url(game, url.data(), url.size()) != RC_OK)
 		url.clear();
+#ifdef USE_PS5
+	// PSFlyCast: the console's notification, the platinum trophy's when mastered (ps5_notify.h).
+	if (ps5::notify::gameCompleted(text1, text2, url.c_str(), rc_client_get_hardcore_enabled(rc_client) != 0))
+		return;
+#endif
 	asyncTask([this, url, text1, text2, text3]() {
 		std::string image;
 		if (!url.empty())
@@ -967,6 +986,11 @@ void Achievements::gameLoaded(int result, const char *errorMessage)
 	EventManager::listen(Event::VBlank, emuEventCallback, this);
 	NOTICE_LOG(COMMON, "RA: game %d loaded: %s, achievements %d leaderboards %d rich presence %d", info->id, info->title,
 			rc_client_has_achievements(rc_client), rc_client_has_leaderboards(rc_client), rc_client_has_rich_presence(rc_client));
+#ifdef USE_PS5
+	// PSFlyCast: the console's notifications wait a moment (ps5_notify.h).
+	if (rc_client_has_achievements(rc_client))
+		ps5::notify::gameLoaded();
+#endif
 	if (!rc_client_is_processing_required(rc_client))
 		settings.raHardcoreMode = false;
 	else

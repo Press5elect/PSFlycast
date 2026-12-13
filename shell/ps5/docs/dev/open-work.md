@@ -16,6 +16,18 @@ Builds 94 to 101 (v1.3.5 to v1.3.9) have not been run on a console. What each ne
 | 118 | the bug hunt's fixes: an update's install (each file replaced in one step, the marker with the build it came from: only seen on the PC); the disc swap from the quick menu with a share; the border and SSAA image sets per swapchain image; a pad reconnected; the crash report when several threads crash; the share's account changed while a game streams |
 | 98 to 100, v1.3.9 | Flycast `63e7d91`; SDK v0.45's binaries (untested from the fork on any console) and the `heap: trimmed` lines; driver patches 0005 to 0007; HDR (`hdr:` lines, the test screen); the card sync (`cards:` lines; a share's clock against the console's); deleting a state; the menus' vibration and Circle confirms; the quick menu's arrangement; 4.5x; the boot log kept in memory; the crash report's `thread:` line; build 100: Down-sampling (Soft, Sharp) and SMAA (`aa:` lines) |
 
+## RetroAchievements' unlocks as the console's trophy notifications: untested on the console
+
+From PSSwanStation 6016b73 and Crux2 (`ps5_notify.*`, `shell/ps5/notify-relay`). Checked on the PC
+only: the JSON (it parses; the PSSwanStation layout), the relay built with the payload SDK, its
+section-table end and its room filled in; the changed files compile with the title's flags. Not
+linked or run here. On the console: the boot log's `notify: ... loaded` and then `notify: unlocks as
+the console's notifications, through libSceNotification` or `... through the payload loader
+(notify-relay.elf)`; the notification with the badge, the points and the trophy sound at an unlock;
+the "Completed" one; Flycast's own notice with Use System Trophy Notifications off, and after
+`notify: no notification reached the console` (no libSceNotification and no payload loader). The
+platinum sound (mastery) needs hardcore mode, which PSFlyCast does not offer.
+
 ## Covers (v1.4.0): the loose match, archives, TheGamesDB by ID, the lapse, untested on the console
 
 `ps5_covers_match.cpp` (PC tests: `tests/covers`) matches a file to the libretro collection's list

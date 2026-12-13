@@ -105,6 +105,18 @@ make -s -C "$src/shell/ps5/elevation/payload" PS5_PAYLOAD_SDK="$PS5_PAYLOAD_SDK"
     OUTPUT="$build/sandbox-elevator.elf"
 python3 "$src/shell/ps5/elevation/validate-elevation-helper.py" "$build/sandbox-elevator.elf"
 cp -- "$build/sandbox-elevator.elf" "$app/sandbox-elevator.elf"
+# The notification relay (shell/ps5/notify-relay, as Crux2 and PSSwanStation have
+# it): RetroAchievements' unlocks as the console's trophy notifications when the
+# title may not load libSceNotification itself (shell/ps5/ps5_notify.cpp writes
+# the JSON into a copy and sends it to the payload loader). Checked to end at its
+# section table, as the loader reads it, and to have its room for the JSON.
+"$PS5_PAYLOAD_SDK/bin/prospero-clang" -Wall -Wextra -Werror -O2 -Wl,--build-id=none \
+    -ffile-prefix-map="$src"=. -o "$build/notify-relay.elf" \
+    "$src/shell/ps5/notify-relay/notify_relay.c" -lSceNotification
+"$PS5_PAYLOAD_SDK/bin/prospero-strip" "$build/notify-relay.elf"
+python3 "$src/shell/ps5/elevation/validate-elevation-helper.py" "$build/notify-relay.elf"
+python3 "$src/shell/ps5/notify-relay/check-room.py" "$build/notify-relay.elf"
+cp -- "$build/notify-relay.elf" "$app/notify-relay.elf"
 # The Dreamcast cheat files of the libretro database (CC BY-SA 4.0), when a
 # checkout is there: CHEATS_DIR, or ../libretro-database beside this repository.
 cheats=${CHEATS_DIR:-$src/../libretro-database/cht/Sega - Dreamcast}
@@ -129,6 +141,7 @@ cp -- "$src/shell/ps5/README.md" "$src/shell/ps5/MANUAL.md" "$src/shell/ps5/PRIV
     echo "RADV:       $(basename "$radv")"
     grep -h -E '^(revision|sdk):' "$radv/PROVENANCE.txt" 2>/dev/null | sed 's/^/RADV /'
     echo "eboot.bin sha256: $(sha256sum "$app/eboot.bin" | cut -d' ' -f1)"
+    echo "notify-relay.elf sha256: $(sha256sum "$app/notify-relay.elf" | cut -d' ' -f1)"
 } > "$app/BUILD.txt"
 # LEGAL.txt and licenses/: every part's licence, texts, source and revision,
 # and a check of what is in the folder. RELEASE_TAG makes it a release build:

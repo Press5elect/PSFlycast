@@ -13,7 +13,7 @@
    "id": "psflycast",
    "name": "PSFlyCast (this port: the PS5 platform code, the interface, the build and release scripts)",
    "kind": "code",
-   "licence": "GPL-3.0 as a whole (the combined title); its own files are GPL-2.0-or-later, and GPL-3.0-or-later where they come from the PS5 title pipeline or from Crux2 (by Press5elect, the same author: shell/ps5/ps5_clock.c, ps5_timing.*, ps5_priority.*, ps5_videoout.*, ps5_thread_layout.*, ps5_card_sync.* and tests/cardsync, ps5_folders.* and tests/folders (the folders chosen, after Crux2's folder browser), which keep Crux2's attribution; and from OGBox, by the same author: ps5_hdr.*, ps5_aa.* and tests/hdr, which keep OGBox's attribution)",
+   "licence": "GPL-3.0 as a whole (the combined title); its own files are GPL-2.0-or-later, and GPL-3.0-or-later where they come from the PS5 title pipeline or from Crux2 (by Press5elect, the same author: shell/ps5/ps5_clock.c, ps5_timing.*, ps5_priority.*, ps5_videoout.*, ps5_thread_layout.*, ps5_card_sync.* and tests/cardsync, ps5_folders.* and tests/folders (the folders chosen, after Crux2's folder browser), ps5_notify.* and notify-relay.elf (shell/ps5/notify-relay: RetroAchievements' unlocks as the console's trophy notifications, as Crux2 and PSSwanStation have them, from Porpoise and PS5SX2), which keep Crux2's attribution; and from OGBox, by the same author: ps5_hdr.*, ps5_aa.* and tests/hdr, which keep OGBox's attribution)",
    "copyright": [
     "Copyright 2026 Press5elect and the PSFlyCast contributors",
     "Copyright (C) 2026 BlackBearReloaded and Mihawk (the title's start-up and link layout, shell/ps5/runtime)"
@@ -36,6 +36,7 @@
    "modifications": "This is the port itself: shell/ps5/ and the changes to Flycast listed under Flycast.",
    "files": [
     "eboot.bin",
+    "notify-relay.elf",
     "README.md",
     "MANUAL.md",
     "PRIVACY.md",
@@ -1023,7 +1024,8 @@
    "modifications": "The fork installs over the ps5-payload-dev SDK v0.45 release. The platform layer's regex is musl's (MIT, with TRE's BSD-2-Clause notice) and its heap is dlmalloc 2.8.6 (MIT). The title is compiled with the fork at the revision given; RADV's archive was compiled with the one PROVENANCE.txt names.",
    "files": [
     "eboot.bin",
-    "sandbox-elevator.elf"
+    "sandbox-elevator.elf",
+    "notify-relay.elf"
    ]
   },
   {

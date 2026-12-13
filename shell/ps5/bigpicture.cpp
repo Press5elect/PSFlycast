@@ -41,6 +41,7 @@
 #include "ps5_card_sync.h"
 #include "ps5_hdr.h"
 #include "ps5_aa.h"
+#include "ps5_notify.h"
 #include "rend/soft/soft_renderer.h"
 #include "achievements/achievements.h"
 #include "ps5_frontend.h"
@@ -7892,6 +7893,19 @@ std::vector<Category> buildCategories()
 	{
 		Row r{ Row::Info, "In a game", "Achievements are shown over the game as they are earned." };
 		r.info = [] { return std::string("The quick menu lists its achievements"); };
+		trophies.rows.push_back(r);
+	}
+	// From PSSwanStation and Crux2 (ps5_notify.h): an unlock as the console's own trophy notification.
+	{
+		Row r{ Row::Toggle, "Use System Trophy Notifications",
+				"Announces unlocked achievements as the console's trophy notifications, with the badge, the points and the trophy sound, and another when every achievement of a game is earned. It follows the console's own settings for trophy notifications. When disabled, or when the console does not let PSFlyCast post one, the notices are shown over the game. Not tested on a console yet." };
+		r.get = [] { return ps5::TrophyNotifications ? 1 : 0; };
+		r.set = [](int v) { ps5::TrophyNotifications.set(v != 0); };
+		r.info = [] {
+			const int state = ps5::notify::state();
+			return std::string(!ps5::TrophyNotifications ? "" : state == 1 ? "Reaching the console"
+					: state == 0 ? "Not available: notices over the game" : "");
+		};
 		trophies.rows.push_back(r);
 	}
 	cats.push_back(trophies);

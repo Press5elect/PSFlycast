@@ -195,7 +195,7 @@ def stage(title, release):
         else:
             entry["files"] = matched
         entry["sha256"] = {name: sha256(title / name) for name in matched
-                           if name in ("eboot.bin", "sandbox-elevator.elf", "sce_module/libc.prx")}
+                           if name in ("eboot.bin", "sandbox-elevator.elf", "notify-relay.elf", "sce_module/libc.prx")}
         staged.append(entry)
     dirty = sorted({entry["id"] for entry in staged if entry["source"].get("dirty")})
     if dirty and release:

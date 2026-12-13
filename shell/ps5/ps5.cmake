@@ -63,6 +63,8 @@ target_sources(${PROJECT_NAME} PRIVATE
 	shell/ps5/ui/ui_settings.cpp
 	shell/ps5/ps5_hdr.cpp
 	shell/ps5/ps5_aa.cpp
+	shell/ps5/ps5_notify.cpp
+	shell/ps5/ps5_notify.h
 	shell/ps5/ps5_vmu.h
 	shell/ps5/ps5_usbinput.cpp
 	shell/ps5/ps5_texdump.cpp

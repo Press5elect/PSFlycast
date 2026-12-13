@@ -997,7 +997,13 @@ and press Triangle.
 
 While you play a game the site has achievements for:
 
-- An achievement you earn is shown over the game as it happens.
+- An achievement you earn is announced by the console itself, as a trophy
+  is: its notification with the achievement's badge, title and points and
+  the trophy sound, and another when every achievement of the game is
+  earned (Settings > Achievements > **Use System Trophy Notifications**, on
+  at first; it follows the console's own settings for trophy
+  notifications). With it off, or when the console does not let PSFlyCast
+  post one, the achievement is shown over the game instead.
 - The quick menu has **Achievements**: how many you have and their points,
   and every achievement with what it asks for and, where the site counts,
   how far along you are ("5/6"). L2 and R2 move six at a time.

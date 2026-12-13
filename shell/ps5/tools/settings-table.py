@@ -478,6 +478,9 @@ row("achievements.account", "action", "M", "Account", "Sign in with your RetroAc
 row("achievements.mode", "info", "X", "Mode", "Save states, cheats, rewind and fast forward stay available. Hardcore mode is not offered.",
     was="Mode")
 row("achievements.inGame", "info", "X", "In a Game", "Shows achievement popups ingame.", "f", was="In a game")
+row("ps5.trophyNotifications", "toggle", "M", "Use System Trophy Notifications",
+    "Announce unlocked achievements as the console's trophy notifications, with the badge, the points and the trophy sound. "
+    "Off, or when the console does not take one, the popups are shown ingame.", was="Use System Trophy Notifications", demo=1)
 
 # ================================================================================ Interface
 area("Interface", "How PSFlyCast itself looks and moves")
