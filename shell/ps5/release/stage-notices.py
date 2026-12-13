@@ -65,7 +65,7 @@ def variables():
     vulkan = Path(os.environ.get("PS5_VULKAN_DIR", ROOT.parent / "PS5_Vulkan")).resolve()
     return {
         "VULKAN": vulkan,
-        # The RADV build the title links: PSFlyCast's own (Crux2's driver patches) when built,
+        # The RADV build the title links: PSFlyCast's own (PSSwanStation's driver patches) when built,
         # else PS5_Vulkan's release archive, as build.sh and ps5-link.sh choose.
         "RADV": vulkan / ".deps/native" / ("radv-psflycast" if (vulkan / ".deps/native/radv-psflycast/lib").is_dir() else "radv-release"),
         "MESA": Path(os.environ.get("PS5_MESA_FORK", vulkan.parent / "PS5_Mesa")).resolve(),
@@ -262,7 +262,8 @@ def check(title, release):
         path = title / folder
         if path.is_dir() and folder != "cheats" and any(path.iterdir()):
             problems.append(f"{folder}/ is not empty")
-    for needed in ("LEGAL.txt", "licenses/README.txt", "README.md", "eboot.bin", "sce_sys/param.json", "sce_module/libc.prx"):
+    for needed in ("LEGAL.txt", "licenses/README.txt", "README.md", "eboot.bin", "sce_sys/param.json", "sce_module/libc.prx",
+                   "sandbox-elevator.elf", "notify-relay.elf"):
         if not (title / needed).is_file():
             problems.append(f"missing: {needed}")
     for part in record["components"]:
