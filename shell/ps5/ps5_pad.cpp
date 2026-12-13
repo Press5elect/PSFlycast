@@ -603,6 +603,22 @@ public:
 			ps5::diag::mark("pads: player %d's light bar: %x", maple_port() + 1, rc);
 	}
 
+	// The pad answers again after it was off or out of reach, on the same handle: what was set
+	// once (vibration mode, motion sensor) is set again, and what was last sent is sent again.
+	void reconnected()
+	{
+		if (!everConnected)
+		{
+			everConnected = true;	// the first time, addPad has just set it all
+			return;
+		}
+		const int mode = scePadSetVibrationMode(handle, 2);
+		ps5::diag::mark("pads: player %d is back, vibration mode %x", maple_port() + 1, mode);
+		sensors();
+		lightBarShown = -1;
+		sentLarge = sentSmall = 0xff;
+	}
+
 	// The motion sensor on, and the touch pad's size.
 	void sensors()
 	{
@@ -710,6 +726,7 @@ private:
 	MotionFilter filter;
 	int touchWidth = 1920, touchHeight = 1080;
 	int lightBarShown = -1;	// 0 the console's own, 1 to 4 a player's colour
+	bool everConnected = false;
 	u32 stickHeld = 0;		// the d-pad directions the left stick holds
 	u32 lastButtons = 0;
 	u32 lastSticks = 0;		// the sticks' directions held, as buttons
@@ -772,6 +789,8 @@ struct Seat
 	int port = -1;
 };
 std::array<Seat, MaxPads> seats;
+// Each port's user, or -1: what userOfPort reads from the sound threads while hotplug() changes seats.
+std::array<std::atomic<int32_t>, MaxPads> portUser = { -1, -1, -1, -1 };
 
 // The pad of a user is a port's from now on.
 void addPad(Seat& seat, int port)
@@ -780,6 +799,7 @@ void addPad(Seat& seat, int port)
 	ps5::diag::mark("pads: player %d (port %s): user %d, handle %d, vibration mode %x", port + 1, portLetters[port],
 			seat.userId, seat.handle, mode);
 	seat.port = port;
+	portUser[port] = seat.userId;
 	pads[port] = std::make_shared<DualSenseGamepad>(port, seat.userId, seat.handle);
 	pads[port]->sensors();
 	GamepadDevice::Register(pads[port]);
@@ -800,6 +820,7 @@ void removeSeat(Seat& seat)
 		pad.reset();
 		states[seat.port] = State();
 		portsPresent &= ~(1u << seat.port);
+		portUser[seat.port] = -1;
 	}
 	if (seat.handle >= 0)
 		scePadClose(seat.handle);
@@ -893,6 +914,8 @@ void term()
 			scePadClose(seat.handle);
 		seat = Seat();
 	}
+	for (auto& user : portUser)
+		user = -1;
 	portsPresent = 0;
 	stopMove();
 	initialized = false;
@@ -1635,6 +1658,8 @@ void poll()
 		}
 		PadData raw{};
 		const int rc = scePadReadState(pad->handle, &raw);
+		if (rc >= 0 && raw.connected != 0 && !s.connected)
+			pad->reconnected();
 		if (rc < 0 || raw.connected == 0 || (raw.buttons & Intercepted) != 0)
 		{
 			// Disconnected, or the system menu has the pad: nothing is held,
@@ -1701,12 +1726,12 @@ int connectedCount()
 
 int userOfPort(int port)
 {
-	for (const Seat& seat : seats)
-		if (seat.port == port && seat.userId != -1)
-			return seat.userId;
-	for (const Seat& seat : seats)
-		if (seat.port >= 0 && seat.userId != -1)
-			return seat.userId;
+	if (port >= 0 && port < MaxPads)
+		if (const int32_t user = portUser[port]; user != -1)
+			return user;
+	for (const auto& user : portUser)
+		if (const int32_t u = user; u != -1)
+			return u;
 	return -1;
 }
 

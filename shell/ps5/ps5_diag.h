@@ -68,4 +68,10 @@ void installCrashHandler();
 // The calling thread's name, for the crash report's "thread:" line (the console gives a title no
 // way to read one back). Up to 64 threads, 31 characters each.
 void nameThread(const char *name);
+
+// The calling thread's stack bounds, kept for the crash report's return addresses (its handler
+// may not ask for them). Every thread as it starts (ps5_threads.cpp) and the main thread;
+// forgetStack as a thread ends. Up to 256 threads at once.
+void noteStack();
+void forgetStack();
 }

@@ -44,6 +44,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 namespace ps5::border
 {
@@ -122,7 +123,19 @@ struct State
 	vk::RenderPass screenPass;
 	std::array<std::unique_ptr<FramebufferAttachment>, Levels> levels;
 	std::array<vk::UniqueFramebuffer, Levels> framebuffers;
-	std::map<VkImageView, vk::UniqueDescriptorSet> sets;
+	// The levels' sets, written once: the levels last as long as this.
+	std::array<vk::UniqueDescriptorSet, Levels> levelSets;
+	// The others' (the picture shown, your own), per swapchain image: written again only for a
+	// new present of that image, after its fence. Never kept by view across presents: a view
+	// made later can have the handle of one gone.
+	struct Slot
+	{
+		vk::UniqueDescriptorSet set;
+		VkImageView view = VK_NULL_HANDLE;
+		u64 present = 0;
+	};
+	std::vector<std::vector<Slot>> slots;
+	u64 present = 0;			// counts prepare()s
 	bool blurred = false;			// level 0 holds a blurred picture
 	int blurredDepth = 0;
 	vk::ImageView shown;			// this present's picture
@@ -235,23 +248,46 @@ void fail(const char *what)
 vk::DescriptorSet setFor(vk::ImageView view)
 {
 	State& s = *state;
-	auto it = s.sets.find((VkImageView)view);
-	if (it == s.sets.end())
-	{
-		if (s.sets.size() > 24)
-		{
-			// Views of frames long gone: frames in flight may still read them.
-			context()->WaitIdle();
-			s.sets.clear();
-		}
-		auto set = std::move(context()->GetDevice().allocateDescriptorSetsUnique(
-				vk::DescriptorSetAllocateInfo(context()->GetDescriptorPool(), s.setLayout.get())).front());
+	const auto make = [&](vk::UniqueDescriptorSet& set) {
+		if (!set)
+			set = std::move(context()->GetDevice().allocateDescriptorSetsUnique(
+					vk::DescriptorSetAllocateInfo(context()->GetDescriptorPool(), s.setLayout.get())).front());
 		vk::DescriptorImageInfo imageInfo(*s.sampler, view, vk::ImageLayout::eShaderReadOnlyOptimal);
 		vk::WriteDescriptorSet write(*set, 0, 0, vk::DescriptorType::eCombinedImageSampler, imageInfo);
 		context()->GetDevice().updateDescriptorSets(write, nullptr);
-		it = s.sets.emplace((VkImageView)view, std::move(set)).first;
+	};
+	for (int i = 0; i < Levels; i++)
+		if (s.levels[i] && view == s.levels[i]->GetImageView())
+		{
+			if (!s.levelSets[i])
+				make(s.levelSets[i]);
+			return *s.levelSets[i];
+		}
+	const unsigned index = (unsigned)context()->GetCurrentImageIndex();
+	if (index >= s.slots.size())
+		s.slots.resize(index + 1);
+	std::vector<State::Slot>& slots = s.slots[index];
+	// Already written in this present: it may be bound in the commands being made, so not written again.
+	for (State::Slot& slot : slots)
+		if (slot.present == s.present && slot.view == (VkImageView)view)
+			return *slot.set;
+	// One of an earlier present of this image: its commands have finished.
+	State::Slot *spare = nullptr;
+	for (State::Slot& slot : slots)
+		if (slot.present != s.present)
+		{
+			spare = &slot;
+			break;
+		}
+	if (spare == nullptr)
+	{
+		slots.emplace_back();
+		spare = &slots.back();
 	}
-	return *it->second;
+	make(spare->set);
+	spare->view = (VkImageView)view;
+	spare->present = s.present;
+	return *spare->set;
 }
 
 void colour(float out[4], unsigned rgb, float scale = 1.f)
@@ -370,6 +406,7 @@ void prepare(vk::CommandBuffer cmd, bool fresh, vk::ImageView shown, const vk::E
 	try {
 		makeState();
 		State& s = *state;
+		s.present++;
 		s.shown = shown;
 		if (kind == 1 || kind == 4)
 		{

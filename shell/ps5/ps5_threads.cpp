@@ -27,6 +27,7 @@
 #include <cstdlib>
 #include <pthread.h>
 
+#include "ps5_diag.h"
 #include "ps5_thread_layout.h"
 
 extern "C"
@@ -56,7 +57,10 @@ void *trampoline(void *opaque)
 	// With the thread layout on, every thread starts on the processors left for the threads that
 	// do not limit a game (ps5_thread_layout.h); the emulator's and the driver's thread move on.
 	PS5ThreadLayout::threadStarting();
+	// Its stack's bounds, for a crash report's return addresses (ps5_diag.cpp).
+	ps5::diag::noteStack();
 	void *const result = run.start(run.argument);
+	ps5::diag::forgetStack();
 	ps5p_run_thread_destructors();
 	return result;
 }

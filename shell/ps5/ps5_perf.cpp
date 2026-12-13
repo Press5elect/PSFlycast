@@ -250,6 +250,15 @@ void present(bool fresh, bool made)
 		return;
 	const u64 cycles = sh4_sched_now64();
 	const vkcount::Snapshot counts = vkcount::now();
+	if (cycles < cyclesBegan)
+	{
+		// A state loaded or a rewind moved the clock back: this second is not counted.
+		windowBegan = now;
+		cyclesBegan = cycles;
+		countsBegan = counts;
+		window = Span();
+		return;
+	}
 	window.seconds = span;
 	window.emulated = (double)(cycles - cyclesBegan) / SH4_MAIN_CLOCK;
 	window.passes = counts.passes - countsBegan.passes;

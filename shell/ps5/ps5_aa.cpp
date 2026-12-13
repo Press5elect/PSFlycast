@@ -211,7 +211,9 @@ struct State
 	// The work images, at the work size.
 	vk::Extent2D downSize{}, smaaSize{};
 	Target down, edges, weights, out;
-	std::map<VkImageView, SourceSets> sets;
+	// Per swapchain image: written again each time that image's frame runs the passes, after
+	// its fence. Never kept by view: a view made later can have the handle of one gone.
+	std::vector<SourceSets> sets;
 	// What the last apply made, for a picture presented again.
 	vk::ImageView lastSource, lastResult;
 	vk::Extent2D lastExtent{}, lastResultExtent{};
@@ -395,32 +397,29 @@ void makeTargets(vk::Extent2D downSize, vk::Extent2D smaaSize)
 SourceSets& setsFor(vk::ImageView view)
 {
 	State& s = *state;
-	auto it = s.sets.find((VkImageView)view);
-	if (it != s.sets.end())
-		return it->second;
-	if (s.sets.size() > 24)
-	{
-		// Views of frames long gone: frames in flight may still read their sets.
-		context()->WaitIdle();
-		s.sets.clear();
-	}
-	SourceSets sets;
+	const unsigned index = (unsigned)context()->GetCurrentImageIndex();
+	if (index >= s.sets.size())
+		s.sets.resize(index + 1);
+	SourceSets& sets = s.sets[index];
 	const vk::ImageView from = s.downSize.width != 0 ? s.down.image->GetImageView() : view;
 	if (s.downSize.width != 0)
 	{
-		sets.ssaa = allocate();
+		if (!sets.ssaa)
+			sets.ssaa = allocate();
 		write(*sets.ssaa, 0, *s.linear, view);
 	}
 	if (s.smaaSize.width != 0)
 	{
-		sets.edge = allocate();
+		if (!sets.edge)
+			sets.edge = allocate();
 		write(*sets.edge, 0, *s.linear, from);
-		sets.blend = allocate();
+		if (!sets.blend)
+			sets.blend = allocate();
 		write(*sets.blend, 0, *s.linear, from);
 		write(*sets.blend, 1, *s.linear, s.weights.image->GetImageView());
 	}
 	sets.blendFrom = from;
-	return s.sets.emplace((VkImageView)view, std::move(sets)).first->second;
+	return sets;
 }
 
 void pass(vk::CommandBuffer cmd, vk::RenderPass renderPass, const Target& target, vk::Extent2D size, vk::Pipeline pipeline,

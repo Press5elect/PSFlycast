@@ -332,8 +332,30 @@ const char *nameOf(pthread_t thread)
 {
 	for (const NamedThread& slot : named)
 		if (slot.thread.load(std::memory_order_acquire) == thread)
-			return slot.name;
+			return slot.name[0] != 0 ? slot.name : nullptr;
 	return nullptr;
+}
+
+// Threads' stacks, for the crash report (noteStack): its handler may not call pthread_attr_get_np,
+// which may allocate. A slot is claimed by its own thread and read by its own thread's handler.
+struct ThreadStack
+{
+	std::atomic<pthread_t> thread{};
+	std::atomic<uintptr_t> low{0}, high{0};
+};
+ThreadStack stacks[256];
+
+// The calling thread's stack, as noteStack kept it; false when not kept.
+bool stackOf(pthread_t thread, uintptr_t& low, uintptr_t& high)
+{
+	for (const ThreadStack& slot : stacks)
+		if (slot.thread.load(std::memory_order_acquire) == thread)
+		{
+			low = slot.low.load(std::memory_order_relaxed);
+			high = slot.high.load(std::memory_order_relaxed);
+			return high > low;
+		}
+	return false;
 }
 
 // Signal-safe enough: snprintf into a stack buffer and write().
@@ -463,31 +485,23 @@ void report(int signal, siginfo_t *info, void *contextPointer)
 	// eboot.bin's code (no frame pointers to follow).
 	if (rsp >= 4096 && (rsp & 7) == 0)
 	{
-		pthread_attr_t attributes;
-		void *stack = nullptr;
-		size_t stackSize = 0;
-		if (pthread_attr_init(&attributes) == 0)
+		// The stack's top as noteStack kept it (nothing here may allocate or lock); not kept, or
+		// rsp not in it, only to the end of rsp's page, which is surely there.
+		uintptr_t low = 0, top = 0;
+		if (!stackOf(pthread_self(), low, top) || rsp < low || rsp >= top)
+			top = (rsp | 4095) + 1;
+		const uintptr_t end = top - rsp > 65536 ? rsp + 65536 : top;
+		writeAll("stack (eboot offsets):", 22);
+		int found = 0;
+		for (uintptr_t at = rsp; at + 8 <= end && found < 64; at += 8)
 		{
-			if (pthread_attr_get_np(pthread_self(), &attributes) == 0)
-				pthread_attr_getstack(&attributes, &stack, &stackSize);
-			pthread_attr_destroy(&attributes);
+			const uintptr_t word = *reinterpret_cast<const uintptr_t *>(at);
+			if (!inText(word))
+				continue;
+			writef(" %llx", (unsigned long long)(word - base));
+			found++;
 		}
-		const uintptr_t top = reinterpret_cast<uintptr_t>(stack) + stackSize;
-		if (stack != nullptr && rsp < top)
-		{
-			const uintptr_t end = top - rsp > 65536 ? rsp + 65536 : top;
-			writeAll("stack (eboot offsets):", 22);
-			int found = 0;
-			for (uintptr_t at = rsp; at + 8 <= end && found < 64; at += 8)
-			{
-				const uintptr_t word = *reinterpret_cast<const uintptr_t *>(at);
-				if (!inText(word))
-					continue;
-				writef(" %llx", (unsigned long long)(word - base));
-				found++;
-			}
-			writeAll("\n", 1);
-		}
+		writeAll("\n", 1);
 	}
 	writeAll("=== end of crash report ===\n", 29);
 	if (logFd >= 0)
@@ -740,22 +754,68 @@ void nameThread(const char *name)
 	{
 		if (slot != nullptr)
 			break;
+		// Claimed first, then named: two threads never write one slot. Only this thread's own
+		// handler reads it, and an empty name reads as none.
 		pthread_t none{};
-		if (s.thread.load(std::memory_order_relaxed) == none)
-		{
-			// Named first, then claimed: the handler never reads a half-written name.
-			strncpy(s.name, name, sizeof(s.name) - 1);
-			s.name[sizeof(s.name) - 1] = 0;
-			if (s.thread.compare_exchange_strong(none, self, std::memory_order_acq_rel))
-				return;
-		}
+		if (s.thread.load(std::memory_order_relaxed) == none
+				&& s.thread.compare_exchange_strong(none, self, std::memory_order_acq_rel))
+			slot = &s;
 	}
 	if (slot != nullptr)
 	{
-		// A new name for a thread already named (Flycast's ThreadName puts "flycast" back).
+		// A new name for a thread already named, too (Flycast's ThreadName puts "flycast" back).
 		strncpy(slot->name, name, sizeof(slot->name) - 1);
 		slot->name[sizeof(slot->name) - 1] = 0;
 	}
+}
+
+void noteStack()
+{
+	pthread_attr_t attributes;
+	void *stack = nullptr;
+	size_t size = 0;
+	if (pthread_attr_init(&attributes) != 0)
+		return;
+	if (pthread_attr_get_np(pthread_self(), &attributes) == 0)
+		pthread_attr_getstack(&attributes, &stack, &size);
+	pthread_attr_destroy(&attributes);
+	if (stack == nullptr || size == 0)
+		return;
+	const pthread_t self = pthread_self();
+	ThreadStack *slot = nullptr;
+	// A thread gone without forgetStack can leave its handle, which a new thread may have.
+	for (ThreadStack& s : stacks)
+		if (s.thread.load(std::memory_order_acquire) == self)
+		{
+			slot = &s;
+			break;
+		}
+	for (ThreadStack& s : stacks)
+	{
+		if (slot != nullptr)
+			break;
+		pthread_t none{};
+		if (s.thread.load(std::memory_order_relaxed) == none
+				&& s.thread.compare_exchange_strong(none, self, std::memory_order_acq_rel))
+			slot = &s;
+	}
+	if (slot == nullptr)
+		return;		// all taken: the report reads less of this thread's stack
+	slot->high.store(0, std::memory_order_relaxed);
+	slot->low.store(reinterpret_cast<uintptr_t>(stack), std::memory_order_relaxed);
+	slot->high.store(reinterpret_cast<uintptr_t>(stack) + size, std::memory_order_release);
+}
+
+void forgetStack()
+{
+	const pthread_t self = pthread_self();
+	for (ThreadStack& s : stacks)
+		if (s.thread.load(std::memory_order_acquire) == self)
+		{
+			s.high.store(0, std::memory_order_relaxed);
+			s.thread.store(pthread_t{}, std::memory_order_release);
+			return;
+		}
 }
 
 void installCrashHandler()
@@ -767,6 +827,8 @@ void installCrashHandler()
 	sigemptyset(&action.sa_mask);
 	for (const int signal : { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGSYS, SIGTRAP, SIGXCPU, SIGTERM })
 		sigaction(signal, &action, nullptr);
+	// The main thread's stack; the others' are kept as they start (ps5_threads.cpp).
+	noteStack();
 	std::set_terminate(onTerminate);
 }
 

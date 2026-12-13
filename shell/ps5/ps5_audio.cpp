@@ -119,8 +119,8 @@ public:
 		std::lock_guard<std::mutex> hold(lock);
 		outRate = std::max<u32>(rate, 1000);
 		phase = 0.f;
-		readPos.store(0);
-		writePos.store(0);
+		// What was heard before is let go. Only the reader's end moves: run() may be writing.
+		readPos.store(writePos.load(std::memory_order_acquire), std::memory_order_release);
 		// The low-pass below the game's half rate: about 4.8 kHz for 11.025 kHz,
 		// 3.4 kHz for 8 kHz (the telephone band, as the real device's filter).
 		coefficients = lowPass(outRate >= 11025 ? 4800.f : std::min(3400.f, outRate * 0.425f));
@@ -598,11 +598,22 @@ private:
 				std::memset(grain + available * 2, 0, (Grain - available) * 4);
 			}
 			space.notify_one();
-			sceAudioOutOutput(port, grain);
+			const int rc = sceAudioOutOutput(port, grain);
+			if (rc < 0)
+			{
+				// It did not wait: a grain's time here instead, or the loop takes a core.
+				if (!outputFailed)
+					ps5::diag::mark("sound: output -> %x", rc);
+				outputFailed = true;
+				std::this_thread::sleep_for(std::chrono::microseconds(1000000 * Grain / OutRate));
+			}
+			else
+				outputFailed = false;
 		}
 	}
 
 	int port = -1;
+	bool outputFailed = false;		// told once in the log
 	std::vector<s16> ring;
 	u32 readPos = 0, writePos = 0;
 	float phase = 0.f;
@@ -784,6 +795,12 @@ void mixRun()
 					streamPcm.clear();
 					streamAt = 0;
 				}
+				else if (streamAt >= OutRate)
+				{
+					// A second played: it goes, or a looping video grows the buffer without end.
+					streamPcm.erase(streamPcm.begin(), streamPcm.begin() + streamAt * 2);
+					streamAt = 0;
+				}
 			}
 			voices.erase(std::remove_if(voices.begin(), voices.end(), [](const Voice& voice) {
 				return voice.at >= voice.pcm->size() / 2 || (voice.ending && voice.level <= 0);
@@ -805,7 +822,8 @@ void mixRun()
 			grain[i * 2] = (s16)std::clamp(mix[i * 2] * master, -32767.f, 32767.f);
 			grain[i * 2 + 1] = (s16)std::clamp(mix[i * 2 + 1] * master, -32767.f, 32767.f);
 		}
-		sceAudioOutOutput(port, grain);
+		if (sceAudioOutOutput(port, grain) < 0)
+			std::this_thread::sleep_for(std::chrono::microseconds(1000000 * Grain / OutRate));	// it did not wait
 		if (mixStop && (master <= 0 || idle))
 			break;
 	}
@@ -1077,6 +1095,7 @@ private:
 		u32 lastFed = fed.load();
 		clock::time_point fedAt = clock::now();
 		clock::time_point checkedAt = fedAt;
+		clock::time_point activeAt = fedAt;		// the last beep
 		while (true)
 		{
 			int period = 0, on = 0, bus = -1;
@@ -1135,6 +1154,15 @@ private:
 					}
 				}
 			}
+			if (active)
+				activeAt = now;
+			else if (port >= 0 && att >= 256.f && now - activeAt > std::chrono::seconds(5))
+			{
+				// Five seconds without a beep: the port is given back, and opened again for the next.
+				sceAudioOutClose(port);
+				ps5::diag::mark("vmu sound: pad speaker of user %d closed (no beep)", user);
+				port = -1;
+			}
 			if (port < 0)
 			{
 				// Nothing to play into yet: wait for a beep.
@@ -1154,7 +1182,16 @@ private:
 				grain[i] = (s16)std::clamp((int)std::lround(v), -32768, 32767);
 				att = active ? std::max(att - attStep, 0.f) : std::min(att + attStep, 256.f);
 			}
-			sceAudioOutOutput(port, grain);
+			const int rc = sceAudioOutOutput(port, grain);
+			if (rc < 0)
+			{
+				// The pad's user signed out, or the pad went: closed, and opened again for the
+				// next beep after a while, rather than a core spent on a port that does not wait.
+				sceAudioOutClose(port);
+				ps5::diag::mark("vmu sound: pad speaker of user %d -> %x, closed", user, rc);
+				port = -1;
+				std::this_thread::sleep_for(std::chrono::seconds(1));
+			}
 		}
 	}
 

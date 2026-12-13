@@ -524,7 +524,11 @@ void close()
 {
 	if (!player)
 		return;
-	player->quit = true;
+	{
+		// Set under the lock, or the decoder can miss the wake between its test and its wait.
+		std::lock_guard<std::mutex> lock(player->mutex);
+		player->quit = true;
+	}
 	player->room.notify_all();
 	if (player->thread.joinable())
 		player->thread.join();
