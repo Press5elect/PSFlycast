@@ -128,11 +128,18 @@ void hold(Event, void *)
 
 void listenIfNeeded()
 {
-	if (!held.empty() && !listening)
+	// `held` read under its lock (hold reads it on the emulator's thread); the lock is let go
+	// before the listener is changed, as hold takes it from within the event's call.
+	bool any;
+	{
+		std::lock_guard<std::mutex> lock(heldMutex);
+		any = !held.empty();
+	}
+	if (any && !listening)
 		EventManager::listen(Event::VBlank, hold);
-	else if (held.empty() && listening)
+	else if (!any && listening)
 		EventManager::unlisten(Event::VBlank, hold);
-	listening = !held.empty();
+	listening = any;
 }
 }
 
