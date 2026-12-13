@@ -44,6 +44,10 @@
 	5. What has not changed for several frames running (a score over a
 	   moving picture) is left as it is, whatever way was found there: how
 	   long every place has been unchanged is counted in an image of its own.
+	   Where the two pictures differ by no more than 6/255 around a place and
+	   neither way moves it by more than two pixels (dither, fine texture),
+	   the two are mixed where it is, unfiltered (the still guard, after
+	   PSGopher's in OGBox): a made picture no longer shimmers there.
 
 	Every step is a draw of one triangle with a fragment shader, into an image
 	of its own: nothing here needs more of the driver than the picture
@@ -504,6 +508,31 @@ void main()
 {
 	vec2 uv = gl_FragCoord.xy * pc.size.xy;
 	float t = pc.more.x;
+
+	// The still guard (after PSGopher's, in OGBox): where the two pictures differ by no more than
+	// 6/255 around the pixel (3x3, each channel) and both ways move it by two pixels at most,
+	// nothing moved there but dither and fine texture, whose false motion a way follows. The pixel
+	// is the two mixed where it is, unfiltered: no shimmer between the game's own pictures. (A
+	// real move is larger, or changes the pixels; a slow one over a smooth area is off by the
+	// limit at most.)
+	if (max(length(textureLod(tex2, uv, 0.0).xy / pc.size.xy), length(textureLod(tex3, uv, 0.0).xy / pc.size.xy)) <= 2.0)
+	{
+		float change = 0.0;
+		for (int j = -1; j <= 1; j++)
+		{
+			for (int i = -1; i <= 1; i++)
+			{
+				vec2 at = clamp(uv + vec2(i, j) * pc.size.xy, 0.5 * pc.size.xy, 1.0 - 0.5 * pc.size.xy);
+				vec3 d = abs(textureLod(tex0, at, 0.0).rgb - textureLod(tex1, at, 0.0).rgb);
+				change = max(change, max(d.r, max(d.g, d.b)));
+			}
+		}
+		if (change <= 6.5 / 255.0)
+		{
+			FragColor = vec4(mix(textureLod(tex0, uv, 0.0).rgb, textureLod(tex1, uv, 0.0).rgb, t), 1.0);
+			return;
+		}
+	}
 
 	// From the picture before: the place there whose way passes here at the moment t.
 	vec2 from = uv - t * textureLod(tex2, uv, 0.0).xy;

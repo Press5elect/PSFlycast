@@ -83,7 +83,13 @@ On the build machine, without a console:
   fast turn behind something held still in front, a ground rushing at the
   camera, a run of six frames, three cuts to another scene (all of the made
   picture is the new scene), Light and Full with two, three and four
-  presents, and two picture shapes. Not covered: a real game's pictures,
+  presents, and two picture shapes. The still guard (build 121), in a test
+  of its own on llvmpipe with the validation layer (nothing to say): a
+  still picture with dither changing every frame is 48.9 dB from the two
+  mixed in place, 47.6 without; a thin bar at 12 px a frame, a ball, a box
+  crossing a still ground and pans of 1, 2 and 8 px are as before (a guard
+  without its two-pixel limit loses the thin bar: 28.0 dB from the true
+  picture, 30.5 with it). Not covered: a real game's pictures,
   and what it costs the console.
 
 

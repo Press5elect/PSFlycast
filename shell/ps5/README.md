@@ -87,6 +87,8 @@ Changed:
 - **Flycast** of 12 December: Native depth interpolation is now **Scale vertex position** (the same
   setting, still on by default; a game's own value kept), faster Atomiswave decryption, arcade
   sticks' triggers detected the same way every time.
+- **Frame generation** (PSFlyCast's own way) mixes what did not move in place, after PSGopher's
+  still guard in OGBox: dither and fine texture that stand still no longer shimmer.
 - **The press that closes the menu** (Cross on Resume, OPTIONS, the touch pad) no longer reaches the
   game: a button held then counts only once it is pressed again.
 - **The boot log** has the display's waits every 10 s of a game, the memory given back after each
