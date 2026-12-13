@@ -124,7 +124,8 @@ def write_archives(out, name, sources, limit):
 def submodules(path):
     """The submodules checked out, each at the commit the repository records for it."""
     found = []
-    for line in git(path, "submodule", "status", "--recursive").splitlines():
+    # binary: the text as it is (strip() would take the first line's state, a space, with it)
+    for line in git(path, "submodule", "status", "--recursive", binary=True).decode().splitlines():
         if not line.strip():
             continue
         state, rest = line[0], line[1:].split()
