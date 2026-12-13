@@ -1246,7 +1246,8 @@ int get(const std::string& url, std::vector<u8>& content, const Headers *reqHead
 
 // The achievements that could not be sent. An unlock or a leaderboard entry
 // made while the server cannot be reached is kept in data/achievements-unsent.txt
-// (one request a line: address, content type, form) if the title closes before
+// (one request a line: address, content type, form; "tries=N" and a tab before
+// them once N sends of it failed) if the title closes before
 // the client sent it, and sent when the server next answers. The server takes
 // an unlock it already has without harm. The file has the sign-in key in it
 // (the forms carry it), and is for the title alone.
@@ -1306,13 +1307,27 @@ void unsentWrite(const std::vector<std::string>& lines)
 		unlink(part.c_str());
 }
 
+// A line's request, without its count of failed sends (`tries`, 0 when it has none).
+std::string unsentEntry(const std::string& line, int *tries = nullptr)
+{
+	if (tries != nullptr)
+		*tries = 0;
+	const size_t tab = line.find('\t');
+	if (line.rfind("tries=", 0) != 0 || tab == std::string::npos)
+		return line;
+	if (tries != nullptr)
+		*tries = atoi(line.c_str() + 6);
+	return line.substr(tab + 1);
+}
+
 void unsentKeep(const std::string& url, const std::string& contentType, const std::string& form)
 {
 	std::lock_guard<std::mutex> lock(unsentMutex);
 	std::vector<std::string> lines = unsentRead();
 	const std::string entry = url + "\t" + contentType + "\t" + form;
-	if (std::find(lines.begin(), lines.end(), entry) != lines.end())
-		return;		// kept already
+	for (const std::string& line : lines)
+		if (unsentEntry(line) == entry)
+			return;		// kept already
 	lines.push_back(entry);
 	if (lines.size() > 200)
 		lines.erase(lines.begin(), lines.end() - 200);
@@ -1323,7 +1338,14 @@ void unsentKeep(const std::string& url, const std::string& contentType, const st
 // Sent when the server answers. Each stays in the file until it is answered, so that one the
 // title closed on is sent again next time (the server takes it twice without harm). Taken out:
 // those the server took, and those it refused for good (4xx, but for 408 and 429); a server
-// that did not answer (5xx, no answer) has them sent again later.
+// that did not answer (5xx, no answer) has them sent again later. This runs inside a send of
+// the achievements' thread, which waits meanwhile (later unlocks, a game's end): a pass sends
+// at most UnsentPerPass, for about UnsentPassSeconds, and ends at the first that fails. One that
+// failed UnsentMostTries times is given up.
+constexpr int UnsentPerPass = 10;
+constexpr int64_t UnsentPassSeconds = 30;
+constexpr int UnsentMostTries = 20;
+
 void unsentSend(int (*send)(const std::string&, const char *, const char *, std::vector<u8>&))
 {
 	std::vector<std::string> lines;
@@ -1333,18 +1355,25 @@ void unsentSend(int (*send)(const std::string&, const char *, const char *, std:
 	}
 	if (lines.empty())
 		return;
-	int sent = 0, refused = 0;
-	std::vector<std::string> done;
+	int sent = 0, refused = 0, tried = 0;
+	std::vector<std::string> done;		// requests (unsentEntry) to take out
+	std::string failed;					// the request whose send failed, counted
+	const int64_t began = (int64_t)time(nullptr);
 	for (const std::string& line : lines)
 	{
-		const size_t a = line.find('\t');
-		const size_t b = a == std::string::npos ? a : line.find('\t', a + 1);
+		int tries;
+		const std::string entry = unsentEntry(line, &tries);
+		const size_t a = entry.find('\t');
+		const size_t b = a == std::string::npos ? a : entry.find('\t', a + 1);
 		if (b == std::string::npos)
 		{
-			done.push_back(line);		// not a request
+			done.push_back(entry);		// not a request
 			continue;
 		}
-		const std::string url = line.substr(0, a), type = line.substr(a + 1, b - a - 1), form = line.substr(b + 1);
+		if (tried >= UnsentPerPass || (int64_t)time(nullptr) - began >= UnsentPassSeconds)
+			break;
+		tried++;
+		const std::string url = entry.substr(0, a), type = entry.substr(a + 1, b - a - 1), form = entry.substr(b + 1);
 		std::vector<u8> reply;
 		const int status = send(url, form.c_str(), type.c_str(), reply);
 		if (status == 200)
@@ -1354,21 +1383,33 @@ void unsentSend(int (*send)(const std::string&, const char *, const char *, std:
 			refused++;
 			ps5::diag::mark("achievements: a kept request was refused (%d); it is not sent again", status);
 		}
+		else if (tries + 1 >= UnsentMostTries)
+			ps5::diag::mark("achievements: a kept request failed %d times (%d); it is not sent again", tries + 1, status);
 		else
-			continue;
-		done.push_back(line);
+		{
+			// Not answered: the rest wait for another time.
+			failed = entry;
+			break;
+		}
+		done.push_back(entry);
 	}
-	if (!done.empty())
+	if (!done.empty() || !failed.empty())
 	{
 		// What was added meanwhile stays.
 		std::lock_guard<std::mutex> lock(unsentMutex);
-		std::vector<std::string> now = unsentRead();
-		now.erase(std::remove_if(now.begin(), now.end(), [&](const std::string& line) {
-			return std::find(done.begin(), done.end(), line) != done.end();
-		}), now.end());
+		std::vector<std::string> now;
+		for (const std::string& line : unsentRead())
+		{
+			int tries;
+			const std::string entry = unsentEntry(line, &tries);
+			if (std::find(done.begin(), done.end(), entry) != done.end())
+				continue;
+			now.push_back(entry == failed ? "tries=" + std::to_string(tries + 1) + "\t" + entry : line);
+		}
 		unsentWrite(now);
 	}
-	ps5::diag::mark("achievements: %d of %d kept request(s) sent, %d refused", sent, (int)lines.size(), refused);
+	ps5::diag::mark("achievements: %d of %d kept request(s) sent, %d refused%s", sent, (int)lines.size(), refused,
+			failed.empty() ? "" : "; the server did not answer one, the others wait");
 }
 }
 
