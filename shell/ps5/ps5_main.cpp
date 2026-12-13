@@ -306,17 +306,31 @@ void logOptionChanges(const std::string& before, const std::string& after, bool 
 }
 } // namespace
 
+// The sections Flycast's options (core/cfg/option.cpp) and PSFlyCast's (ps5.*) are kept in. A
+// game's own section names its entries "<one of these>.<option>" (Option::save): config.pvr.rend,
+// ps5.Upscaler. General sections have entries with dots too (input's device1.1, config's
+// aica.Volume), but never one that starts with an option section's name.
+static bool optionSection(const std::string& name)
+{
+	static const char *const sections[] = { "config", "achievements", "audio", "input", "network", "omx", "validate", "ps5" };
+	for (const char *s : sections)
+		if (name == s)
+			return true;
+	return false;
+}
+
 // config::saveStr and the others (core/cfg/cfg.cpp): an entry of emu.cfg changed. Scope: the
 // game's own when the section is the loaded game's, or another game's (edited from the library,
-// no game loaded): a game's section names its entries "section.option" (Flycast's per-game
-// options, config.*, and PSFlyCast's ps5.*), which no general entry does. Otherwise general.
+// no game loaded): a section that is not an option section, whose entry is named
+// "<option section>.<option>" (optionSection). Otherwise general.
 // Settings::save writes every option: an entry it adds is one a new build brought, written with
 // the value it already had, and is not a change.
 void settingChanged(const std::string& section, const std::string& key, const std::string *before,
 		const std::string *after, bool batch)
 {
 	const bool loaded = !::settings.content.gameId.empty() && section == ::settings.content.gameId;
-	const bool own = loaded || (section != "config" && key.find('.') != std::string::npos);
+	const size_t dot = key.find('.');
+	const bool own = loaded || (!optionSection(section) && dot != std::string::npos && optionSection(key.substr(0, dot)));
 	const std::string& gameId = section;
 	if (key.empty())
 	{
