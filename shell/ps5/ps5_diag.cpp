@@ -183,6 +183,9 @@ pthread_cond_t ringEmpty = PTHREAD_COND_INITIALIZER;
 volatile bool writerUp;
 bool writerBusy;						// a chunk taken out, being written
 volatile bool crashing;					// the crash report writes to the file itself
+// Counted up as the crash report gets on (each write done): a thread that crashes meanwhile waits
+// while it moves (a slow share or USB drive), and gives up only when it stands still.
+std::atomic<unsigned> reportProgress{0};
 
 void ringPut(const char *text, size_t length)
 {
@@ -301,6 +304,8 @@ void writeAll(const char *text, size_t length)
 		ringPut(text, length);
 	else
 		writeFile(text, length);
+	if (crashing)
+		reportProgress.fetch_add(1, std::memory_order_relaxed);
 }
 
 // The crash report's: what the ring holds into the file before the report's own lines, unless
@@ -313,6 +318,7 @@ void drainForCrash()
 	{
 		const size_t n = std::min(ringLength, RING - ringHead);
 		writeFile(ring + ringHead, n);
+		reportProgress.fetch_add(1, std::memory_order_relaxed);
 		ringHead = (ringHead + n) % RING;
 		ringLength -= n;
 	}
@@ -417,6 +423,7 @@ void keepForCrash(const char *why)
 		if (k > 0)
 			(void)!write(fd, note, (size_t)k);
 		memWriteOut(fd);
+		reportProgress.fetch_add(1, std::memory_order_relaxed);
 		logFd = fd;
 		memoryMode = false;
 	}
@@ -446,7 +453,9 @@ void report(int signal, siginfo_t *info, void *contextPointer)
 	// One report: the first thread to crash writes it. Another that crashes meanwhile waits
 	// (the first ends the title); the same thread crashing again inside the report ends it now.
 	// The wait has an end: a report that blocks (its log on a USB drive or a share gone) would
-	// otherwise turn the crash into a hang; after 10 s the waiting thread ends the title.
+	// otherwise turn the crash into a hang. The waiting thread ends the title once the report has
+	// not got on for 10 s (reportProgress), or after 60 s in all: a report that is still being
+	// written to a slow share or drive is let finish.
 	{
 		static std::atomic<uintptr_t> owner{0};
 		const uintptr_t self = (uintptr_t)pthread_self();
@@ -459,8 +468,14 @@ void report(int signal, siginfo_t *info, void *contextPointer)
 				std::raise(signal);
 				return;
 			}
-			for (int waited = 0; waited < 10; waited++)
+			unsigned seen = reportProgress.load(std::memory_order_relaxed);
+			for (int waited = 0, still = 0; waited < 60 && still < 10; waited++)
+			{
 				sleep(1);
+				const unsigned now = reportProgress.load(std::memory_order_relaxed);
+				still = now == seen ? still + 1 : 0;
+				seen = now;
+			}
 			std::signal(signal, SIG_DFL);
 			std::raise(signal);
 			return;
@@ -529,6 +544,7 @@ void report(int signal, siginfo_t *info, void *contextPointer)
 	writeAll("=== end of crash report ===\n", 29);
 	if (logFd >= 0)
 		fsync(logFd);
+	reportProgress.fetch_add(1, std::memory_order_relaxed);
 
 	// What Flycast logged just before, if the thread that crashed is not
 	// holding the stream.

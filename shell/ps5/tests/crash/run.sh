@@ -15,6 +15,8 @@
 #   memory       the log kept in memory: the crash writes it to the file, the report after it
 #   terminate    an uncaught exception: its type and message, then the report of SIGABRT
 #   stuck        the report blocks for ever and a second thread faults: it waits 10 s, then ends it
+#   slow         the report writes slowly for 14 s and a second thread faults: it waits while the
+#                report gets on, so the report is whole
 # No case may allocate after its fault (status 42).
 #
 # Copyright 2026 Press5elect and the PSFlyCast contributors
@@ -97,6 +99,12 @@ check "memory: the report is whole" $([[ $ends == 1 ]]; echo $?)
 # A report that blocks (its log on a drive or a share gone): the second thread's wait ends.
 nested=hang where=late crash stuck 11 1
 check "stuck: the report is the first thread's" $(grep -q '^thread: first$' "$work/log/flycast-boot.log"; echo $?)
+
+# A report written slowly (a slow share or USB drive), longer than 10 s: the second thread waits
+# while it gets on, so the report is whole.
+crash slow 11 1
+check "slow: the report is the first thread's" $(grep -q '^thread: first$' "$work/log/flycast-boot.log"; echo $?)
+check "slow: the report is whole" $([[ $ends == 1 ]]; echo $?)
 
 # An exception nobody catches.
 crash terminate 6 1

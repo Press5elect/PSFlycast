@@ -12,6 +12,9 @@
 	  terminate    an exception nobody catches: its type in the log, then the report of SIGABRT
 	  stuck        the report blocks for ever (its last step, as a log on a drive gone would) and
 	               another thread faults meanwhile: that one ends the title after its wait, not a hang
+	  slow         the report's first 11 writes take 1.3 s each (a slow share or USB drive), and
+	               another thread faults meanwhile: it waits while the report gets on, so the
+	               report is whole (CRASH_TEST_NESTED=slow)
 
 	Every allocation is watched (malloc and the rest are replaced here, the C library's are behind
 	them): one made by a thread after it faulted ends the program with status 42, which run.sh
@@ -29,6 +32,7 @@
 #include <dlfcn.h>
 #include <pthread.h>
 #include <stdexcept>
+#include <sys/syscall.h>
 #include <unistd.h>
 
 // ---- allocations, watched
@@ -40,6 +44,8 @@ __thread bool faulted;
 // Taken by malloc for the in-malloc case: a handler that allocated would wait for it for ever.
 std::atomic<bool> mallocLock{false};
 std::atomic<bool> faultInMalloc{false};
+// The slow case: how many writes of the faulted thread are still to be slow.
+std::atomic<int> slowWrites{0};
 
 using MallocFn = void *(*)(size_t);
 using FreeFn = void (*)(void *);
@@ -110,6 +116,17 @@ void watched()
 
 extern "C"
 {
+// Every write (the crash report's too) passes here: in the slow case, a faulted thread's are slowed.
+ssize_t write(int fd, const void *data, size_t n)
+{
+	if (faulted && slowWrites.load() > 0)
+	{
+		slowWrites--;
+		usleep(1300000);
+	}
+	return syscall(SYS_write, fd, data, n);
+}
+
 void *malloc(size_t n)
 {
 	watched();
@@ -289,6 +306,16 @@ int main(int argc, char **argv)
 	{
 		// One thread's report blocks at its end (CRASH_TEST_NESTED=hang); this one faults a second
 		// later, and waits for it.
+		pthread_t t;
+		pthread_create(&t, nullptr, [](void *) -> void * { fault("first"); return nullptr; }, nullptr);
+		sleep(1);
+		fault("second");
+	}
+	else if (what == "slow")
+	{
+		// The first thread's report writes slowly for 14 s; this one faults a second later and
+		// waits for it all the same: the report gets on.
+		slowWrites = 11;
 		pthread_t t;
 		pthread_create(&t, nullptr, [](void *) -> void * { fault("first"); return nullptr; }, nullptr);
 		sleep(1);
