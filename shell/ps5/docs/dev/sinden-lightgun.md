@@ -364,7 +364,10 @@ beam's, as on a real screen, so the picture moved by it is where the game expect
 with a shift draws those few pixels over the border's inner edge on one side). The tracker is told the picture's shape and the border's fractions as drawn (`notePicture`)
 and is made again when they change. Not with the picture turned 90 degrees (`Rotate90`): no border,
 no aim (the 640 x 480 is turned then). With the setting off `ps5PictureBox` is
-`getWindowboxDimensions` as before. With HDR the white is the swapchain's 1.0.
+`getWindowboxDimensions` as before. With HDR the border is white at HDR's white level, not the highlights' peak: HDR's pass raises the
+picture's luminance above half to the peak, so 1.0 would be the brightest the TV shows; the border is
+cleared to the level that pass turns into the white level (`map::hdrBorderLevel`, its curve solved;
+8 bits a channel, so within a few per cent).
 
 **Where the aim falls.** The tracker gives -1 to 1 across and down the picture inside the border.
 Flycast's guns (the Dreamcast's maple light gun, the NAOMI's and the Atomiswave's) read an absolute

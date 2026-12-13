@@ -74,6 +74,22 @@ inline void moveInto(const Rect& from, const Rect& to, float& x, float& y)
 	y = (float)to.y + (y - (float)from.y) * (float)to.h / (float)from.h;
 }
 
+// The border's level in the picture's layer with HDR on, so that ps5_hdr.cpp's pass shows it at
+// the white level (`whiteNits`) rather than raised to the highlights' peak (`peakNits`), as it
+// raises the picture's 1.0. That pass: the luminance l = value^2.2; above KNEE 0.5 it is
+// multiplied up to l + (peak / white - 1) * t^2, t = (l - KNEE) / (1 - KNEE); this is the value
+// whose result is 1 (the quadratic solved). Without highlights (peak not above white) 1.
+inline float hdrBorderLevel(int whiteNits, int peakNits)
+{
+	const double white = std::max(1, whiteNits), knee = 0.5;
+	const double r = (double)peakNits / white;
+	if (!(r > 1.0))
+		return 1.f;
+	const double a = (r - 1.0) / ((1.0 - knee) * (1.0 - knee));
+	const double v = (-1.0 + std::sqrt(1.0 + 4.0 * a * (1.0 - knee))) / (2.0 * a);
+	return (float)std::pow(knee + v, 1.0 / 2.2);
+}
+
 // Where the gun points, in Flycast's light gun coordinates.
 struct Aim
 {

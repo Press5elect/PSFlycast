@@ -178,6 +178,31 @@ void moveIntoChecks()
 			"crosshair: the bottom right corner inside the border");
 }
 
+// ps5_hdr.cpp's pass on the picture's layer (white = 1), as its shader has it.
+double hdrShown(double value, int white, int peak)
+{
+	const double l = std::pow(value, 2.2);
+	double gain = 1.0;
+	if (peak > white && l > 0.5)
+	{
+		const double t = (std::min(l, 1.0) - 0.5) / 0.5;
+		gain = (l + ((double)peak / white - 1.0) * t * t) / l;
+	}
+	return l * gain;
+}
+
+void hdrChecks()
+{
+	check(map::hdrBorderLevel(203, 0) == 1.f && map::hdrBorderLevel(203, 203) == 1.f, "hdr border: 1 without highlights");
+	bool all = true;
+	for (int white : { 80, 203, 400 })
+		for (int peak : { 300, 1000, 4000 })
+			if (peak > white)
+				all = all && std::fabs(hdrShown(map::hdrBorderLevel(white, peak), white, peak) - 1.0) < 1e-4;
+	check(all, "hdr border: shown at the white level, not the peak");
+	check(hdrShown(1.0, 203, 1000) > 4.9, "hdr border: 1.0 would have been the peak");
+}
+
 void reloadShotChecks()
 {
 	map::ReloadShot r;
@@ -295,6 +320,7 @@ int main()
 	heldChecks();
 	reloadShotChecks();
 	moveIntoChecks();
+	hdrChecks();
 	wholeWay("4:3, the middle", false, 320, 240, false);
 	wholeWay("4:3, top left", false, 60, 50, false);
 	wholeWay("4:3, bottom right", false, 590, 430, false);

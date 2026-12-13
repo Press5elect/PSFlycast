@@ -1613,8 +1613,11 @@ void VulkanContext::DrawFrame(vk::ImageView imageView, const vk::Extent2D& exten
 	{
 		// The Sinden Lightgun's border: plain white just outside the picture, for its camera to find.
 		const int pw = (int)width - dx * 2, ph = (int)height - dy * 2, b = sindenBand;
+		// With HDR, the level its pass shows at the white level (1.0 would be the highlights' peak).
+		const float level = hdrFrame ? ps5::sinden::map::hdrBorderLevel(std::clamp((int)ps5::hdr::White, 80, 400),
+				std::clamp((int)ps5::hdr::Peak, 0, 4000)) : 1.f;
 		const vk::ClearAttachment white(vk::ImageAspectFlagBits::eColor, 0,
-				vk::ClearValue(vk::ClearColorValue(std::array<float, 4>{ 1.f, 1.f, 1.f, 1.f })));
+				vk::ClearValue(vk::ClearColorValue(std::array<float, 4>{ level, level, level, 1.f })));
 		const std::array<vk::ClearRect, 4> sides = {
 			vk::ClearRect(vk::Rect2D(vk::Offset2D(dx - b, dy - b), vk::Extent2D(pw + 2 * b, b)), 0, 1),
 			vk::ClearRect(vk::Rect2D(vk::Offset2D(dx - b, dy + ph), vk::Extent2D(pw + 2 * b, b)), 0, 1),
