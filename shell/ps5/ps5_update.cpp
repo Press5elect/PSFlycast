@@ -1288,7 +1288,9 @@ void makeRoom(uint64_t size)
 	if (!exists(keptDir()))
 		return;
 	const int64_t free = freeBytes(rootDir);
-	const uint64_t needed = size * 4 + (64ull << 20);
+	// The size is the release's word: one too large to multiply asks for all there is.
+	const uint64_t margin = 64ull << 20;
+	const uint64_t needed = size > (UINT64_MAX - margin) / 4 ? UINT64_MAX : size * 4 + margin;
 	if (free < 0 || (uint64_t)free >= needed)
 		return;
 	diag::mark("update: the kept version is removed to make room (%lld MB free, %llu MB wanted)",
@@ -1510,7 +1512,7 @@ void doGoBack()
 			why += ". It was removed";
 		}
 		refreshKept();
-		fail(why + ". Nothing of the title was changed");
+		fail(why);		// the dialog says that nothing of the title was changed
 		return;
 	}
 	const std::string work = workDir();
@@ -1548,7 +1550,7 @@ void doGoBack()
 	if (!writeWhole(work + "goback.txt", kept.name + "\n"))
 	{
 		removeTree(work);
-		fail("The title's folder cannot be written: " + std::string(strerror(errno)) + ". Nothing of the title was changed");
+		fail("The title's folder cannot be written: " + std::string(strerror(errno)));
 		return;
 	}
 	mkdir((work + "old").c_str(), 0777);
