@@ -9,7 +9,7 @@ which a release's source notice points to; this page is what a developer needs b
 | --- | --- | --- | --- |
 | Flycast | `upstream` = github.com/flyinghead/flycast, branch `dev` | `d025d77` | a merge commit (`Merge Flycast dev <rev> (<date>)`) |
 | PS5_Vulkan | `../PS5_Vulkan`, unmodified | `7f492b4` | README's checkout line |
-| PS5_Mesa | `../PS5_Mesa`, branch `psflycast-radv-27` made by the script | base `75238ae4db32` (PS5_Mesa main of 2026-11-17), gives `c9a92597421d` (tree `cb09c3343ae2`) | `shell/ps5/mesa/BASE`; `build-radv-psflycast.sh` (`EXPECTED=`) |
+| PS5_Mesa | `../PS5_Mesa`, branch `psflycast-radv-27` made by the script | base `75238ae4db32` (PS5_Mesa main of 2026-11-17), gives tree `cb09c3343ae2` (revision `c9a92597421d` with signed commits, `d2051d9f5571` without) | `shell/ps5/mesa/BASE`; `build-radv-psflycast.sh` (`EXPECTED_TREE=`) |
 | The driver patches | `shell/ps5/mesa/0001` to `0020`: PSSwanStation's `ps5/patches/PS5_Mesa` as they are | in this repository | the script requires the revision they give, and what the title relies on by subject and by commit |
 | Payload SDK fork | github.com/mihawk-99/PS5_PayloadSDK, its `platform/tools/setup-sdk.sh` | `3345cde` (SDK v0.45) | README's `sdk=` line |
 | libsmb2 | `../libsmb2` | `3284118` (master, 8 December 2026; the console's arc4random as its random source, `shell/ps5/smb/config.h`) | README's checkout line; `shell/ps5/ps5.cmake` lists its files by name |
@@ -32,13 +32,20 @@ moves in one commit with the README's Building lines and `release/components.jso
   the base, and 0008 is 0018 plus PS5 Mesa `f5610fe2709` in the base.
 - `build-radv-psflycast.sh` makes branch `psflycast-radv-27` of `../PS5_Mesa` from `BASE` with
   `git -c user.name=Claude -c user.email=noreply@anthropic.com am --committer-date-is-author-date`,
-  checks the result is `EXPECTED` (`c9a92597421d`, PSSwanStation's revision), the subjects and
+  checks the result is the base plus one commit per patch, with the tree `EXPECTED_TREE` (`cb09c3343ae2`;
+  the revision is PSSwanStation's `c9a92597421d` where `commit.gpgsign` signs the commits, as in
+  the agents' machines, and `d2051d9f5571` where it does not: the same source), the subjects and
   PS5 Mesa commits the title relies on, and builds it with PS5_Vulkan's `tools/build-radv.sh`.
   `PSFLYCAST_RADV_REMAKE=1` makes the branch again. A full build is 679 steps.
   `CRUX2_MESA_PATCHES` is not read any more.
-- When PSSwanStation moves its driver, its folder is copied in again and `EXPECTED` follows. A patch
+- The two largest patches (0008, 61 MB, and 0019, 11 MB) are kept as `.patch.xz` (27 MB and
+  1.2 MB) to stay under GitHub's 50 MB warning; unpacked they are PSSwanStation's bytes. The script
+  unpacks them to a temporary folder and gives `git am` every patch as a file (the same patches as
+  one stream give other commits).
+- When PSSwanStation moves its driver, its folder is copied in again (the large ones compressed with
+  `xz -9e -T1`) and `EXPECTED_TREE` follows. A patch
   only PSFlyCast needs goes after them as the next `shell/ps5/mesa/00NN` (`git format-patch`), and
-  `EXPECTED` becomes the revision the set then gives. A patch from PS5_Mesa's own history keeps
+  `EXPECTED_TREE` becomes the tree the set then gives. A patch from PS5_Mesa's own history keeps
   its author; one written here needs Mesa's `Generated-by: LLM` trailer.
 - `RADV_PS5_STREAM_ZERO` (0015) and `RADV_PS5_TOP_DOWN` (0017) are off unless set; the title sets
   neither. 0016's `wsi_videoout_take_wait_stats(uint64_t *values, int count)` gives and resets the

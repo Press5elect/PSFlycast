@@ -161,7 +161,9 @@ Move Management does not receive it yet (its PROTOCOL.md).
   buffer's memory kept until the GPU is done, and a failed allocation waits for the GPU and tries
   again, with no time limit) replaces Crux2's 0007 and the waiting half of 0024 (shell/ps5/mesa 0008
   before, which gave up after 2 s); 0024's other half, what the GPU is done with given back before
-  a buffer is made, is kept (shell/ps5/mesa/0018).
+  a buffer is made, is kept (shell/ps5/mesa/0018). With no time limit, an allocation while the
+  GPU is hung waits for good with no line in the log, where the old driver failed it after 2 s:
+  a boot log that stops in the middle of a game with no crash report may be this.
 - The one-way memory card backup became the two-way sync (v1.3.9), in the same share folder and
   behind the same setting (`MemoryCardBackup`).
 - HDR is declared in `param.json` (attribute `0x20000000`): VideoOut refuses HDR10 buffers

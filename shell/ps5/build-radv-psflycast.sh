@@ -11,7 +11,8 @@
 # The driver is PS5 Mesa (github.com/mihawk-99/PS5_Mesa) at the revision shell/ps5/mesa/BASE
 # names (75238ae4db32, PS5_Mesa main of 2026-11-17) with every patch of shell/ps5/mesa, in
 # order, applied with `git am --committer-date-is-author-date` as Claude <noreply@anthropic.com>,
-# so that the branch is the very revision EXPECTED below. The patches are PSSwanStation's
+# so that the branch's source is the very tree EXPECTED_TREE below (its revision is c9a92597421d
+# where the commits are signed as here, d2051d9f5571 where they are not; the source is the same). The patches are PSSwanStation's
 # ps5/patches/PS5_Mesa as they are (github.com/Press5elect/PSSwanStation, by Press5elect), the
 # driver PSSwanStation builds (c9a92597421d):
 #   0001-0010  Crux2's ps5/patches/mesa-27 0001-0004, 0009-0014 (Crux2 by Press5elect; two from
@@ -39,8 +40,8 @@
 # miss; 0f86253f674, the mesh scratch ring at 128 MiB) and f5610fe2709 (a freed buffer's memory
 # kept until the GPU has run what was submitted before, and an allocation that fails waits for it
 # and tries again) are in the base; the script checks that they are.
-# A patch only PSFlyCast needs goes after them as the next shell/ps5/mesa/00NN, and EXPECTED
-# becomes the revision the set then gives.
+# A patch only PSFlyCast needs goes after them as the next shell/ps5/mesa/00NN, and EXPECTED_TREE
+# becomes the tree the set then gives.
 #
 # Everything it applies is in this repository, so the driver's source is PS5_Mesa at the base
 # and this repository at its tag. The result is branch psflycast-radv-27 of ../PS5_Mesa.
@@ -51,7 +52,7 @@
 # link when it is there. PS5_Vulkan's own release archive (.deps/native/radv-release) is put
 # back as it was.
 #
-# With the branch already there at EXPECTED it is built as it is; PSFLYCAST_RADV_REMAKE=1 (or no
+# With the branch already there with EXPECTED_TREE it is built as it is; PSFLYCAST_RADV_REMAKE=1 (or no
 # branch yet) makes it again from the base.
 #
 # Environment: PS5_VULKAN_DIR and PS5_MESA_FORK name other places; JOBS is passed on to the
@@ -62,13 +63,22 @@ vulkan=$(cd -- "${PS5_VULKAN_DIR:-$src/../PS5_Vulkan}" && pwd)
 mesa=$(cd -- "${PS5_MESA_FORK:-$src/../PS5_Mesa}" && pwd)
 own="$src/shell/ps5/mesa"
 pin=$(<"$own/BASE")
-EXPECTED=c9a92597421d43b83483a1b840a276f152b19f7e
+EXPECTED_TREE=cb09c3343ae203d9e77c809088c61c9b0e56b9b8
 branch=psflycast-radv-27
-who=(-c user.name=Claude -c user.email=noreply@anthropic.com)
+# Settings of the user's own that would change how the patches are read are left out. Whether
+# the commits are signed (commit.gpgsign) changes the revision but not the tree, so the tree is
+# what is checked below.
+who=(-c user.name=Claude -c user.email=noreply@anthropic.com -c am.messageid=false -c am.keepcr=false
+	-c am.threeWay=false)
+# The patches in order; the two largest are kept compressed (.patch.xz) to stay under GitHub's
+# 50 MB warning: each is the same bytes as PSSwanStation's once unpacked. git am is given them as
+# files (read from one stream, they give other commits).
+patches=("$own"/0*.patch "$own"/0*.patch.xz)
+mapfile -t patches < <(printf '%s\n' "${patches[@]}" | grep -v '\*' | sort)
 
 [[ -n ${CRUX2_MESA_PATCHES:-} ]] &&
 	echo "build-radv-psflycast: CRUX2_MESA_PATCHES is not read any more (the patches are in shell/ps5/mesa)" >&2
-[[ $pin =~ ^[0-9a-f]{40}$ ]] && compgen -G "$own/*.patch" > /dev/null ||
+[[ $pin =~ ^[0-9a-f]{40}$ ]] && (( ${#patches[@]} > 0 )) ||
 	{ echo "build-radv-psflycast: no base revision or no patches in $own" >&2; exit 1; }
 
 # The branch is made in the fork's working tree: that must hold no change of its own.
@@ -78,29 +88,43 @@ if [[ -n $(git -C "$mesa" status --porcelain --untracked-files=no) ]]; then
 fi
 
 make_branch() {
-	echo "==> PS5 Mesa ${pin:0:12} with $(ls "$own"/*.patch | wc -l) patches from shell/ps5/mesa"
+	echo "==> PS5 Mesa ${pin:0:12} with ${#patches[@]} patches from shell/ps5/mesa"
 	git -C "$mesa" cat-file -e "$pin^{commit}" 2>/dev/null || git -C "$mesa" fetch --quiet origin
 	git -C "$mesa" checkout --quiet -B "$branch" "$pin"
-	if ! git -C "$mesa" "${who[@]}" am --quiet --whitespace=nowarn --committer-date-is-author-date "$own"/*.patch; then
+	local unpacked p
+	unpacked=$(mktemp -d)
+	local files=()
+	for p in "${patches[@]}"; do
+		case $p in
+			*.xz) xz -dc -- "$p" > "$unpacked/$(basename "${p%.xz}")"; files+=("$unpacked/$(basename "${p%.xz}")") ;;
+			*) files+=("$p") ;;
+		esac
+	done
+	if ! git -C "$mesa" "${who[@]}" am --quiet --whitespace=nowarn --committer-date-is-author-date "${files[@]}"; then
+		rm -rf -- "$unpacked"
 		git -C "$mesa" am --abort || true
 		echo "build-radv-psflycast: a patch of shell/ps5/mesa did not apply on ${pin:0:12}" >&2
 		exit 1
 	fi
+	rm -rf -- "$unpacked"
 }
 
 if [[ ${PSFLYCAST_RADV_REMAKE:-0} == 1 ]] || ! git -C "$mesa" rev-parse --verify --quiet "refs/heads/$branch" > /dev/null; then
 	make_branch
 fi
 
-# The branch must be the base plus exactly these patches: the revision they give.
-if [[ $(git -C "$mesa" rev-parse "$branch") != "$EXPECTED" ]]; then
-	echo "build-radv-psflycast: $branch is at $(git -C "$mesa" rev-parse --short=12 "$branch"), not ${EXPECTED:0:12}" >&2
+# The branch must be the base plus exactly these patches: the tree they give, one commit each.
+if [[ $(git -C "$mesa" rev-parse "$branch^{tree}") != "$EXPECTED_TREE" ||
+	$(git -C "$mesa" rev-list --count "$pin..$branch") != "${#patches[@]}" ]] ||
+	! git -C "$mesa" merge-base --is-ancestor "$pin" "$branch"; then
+	echo "build-radv-psflycast: $branch (tree $(git -C "$mesa" rev-parse --short=12 "$branch^{tree}")) is not the base" \
+		"plus the ${#patches[@]} patches (tree ${EXPECTED_TREE:0:12})" >&2
 	echo "  (PSFLYCAST_RADV_REMAKE=1 makes it again from shell/ps5/mesa)" >&2
 	exit 1
 fi
 # What PSFlyCast relies on, by subject (the patches) and by commit (PS5 Mesa's own, in the base):
 # its display changes, the run-time variable refresh, HDR10, the queue depth, the GPU waits, the
-# acquire wait statistics and the buffer-memory fixes. A new EXPECTED must still hold them.
+# acquire wait statistics and the buffer-memory fixes. A new EXPECTED_TREE must still hold them.
 subjects=$(git -C "$mesa" log --format=%s "$pin..$branch")
 for wanted in "119.88 Hz on a VRR display" "leave its fixed rate" "variable refresh found while the title runs" \
 	"HDR10 framebuffers on request" "0011-wsi-videoout-a-title-sets-how-far-it-may-run-ahead" "spin and sleep chosen at run time" \
@@ -152,6 +176,6 @@ mv "$native/radv-release" "$native/radv-psflycast"
 	echo "PSFlyCast: PS5 Mesa $pin, branch $branch at $revision (tree $(git -C "$mesa" rev-parse "$branch^{tree}")),"
 	echo "with the patches of PSFlyCast's shell/ps5/mesa (PSSwanStation's ps5/patches/PS5_Mesa), applied with"
 	echo "git am --committer-date-is-author-date:"
-	for patch in "$own"/*.patch; do echo "  $(basename "$patch")"; done
+	for patch in "${patches[@]}"; do echo "  $(basename "$patch")"; done
 } >> "$native/radv-psflycast/PROVENANCE.txt"
 echo "==> $native/radv-psflycast (Mesa $branch ${revision:0:11}); shell/ps5/build.sh links it"
