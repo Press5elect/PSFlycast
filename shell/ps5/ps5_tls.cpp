@@ -525,6 +525,9 @@ public:
 		return rawRead(data, length, why);
 	}
 
+	// Whether a reset of the connection is the end of the answer (one that runs to the close).
+	void resetEnds(bool ends) { m_resetEnds = ends; }
+
 	// A line ending in CRLF (without it), for headers and chunk sizes.
 	bool readLine(std::string& line, std::string& why)
 	{
@@ -589,6 +592,10 @@ private:
 			}
 			if (n == ConnectionReset)
 			{
+				// An answer that runs to the close, part of it read: a server that resets rather
+				// than closes has ended it (as a close without TLS's goodbye is taken above).
+				if (m_resetEnds)
+					return 0;
 				why = "the server broke the connection off";
 				return -1;
 			}
@@ -616,7 +623,7 @@ private:
 	}
 
 	int m_fd = -1;
-	bool m_secure = false, m_sslMade = false;
+	bool m_secure = false, m_sslMade = false, m_resetEnds = false;
 	mbedtls_ssl_context m_ssl;
 	Clock::time_point m_deadline;
 	unsigned char m_buffer[16384];
@@ -857,8 +864,12 @@ int request(const char *startMethod, const std::string& start, const std::vector
 			return status;
 		}
 		uint64_t left = length >= 0 ? (uint64_t)length : UINT64_MAX;
+		bool some = false;
 		while (left > 0)
 		{
+			// Neither a length nor chunks: the close ends it, and so does a reset once some of
+			// the body came (a server that resets as it closes). With a length, a reset is an error.
+			connection.resetEnds(length < 0 && some);
 			const int n = connection.read(block, (size_t)std::min<uint64_t>(left, sizeof(block)), why);
 			if (n < 0)
 				return -1;
@@ -872,6 +883,7 @@ int request(const char *startMethod, const std::string& start, const std::vector
 				break;
 			}
 			left -= (uint64_t)n;
+			some = true;
 			if (!body(status, block, (size_t)n))
 				return status;
 		}

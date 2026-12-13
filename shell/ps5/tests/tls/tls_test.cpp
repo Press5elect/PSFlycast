@@ -187,8 +187,17 @@ int main(int argc, char **argv)
 	// Broken answers fail, with nothing given as a body.
 	refused("bad chunk size", ask(tls + "/bad-chunk"), "chunk's size");
 	refused("negative chunk size", ask(tls + "/bad-chunk-sign"), "chunk's size");
-	refused("connection reset in a close-delimited body", ask(tls + "/reset"), "broke the connection off");
-	refused("connection reset (plain)", ask(plain + "/reset"), "broke the connection off");
+	// A reset: the end of an answer that runs to the close once some of it came; an error with a
+	// length, with chunks, or before any of the body.
+	ok("connection reset ends a close-delimited body", ask(tls + "/reset"), "partial");
+	ok("connection reset ends a close-delimited body (plain)", ask(plain + "/reset"), "partial");
+	for (const std::string& base : { tls, plain })
+	{
+		const std::string on = base == tls ? " (TLS)" : " (plain)";
+		refused("connection reset within a Content-Length" + on, ask(base + "/reset-length"), "broke the connection off");
+		refused("connection reset within chunks" + on, ask(base + "/reset-chunked"), "broke the connection off");
+		refused("connection reset before any body" + on, ask(base + "/reset-no-body"), "broke the connection off");
+	}
 	refused("Content-Length longer than the body", ask(tls + "/short"), "ended early");
 	refused("Content-Length not a number", ask(tls + "/bad-length"), "length could not be read");
 	refused("Content-Length negative", ask(tls + "/bad-length-neg"), "length could not be read");
