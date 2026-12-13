@@ -1246,8 +1246,9 @@ int get(const std::string& url, std::vector<u8>& content, const Headers *reqHead
 
 // The achievements that could not be sent. An unlock or a leaderboard entry
 // made while the server cannot be reached is kept in data/achievements-unsent.txt
-// (one request a line: address, content type, form; "tries=N" and a tab before
-// them once N sends of it failed) if the title closes before
+// (one request a line: address, content type, form; "tries=N,first=T" and a tab before
+// them once N sends of it failed, the first at T, in seconds since 1970; a line an earlier build
+// wrote has "tries=N" alone) if the title closes before
 // the client sent it, and sent when the server next answers. The server takes
 // an unlock it already has without harm. The file has the sign-in key in it
 // (the forms carry it), and is for the title alone.
@@ -1307,16 +1308,22 @@ void unsentWrite(const std::vector<std::string>& lines)
 		unlink(part.c_str());
 }
 
-// A line's request, without its count of failed sends (`tries`, 0 when it has none).
-std::string unsentEntry(const std::string& line, int *tries = nullptr)
+// A line's request, without its count of failed sends (`tries`, 0 when it has none) and the
+// time of the first (`first`, 0 when not known: none, or a line of an earlier build).
+std::string unsentEntry(const std::string& line, int *tries = nullptr, int64_t *first = nullptr)
 {
 	if (tries != nullptr)
 		*tries = 0;
+	if (first != nullptr)
+		*first = 0;
 	const size_t tab = line.find('\t');
 	if (line.rfind("tries=", 0) != 0 || tab == std::string::npos)
 		return line;
 	if (tries != nullptr)
 		*tries = atoi(line.c_str() + 6);
+	const size_t at = line.find(",first=");
+	if (first != nullptr && at != std::string::npos && at < tab)
+		*first = strtoll(line.c_str() + at + 7, nullptr, 10);
 	return line.substr(tab + 1);
 }
 
@@ -1341,10 +1348,13 @@ void unsentKeep(const std::string& url, const std::string& contentType, const st
 // that did not answer (5xx, no answer) has them sent again later. This runs inside a send of
 // the achievements' thread, which waits meanwhile (later unlocks, a game's end): a pass sends
 // at most UnsentPerPass, for about UnsentPassSeconds, and ends at the first that fails. One that
-// failed UnsentMostTries times is given up.
+// failed UnsentMostTries times and UnsentMostDays since its first failure is given up: a pass
+// runs after every answer of the server, so in an outage of part of it the tries alone would
+// run out within the hour, and a real unlock would be lost.
 constexpr int UnsentPerPass = 10;
 constexpr int64_t UnsentPassSeconds = 30;
 constexpr int UnsentMostTries = 20;
+constexpr int64_t UnsentMostDays = 7;
 
 void unsentSend(int (*send)(const std::string&, const char *, const char *, std::vector<u8>&))
 {
@@ -1362,7 +1372,8 @@ void unsentSend(int (*send)(const std::string&, const char *, const char *, std:
 	for (const std::string& line : lines)
 	{
 		int tries;
-		const std::string entry = unsentEntry(line, &tries);
+		int64_t first;
+		const std::string entry = unsentEntry(line, &tries, &first);
 		const size_t a = entry.find('\t');
 		const size_t b = a == std::string::npos ? a : entry.find('\t', a + 1);
 		if (b == std::string::npos)
@@ -1383,8 +1394,9 @@ void unsentSend(int (*send)(const std::string&, const char *, const char *, std:
 			refused++;
 			ps5::diag::mark("achievements: a kept request was refused (%d); it is not sent again", status);
 		}
-		else if (tries + 1 >= UnsentMostTries)
-			ps5::diag::mark("achievements: a kept request failed %d times (%d); it is not sent again", tries + 1, status);
+		else if (tries + 1 >= UnsentMostTries && first > 0 && (int64_t)time(nullptr) - first >= UnsentMostDays * 86400)
+			ps5::diag::mark("achievements: a kept request failed %d times in %d days (%d); it is not sent again", tries + 1,
+					(int)(((int64_t)time(nullptr) - first) / 86400), status);
 		else
 		{
 			// Not answered: the rest wait for another time.
@@ -1401,10 +1413,16 @@ void unsentSend(int (*send)(const std::string&, const char *, const char *, std:
 		for (const std::string& line : unsentRead())
 		{
 			int tries;
-			const std::string entry = unsentEntry(line, &tries);
+			int64_t first;
+			const std::string entry = unsentEntry(line, &tries, &first);
 			if (std::find(done.begin(), done.end(), entry) != done.end())
 				continue;
-			now.push_back(entry == failed ? "tries=" + std::to_string(tries + 1) + "\t" + entry : line);
+			// The first failure's time: kept, or now (the first, or a line of an earlier build).
+			if (entry == failed)
+				now.push_back("tries=" + std::to_string(tries + 1) + ",first=" + std::to_string(first > 0 ? first : (int64_t)time(nullptr))
+						+ "\t" + entry);
+			else
+				now.push_back(line);
 		}
 		unsentWrite(now);
 	}
