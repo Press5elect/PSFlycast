@@ -45,6 +45,7 @@ void pretend(const std::string& version, int build);
 void setFree(int64_t bytes);
 void cutBefore(int n);
 bool wasCutShort();
+void failCopiesTo(const std::vector<std::string>& parts);
 bool idle();
 bool updatedThisStart();
 void reset();
@@ -727,6 +728,42 @@ void testGoBackCut()
 	scene = "going back recoveries cut";
 	CHECK(recoveries >= 10);
 	printf("  the recovery of a going back cut at each of its %d changes, then started\n", recoveries);
+
+	// The recovery of a going back cut short, its copies back to .previous failing (the drive
+	// full): each kept file is moved back instead, never renamed over; the kept build stays whole.
+	int failedCopies = 0;
+	for (int n = 1; n < 200; n++)
+	{
+		scene = "going back cut before change " + std::to_string(n) + ", its recovery's copies failing";
+		updatedOnce();
+		up::test::cutBefore(n);
+		up::goBack();
+		waitIdle();
+		const bool wasCut = up::test::wasCutShort();
+		up::test::cutBefore(0);
+		if (!wasCut)
+			break;
+		const Release *next = running();
+		up::test::failCopiesTo({ ".previous/files/" });
+		start();
+		up::test::failCopiesTo({});
+		CHECK(!exists(root + "update"));
+		if (next == &v100)
+			CHECK(titleIs(v100));
+		else
+		{
+			failedCopies++;
+			CHECK(titleIs(v110));
+			CHECK(up::status().previous == "v1.0.0 (build 10)");
+			up::goBack();
+			waitIdle();
+			CHECK(up::status().phase == Phase::Installed);
+			start();
+			CHECK(titleIs(v100));
+		}
+	}
+	scene = "going back recoveries, copies failing";
+	CHECK(failedCopies >= 10);
 }
 
 void testRefused()
@@ -833,6 +870,34 @@ void testGoBackRefusedHalfWay()
 	CHECK(readFile(root + "README.md") == v110.files.at("README.md"));
 	CHECK(readFile(root + "extra/new.txt") == v110.files.at("extra/new.txt"));
 	CHECK(now.previous == "v1.0.0 (build 10)");
+	removeTree(root + "sce_sys/param.json");
+	writeFile(root + "sce_sys/param.json", v110.files.at("sce_sys/param.json"));
+	up::goBack();
+	waitIdle();
+	CHECK(up::status().phase == Phase::Installed);
+	start();
+	CHECK(titleIs(v100));
+
+	// The same, and the kept files' copies back to .previous fail as well (the drive full): each
+	// is moved back instead, so the kept build is whole and can still be gone back to.
+	scene = "going back refused half way, the copies back failing";
+	updatedOnce();
+	unlink((root + "sce_sys/param.json").c_str());
+	writeFile(root + "sce_sys/param.json/in-the-way", "x");
+	up::test::failCopiesTo({ ".previous/files/" });
+	up::goBack();
+	waitIdle();
+	up::test::failCopiesTo({});
+	{
+		const up::Status failed = up::status();
+		CHECK(failed.phase == Phase::Failed);
+		CHECK(failed.restored);
+		CHECK(failed.previous == "v1.0.0 (build 10)");
+	}
+	CHECK(!exists(root + "update"));
+	CHECK(readFile(root + "eboot.bin") == v110.files.at("eboot.bin"));
+	CHECK(readFile(root + "README.md") == v110.files.at("README.md"));
+	CHECK(marked("moved back instead"));
 	removeTree(root + "sce_sys/param.json");
 	writeFile(root + "sce_sys/param.json", v110.files.at("sce_sys/param.json"));
 	up::goBack();

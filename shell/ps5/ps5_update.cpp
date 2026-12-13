@@ -494,6 +494,8 @@ int testBuildNumber = 0;
 int64_t testFree = -2;
 int cutAt = 0, changes = 0;
 bool wasCut = false;
+// Copies whose destination has one of these in its path fail as on a full drive.
+std::vector<std::string> failCopies;
 bool cut()
 {
 	if (cutAt > 0 && ++changes >= cutAt)
@@ -542,8 +544,10 @@ int restoreFrom(const std::string& old, const std::string& root, const std::stri
 		{
 			// A going back's: the title's file is the kept build's when it is no longer in kept/.
 			// It goes back there as a copy, and this version's is then renamed over it, so that the
-			// title never lacks the file (libkernel gives a title no link()). Should it not go back
-			// there, this version's is still put over it (the title whole comes first; the kept
+			// title never lacks the file (libkernel gives a title no link()). Should the copy fail
+			// (the drive full, a read error), the file itself is moved back there first, as before
+			// the copy was made: the kept build's only copy is never renamed over. Should neither
+			// work, this version's is still put over it (the title whole comes first; the kept
 			// build is then incomplete, and not offered).
 			if (!kept.empty() && exists(root + file) && !exists(kept + file))
 			{
@@ -551,8 +555,13 @@ int restoreFrom(const std::string& old, const std::string& root, const std::stri
 					return count;
 				makeFoldersFor(kept, file);
 				if (!copyFile(root + file, kept + file))
-					diag::mark("update: %s: returning the kept build's to .previous failed: %s (errno %d)", file.c_str(),
-							strerror(errno), errno);
+				{
+					diag::mark("update: %s: copying the kept build's back to .previous failed: %s (errno %d); moved back instead",
+							file.c_str(), strerror(errno), errno);
+					if (rename((root + file).c_str(), (kept + file).c_str()) != 0)
+						diag::mark("update: %s: returning the kept build's to .previous failed: %s (errno %d)", file.c_str(),
+								strerror(errno), errno);
+				}
 			}
 			if (cut())
 				return count;
@@ -730,6 +739,14 @@ bool appendLine(const std::string& path, const std::string& line)
 // may stay after a sudden stop; restoreFrom leaves it out).
 bool copyFile(const std::string& from, const std::string& to)
 {
+#ifdef PS5_UPDATE_TEST
+	for (const std::string& part : failCopies)
+		if (to.find(part) != std::string::npos)
+		{
+			errno = ENOSPC;
+			return false;
+		}
+#endif
 	struct stat st;
 	if (stat(from.c_str(), &st) != 0)
 		return false;
@@ -921,10 +938,16 @@ bool swapIn(const std::string& root, const std::string& staging, const std::stri
 		if (it->removed || it->hadOld)
 		{
 			// A going back's file goes back to where it was kept, as a copy, before this version's
-			// is renamed over it (should that fail, the copy is still put over it: the title whole
-			// comes first).
+			// is renamed over it. Should the copy fail, the file itself is moved back there first
+			// (its only copy is never renamed over); should that fail too, this version's is still
+			// put over it: the title whole comes first.
 			if (returnStaged && !it->removed && !copyFile(target, staging + it->file))
-				diag::mark("update: %s: returning the kept one failed: %s (errno %d)", it->file.c_str(), strerror(errno), errno);
+			{
+				diag::mark("update: %s: copying the kept one back failed: %s (errno %d); moved back instead", it->file.c_str(),
+						strerror(errno), errno);
+				if (rename(target.c_str(), (staging + it->file).c_str()) != 0)
+					diag::mark("update: %s: returning the kept one failed: %s (errno %d)", it->file.c_str(), strerror(errno), errno);
+			}
 			// The copy over the new one, in one step.
 			if (rename((old + it->file).c_str(), target.c_str()) != 0)
 			{
@@ -1868,6 +1891,8 @@ void cutBefore(int n)
 	wasCut = false;
 }
 bool wasCutShort() { return wasCut; }
+// Copies to a path with one of `parts` in it fail (ENOSPC); {}: none.
+void failCopiesTo(const std::vector<std::string>& parts) { failCopies = parts; }
 bool idle() { return !busy.load(); }
 bool updatedThisStart() { return justUpdated; }
 // As at a new start of the title: nothing known yet. Only while idle().
