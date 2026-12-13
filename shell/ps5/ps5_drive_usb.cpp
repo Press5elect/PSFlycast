@@ -35,6 +35,7 @@
 */
 #include "ps5_drive.h"
 #include "ps5_diag.h"
+#include "ps5_sinden.h"
 
 #include <algorithm>
 #include <cstdarg>
@@ -1009,6 +1010,12 @@ void look(const std::string& node, const std::vector<Attached>& attached, size_t
 	f = Found();
 	f.node = node;
 	sscanf(node.c_str(), "ugen%d.%d", &f.bus, &f.addr);
+	// The Sinden Lightgun's thread has this device (the gun, or its camera): not opened.
+	if (sinden::ownsNode(f.bus, f.addr))
+	{
+		f.why = "the Sinden Lightgun's";
+		return;
+	}
 	const int fd = ::open(("/dev/" + node).c_str(), O_RDWR);
 	if (fd < 0)
 	{
@@ -1027,6 +1034,12 @@ void look(const std::string& node, const std::vector<Attached>& attached, size_t
 	}
 	f.vid = UGETW(dd.idVendor);
 	f.pid = UGETW(dd.idProduct);
+	if (sinden::claims(f.vid, f.pid))
+	{
+		f.why = "the Sinden Lightgun's";
+		::close(fd);
+		return;
+	}
 	f.maker = getString(fd, dd.iManufacturer);
 	f.product = getString(fd, dd.iProduct);
 	std::vector<uint8_t> configuration;
@@ -1176,6 +1189,10 @@ void reportPorts(const std::vector<std::string>& nodes)
 	std::map<std::string, std::string> atPort;		// "bus:port" -> node
 	for (const std::string& node : nodes)
 	{
+		int nodeBus = -1, nodeAddr = -1;
+		sscanf(node.c_str(), "ugen%d.%d", &nodeBus, &nodeAddr);
+		if (sinden::ownsNode(nodeBus, nodeAddr))
+			continue;
 		const int fd = ::open(("/dev/" + node).c_str(), O_RDWR);
 		if (fd < 0)
 			continue;
@@ -1194,6 +1211,8 @@ void reportPorts(const std::vector<std::string>& nodes)
 	{
 		int bus = -1, addr = -1;
 		sscanf(node.c_str(), "ugen%d.%d", &bus, &addr);
+		if (sinden::ownsNode(bus, addr))
+			continue;
 		// Hubs: the root hub (address 1) and any device of class 9.
 		bool hub = addr == 1;
 		int fd = -1;

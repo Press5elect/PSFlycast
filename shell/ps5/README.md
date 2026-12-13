@@ -1165,7 +1165,7 @@ What is in this build, and whose it is:
 | The title's start-up, link layout and `libc.prx`; the platform layer (heap, guest memory, the libc functions a title lacks) | Mihawk-99's fork of the payload SDK; [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk) by John Törnblom and contributors | GPL-3.0-or-later |
 | USB drive access (`sandbox-elevator.elf` and its client) | The sandbox-elevation example of ps5-native-app-boilerplate, by BlackBearReloaded | GPL-3.0 |
 | Network shares | [libsmb2](https://github.com/sahlberg/libsmb2), by Ronnie Sahlberg | LGPL-2.1 |
-| Game videos | [FFmpeg](https://ffmpeg.org) n9.0.3 (libavformat, libavcodec, libavutil; H.264, AAC and MP3 decoding only), built from its source by `shell/ps5/tools/build-ffmpeg.sh` | LGPL-2.1-or-later |
+| Game videos, the Sinden Lightgun's camera | [FFmpeg](https://ffmpeg.org) n9.0.3 (libavformat, libavcodec, libavutil; H.264, AAC, MP3 and MJPEG decoding only), built from its source by `shell/ps5/tools/build-ffmpeg.sh` | LGPL-2.1-or-later |
 | RAR archives (`shell/ps5/third_party/unarr`) | [libunarr](https://github.com/selmf/unarr), by the unarr project, unmodified (RAR reader only) | LGPL-3.0 |
 | Frame generation, second way: AMD FSR3's optical flow (`shell/ps5/third_party/ps5-framegen`) | [ps5-framegen](https://github.com/Swordpdf/ps5-framegen) by swordpdf, unmodified, with AMD's FidelityFX SDK 2.3.0 shaders | GPL-3.0-or-later; AMD's shaders MIT |
 | Frame generation, third way: MihawkGen (`shell/ps5/third_party/mihawkgen`) | [PS5_MihawkGen](https://github.com/mihawk-99/PS5_MihawkGen) by Mihawk, unmodified, with its trained network | GPL-3.0-or-later |

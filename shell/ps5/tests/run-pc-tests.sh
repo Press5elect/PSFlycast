@@ -16,6 +16,9 @@
 #   smb       SMB shares (ps5_smb.cpp, libsmb2) against a real Samba, ASan and UBSan; needs
 #             libsmb2 (LIBSMB2_DIR, or ../libsmb2), and smbd with root or sudo for the share's part
 #   crash     the crash report (ps5_diag.cpp): 8 threads at once, faults inside it, no allocation
+#   sinden-usb  the Sinden Lightgun's USB (ps5_sinden_usb.cpp, ps5_sinden.cpp against a simulated
+#             gun, ASan, UBSan and TSan); its MJPEG decoder needs FFmpeg's source (FFMPEG_DIR, or
+#             ../deps-src/ffmpeg-n9.0.3) and the PC's ffmpeg, else that part says NOT RUN
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 work=${1:-$here/../../../build-pc-tests}
@@ -39,6 +42,7 @@ run hdr bash "$here/hdr/run.sh" "$work/hdr"
 run tls bash "$here/tls/run.sh" "$work/tls"
 run smb bash "$here/smb/run.sh" "$work/smb"
 run crash bash "$here/crash/run.sh" "$work/crash"
+run sinden-usb bash "$here/sinden-usb/run.sh" "$work/sinden-usb"
 if ((${#failed[@]})); then
 	echo "FAILED: ${failed[*]}"
 	exit 1

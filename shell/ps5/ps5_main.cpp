@@ -38,6 +38,7 @@
 #include "ps5_rewind.h"
 #include "ps5_timing.h"
 #include "ps5_thread_layout.h"
+#include "ps5_sinden.h"
 #include "bigpicture.h"
 #include "cfg/option.h"
 #include <ps5platform/heap.h>
@@ -895,6 +896,9 @@ int main(int argc, char *argv[])
 		if (!ps5::elevated)
 			ps5::diag::notify("PSFlyCast: USB drives need elfldr running (port 9021). Continuing without them.");
 	}
+	// The Sinden Lightgun's thread (ps5_sinden.h), before the disc drive's watcher, which then
+	// leaves the gun's USB devices alone: data/sinden.txt asks for it (a test).
+	ps5::sinden::startIfAsked();
 	ps5::disc::start();
 	ps5::smb::loadConfig();
 	// A folder on a network share is listed through the share's own storage (ps5_smb.cpp).
@@ -1199,6 +1203,8 @@ int main(int argc, char *argv[])
 		ps5::diag::mark("main loop: unknown exception");
 	}
 	ps5::diag::mark("main loop ended");
+	// The gun's camera gives its bandwidth back and its interfaces are let go.
+	ps5::sinden::stop();
 	// A game still running when the title is closed: its time played.
 	ps5::library::flush();
 	// Closing does not wait for the achievements' pictures still to come.

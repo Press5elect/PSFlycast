@@ -17,6 +17,18 @@ Builds 94 to 101 (v1.3.5 to v1.3.9) have not been run on a console. What each ne
 | 118 | the bug hunt's fixes: an update's install (each file replaced in one step, the marker with the build it came from: only seen on the PC); the disc swap from the quick menu with a share; the border and SSAA image sets per swapchain image; a pad reconnected; the crash report when several threads crash; the share's account changed while a game streams |
 | 98 to 100, v1.3.9 | Flycast `63e7d91`; SDK v0.45's binaries (untested from the fork on any console) and the `heap: trimmed` lines; driver patches 0005 to 0007; HDR (`hdr:` lines, the test screen); the card sync (`cards:` lines; a share's clock against the console's); deleting a state; the menus' vibration and Circle confirms; the quick menu's arrangement; 4.5x; the boot log kept in memory; the crash report's `thread:` line; build 100: Down-sampling (Soft, Sharp) and SMAA (`aa:` lines) |
 
+## The Sinden Lightgun: never run on a console with a gun
+
+From PSSwanStation (`ps5_sinden*`; [sinden-lightgun.md](sinden-lightgun.md)), where it has not run
+with a gun either. Checked on the PC only: `tests/sinden-usb` (the decoders, the console code
+against a simulated gun, the MJPEG decoder), the title links. Started by `data/sinden.txt` for now.
+On the console, the `sinden:` lines say: whether libSceUsbd loads (`libSceUsbd: found: ...`) and
+its transfer layout is found, or the ugen nodes are used; the gun's descriptors (`find:`); the
+serial port's answers (`serial: 101 (firmware): ...`); a `buttons:` line for each press; the
+camera's choice, `the first picture`, and `camera: N pictures a second over 5.0 s`, or `camera: no
+picture in 5 s ...` with its counts. With the USB disc drive on too: no `usb drive:` line about
+the gun's node while the gun's thread has it.
+
 ## RetroAchievements' unlocks as the console's trophy notifications: untested on the console
 
 From PSSwanStation 6016b73 and Crux2 (`ps5_notify.*`, `shell/ps5/notify-relay`). Checked on the PC
