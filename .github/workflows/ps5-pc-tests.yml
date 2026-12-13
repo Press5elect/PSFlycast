@@ -21,11 +21,20 @@ jobs:
         cxx: [g++, clang++]
     steps:
       - uses: actions/checkout@v4
-      - name: Tools (lavapipe, the validation layer, glslang)
+      - name: Tools (lavapipe, the validation layer, glslang, Samba for the smb test)
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq mesa-vulkan-drivers libvulkan-dev vulkan-validationlayers glslang-tools clang
+          sudo apt-get install -y -qq mesa-vulkan-drivers libvulkan-dev vulkan-validationlayers glslang-tools clang samba
+          # The smb test starts an smbd of its own on port 445: the system's is stopped.
+          sudo systemctl stop smbd nmbd samba-ad-dc 2>/dev/null || true
+      - name: mbedTLS and libsmb2, as the title is built with them (docs/dev/building.md)
+        run: |
+          git clone -q --depth 1 --branch v3.6.8 https://github.com/Mbed-TLS/mbedtls "$RUNNER_TEMP/mbedtls"
+          git clone -q https://github.com/sahlberg/libsmb2 "$RUNNER_TEMP/libsmb2"
+          git -C "$RUNNER_TEMP/libsmb2" checkout -q 3284118
       - name: The tests
         env:
           CXX: ${{ matrix.cxx }}
-        run: bash shell/ps5/tests/run-pc-tests.sh "$RUNNER_TEMP/pc-tests"
+        run: |
+          export MBEDTLS_DIR="$RUNNER_TEMP/mbedtls" LIBSMB2_DIR="$RUNNER_TEMP/libsmb2"
+          bash shell/ps5/tests/run-pc-tests.sh "$RUNNER_TEMP/pc-tests"
