@@ -66,6 +66,36 @@ What was run on a console, version by version, and what was not, is in
 If something fails, `flycast-boot.log` says where. Its first lines name the
 build, as does Settings > About.
 
+## Next version (in test)
+
+Fixed:
+
+- **An update stopped at the wrong moment** could leave the title without its program: each file
+  is now replaced in one step, and the next start tells an interrupted update from a finished one
+  by the build that installed it. A second update no longer deletes the files an earlier one could
+  not put back.
+- **Changing the network share's user or password** while a game streamed from it could crash it.
+- **A share that did not answer in time** could have its memory card replaced by the console's;
+  a card is now replaced through a copy put back if the share refuses.
+- **A disc chosen in the quick menu** for a game on a share is waited for, with the loading screen,
+  and its errors are shown.
+- **The Cheats page** read past its list after another cheat file was chosen.
+- **Arranging the quick menu** moved the focus to another entry when hidden ones appeared.
+- **Leaving a cover's video** could freeze PSFlyCast; its sound took more memory the longer it
+  played.
+- **The picture beside the game and SSAA** could read an image already freed after a game changed
+  its resolution.
+- **Memory lost** with each game left while a frame of several passes waited to be drawn.
+- **A crash between games** is now reported as one, and several threads crashing write one report.
+- **Downloads:** a server's interim answers no longer loop, a broken or cut-off answer is not
+  taken as complete (nor saved as a cover), a redirect from HTTPS to HTTP is refused, and saved
+  achievement unlocks are no longer lost when PSFlyCast closes while they are sent again.
+- **USB:** a port is no longer reset (it could be extended storage's); a scratched disc is no longer
+  read again and again; a reconnected pad gets its rumble, motion and light bar back.
+- **Smaller fixes:** long Japanese names cut between characters, a library rebuilt when a drive
+  with as many games is swapped, two mods of the same name, the network settings written whole,
+  names a share lists checked, the speed figure after a state load.
+
 ## New in v1.4.3
 
 Added:

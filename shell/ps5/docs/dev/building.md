@@ -11,7 +11,7 @@ which a release's source notice points to; this page is what a developer needs b
 | PS5_Vulkan | `../PS5_Vulkan`, unmodified | `7f492b4` | README's checkout line |
 | PS5_Mesa | `../PS5_Mesa`, branch `psflycast-radv-27` made by the script | pin `1ba9874f478` | `build-radv-psflycast.sh` (`pin=`) |
 | Crux2's driver patches | `../crux2` (a checkout or worktree) `ps5/patches/mesa-27` | `08c3507` | `build-radv-psflycast.sh` (`CRUX2_REVISION=`) |
-| PSFlyCast's driver patches | `shell/ps5/mesa/0001` to `0007` | in this repository | the script requires each by subject |
+| PSFlyCast's driver patches | `shell/ps5/mesa/0001` to `0008` | in this repository | the script requires each by subject |
 | Payload SDK fork | github.com/mihawk-99/PS5_PayloadSDK, its `platform/tools/setup-sdk.sh` | `3345cde` (SDK v0.45) | README's `sdk=` line |
 | libsmb2 | `../libsmb2` | `177a9de` | README's checkout line; `shell/ps5/ps5.cmake` lists its files by name |
 | FFmpeg, mbedTLS | `../deps-src/ffmpeg-n9.0.2`, `../deps-src/mbedtls-3.6.7` | n9.0.2, v3.6.7 | README's clone lines |
