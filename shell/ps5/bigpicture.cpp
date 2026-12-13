@@ -1953,23 +1953,25 @@ bool refreshGames(bool networkOpen)
 	const auto& list = sc.get_game_list();
 	const unsigned discGeneration = ps5::options().discDrive ? ps5::disc::generation() : 0;
 	// A scan may end with as many games as were shown and others among them (a drive changed):
-	// their paths are compared while a scan runs and the frame it is seen ended, not when idle.
+	// their paths are compared the frame a scan is seen ended (not every frame while it runs,
+	// with the scanner's lock held, nor when idle). shownPaths is those of the list last shown.
 	static bool wasScanning = false;
 	static size_t shownPaths = 0;
 	const bool scanning = sc.busy() || !sc.done();
-	size_t paths = shownPaths;
-	if (scanning || wasScanning)
-	{
-		paths = 0;
+	auto hashPaths = [&list] {
+		size_t hash = 0;
 		for (const auto& m : list)
-			paths = paths * 31 + std::hash<std::string>()(m.path);
-	}
+			hash = hash * 31 + std::hash<std::string>()(m.path);
+		return hash;
+	};
+	const bool ended = wasScanning && !scanning;
+	const size_t paths = ended ? hashPaths() : shownPaths;
 	wasScanning = scanning;
 	if (list.size() == scannedCount && paths == shownPaths && net.generation == shownNetGeneration
 			&& discGeneration == shownDiscGeneration)
 		return false;
 	scannedCount = list.size();
-	shownPaths = paths;
+	shownPaths = ended ? paths : hashPaths();
 	shownNetGeneration = net.generation;
 	shownDiscGeneration = discGeneration;
 	games.clear();
