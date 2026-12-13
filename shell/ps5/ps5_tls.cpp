@@ -26,6 +26,7 @@
 
 #include <algorithm>
 #include <arpa/inet.h>
+#include <cctype>
 #include <cerrno>
 #include <cstdarg>
 #include <chrono>
@@ -410,6 +411,9 @@ int sendAll(void *context, const unsigned char *data, size_t length)
 	return MBEDTLS_ERR_SSL_INTERNAL_ERROR;
 }
 
+// The server broke the connection off (mbedTLS's MBEDTLS_ERR_NET_CONN_RESET): not an end.
+constexpr int ConnectionReset = -0x0050;
+
 int receive(void *context, unsigned char *data, size_t length)
 {
 	const int fd = *(int *)context;
@@ -421,7 +425,7 @@ int receive(void *context, unsigned char *data, size_t length)
 	if (errno == EAGAIN || errno == EWOULDBLOCK)
 		return MBEDTLS_ERR_SSL_TIMEOUT;
 	if (errno == ECONNRESET)
-		return MBEDTLS_ERR_SSL_CONN_EOF;
+		return ConnectionReset;
 	return MBEDTLS_ERR_SSL_INTERNAL_ERROR;
 }
 
@@ -583,6 +587,11 @@ private:
 				why = "the server took too long";
 				return -1;
 			}
+			if (n == ConnectionReset)
+			{
+				why = "the server broke the connection off";
+				return -1;
+			}
 			if (n < 0)
 			{
 				why = m_secure ? "reading the answer failed: " + mbedError(n) : "reading the answer failed";
@@ -641,6 +650,9 @@ std::string resolveLocation(const Url& from, const std::string& location)
 		return std::string(from.secure ? "https:" : "http:") + location;
 	if (!location.empty() && location[0] == '/')
 		return origin + location;
+	// "?q" and "#f" belong to the address's own path.
+	if (!location.empty() && (location[0] == '?' || location[0] == '#'))
+		return origin + from.path.substr(0, location[0] == '?' ? from.path.find('?') : std::string::npos) + location;
 	std::string base = from.path.substr(0, from.path.find('?'));
 	base.resize(base.rfind('/') + 1);
 	return origin + base + location;
@@ -655,6 +667,9 @@ int request(const char *startMethod, const std::string& start, const std::vector
 	std::string current = start;
 	std::string method = startMethod;
 	bool posting = payloadSize != 0 || method == "POST";
+	// What is sent; a redirect to another server is not given what was for the first.
+	std::vector<std::pair<std::string, std::string>> sentHeaders = headers;
+	Url previous;
 	const auto began = Clock::now();
 	for (int hop = 0; hop < 8; hop++)
 	{
@@ -664,6 +679,27 @@ int request(const char *startMethod, const std::string& start, const std::vector
 			why = "not an http(s) address";
 			return -1;
 		}
+		if (hop > 0)
+		{
+			if (previous.secure && !url.secure)
+			{
+				why = "a redirect from https to plain http is not followed";
+				return -1;
+			}
+			if (lower(url.host) != lower(previous.host) || url.port != previous.port || url.secure != previous.secure)
+			{
+				if (posting && payloadSize != 0)
+				{
+					why = "a redirect that would post to another server is not followed";
+					return -1;
+				}
+				sentHeaders.erase(std::remove_if(sentHeaders.begin(), sentHeaders.end(), [](const auto& h) {
+					const std::string name = lower(h.first);
+					return name == "authorization" || name == "cookie" || name == "proxy-authorization";
+				}), sentHeaders.end());
+			}
+		}
+		previous = url;
 		const auto deadline = wholeTime ? began + std::chrono::seconds(seconds)
 										: Clock::now() + std::chrono::hours(24);
 		Connection connection;
@@ -672,7 +708,7 @@ int request(const char *startMethod, const std::string& start, const std::vector
 		const bool defaultPort = (url.secure && url.port == 443) || (!url.secure && url.port == 80);
 		// The request's own headers take the place of these of the same name.
 		auto given = [&](const char *name) {
-			for (const auto& h : headers)
+			for (const auto& h : sentHeaders)
 				if (lower(h.first) == name)
 					return true;
 			return false;
@@ -684,7 +720,7 @@ int request(const char *startMethod, const std::string& start, const std::vector
 		if (!given("accept"))
 			head += "Accept: */*\r\n";
 		head += "Accept-Encoding: identity\r\nConnection: close\r\n";
-		for (const auto& h : headers)
+		for (const auto& h : sentHeaders)
 		{
 			const std::string name = lower(h.first);
 			if (name == "host" || name == "connection" || name == "accept-encoding" || name == "content-length")
@@ -699,47 +735,63 @@ int request(const char *startMethod, const std::string& start, const std::vector
 		if (!connection.write(head, why))
 			return -1;
 		std::string line;
-		if (!connection.readLine(line, why))
-			return -1;
-		// "HTTP/1.1 200 OK"
 		int status = -1;
-		if (line.compare(0, 5, "HTTP/") == 0)
-		{
-			const size_t space = line.find(' ');
-			if (space != std::string::npos)
-				status = atoi(line.c_str() + space + 1);
-		}
-		if (status < 100)
-		{
-			why = "not an HTTP answer";
-			return -1;
-		}
 		bool chunked = false;
 		int64_t length = -1;
 		std::string location;
-		for (;;)
+		// 1xx before the real answer (100 Continue, 103 Early Hints): its headers are read, then
+		// the next answer on the same connection. A few, not for ever.
+		for (int interim = 0; status < 200; interim++)
 		{
+			if (interim == 8)
+			{
+				why = "the server gave no answer but interim ones";
+				return -1;
+			}
 			if (!connection.readLine(line, why))
 				return -1;
-			if (line.empty())
-				break;
-			const size_t colon = line.find(':');
-			if (colon == std::string::npos)
-				continue;
-			const std::string name = lower(trim(line.substr(0, colon)));
-			const std::string value = trim(line.substr(colon + 1));
-			if (name == "transfer-encoding")
-				chunked = lower(value).find("chunked") != std::string::npos;
-			else if (name == "content-length")
-				length = strtoll(value.c_str(), nullptr, 10);
-			else if (name == "location")
-				location = value;
-		}
-		// 1xx before the real answer (100 Continue): read on.
-		if (status >= 100 && status < 200)
-		{
-			hop--;
-			continue;
+			// "HTTP/1.1 200 OK"
+			status = -1;
+			if (line.compare(0, 5, "HTTP/") == 0)
+			{
+				const size_t space = line.find(' ');
+				if (space != std::string::npos)
+					status = atoi(line.c_str() + space + 1);
+			}
+			if (status < 100 || status == 101)
+			{
+				why = "not an HTTP answer";
+				return -1;
+			}
+			chunked = false;
+			length = -1;
+			location.clear();
+			for (;;)
+			{
+				if (!connection.readLine(line, why))
+					return -1;
+				if (line.empty())
+					break;
+				const size_t colon = line.find(':');
+				if (colon == std::string::npos)
+					continue;
+				const std::string name = lower(trim(line.substr(0, colon)));
+				const std::string value = trim(line.substr(colon + 1));
+				if (name == "transfer-encoding")
+					chunked = lower(value).find("chunked") != std::string::npos;
+				else if (name == "content-length")
+				{
+					char *end = nullptr;
+					length = strtoll(value.c_str(), &end, 10);
+					if (end == value.c_str() || *end != '\0' || length < 0)
+					{
+						why = "the answer's length could not be read";
+						return -1;
+					}
+				}
+				else if (name == "location")
+					location = value;
+			}
 		}
 		if ((status == 301 || status == 302 || status == 303 || status == 307 || status == 308) && !location.empty())
 		{
@@ -762,7 +814,16 @@ int request(const char *startMethod, const std::string& start, const std::vector
 			{
 				if (!connection.readLine(line, why))
 					return -1;
-				const uint64_t size = strtoull(line.c_str(), nullptr, 16);
+				// Hexadecimal, then perhaps ";" and extensions.
+				char *end = nullptr;
+				const uint64_t size = strtoull(line.c_str(), &end, 16);
+				while (*end == ' ' || *end == '\t')
+					end++;
+				if (end == line.c_str() || !isxdigit((unsigned char)line[0]) || (*end != '\0' && *end != ';'))
+				{
+					why = "a chunk's size could not be read";
+					return -1;
+				}
 				if (size == 0)
 				{
 					// Trailers, then the empty line.

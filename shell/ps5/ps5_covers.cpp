@@ -194,6 +194,7 @@ void tlsLog(const char *line)
 
 struct Http
 {
+	const char *label = "covers";	// in the log, and the name of its pool
 	bool tried = false, ok = false;
 	// The title's own TLS instead of the console's client (see above).
 	bool ownTls = false;
@@ -232,7 +233,7 @@ struct Http
 		if (gs == 0 && state[0] >= 0 && state[0] < 3)
 		{
 			if (!noNetwork)
-				diag::mark("covers: the console is not connected (netctl %#x, state %d)", (unsigned)nc, state[0]);
+				diag::mark("%s: the console is not connected (netctl %#x, state %d)", label, (unsigned)nc, state[0]);
 			// Asked again with the next request: it may be connected by then.
 			noNetwork = true;
 			tried = false;
@@ -242,11 +243,11 @@ struct Http
 		const int net = sceNetInit();	// an error only means it was up already
 		if (ps5::elevated)
 			useOwnTls("the sandbox was left for USB drives or the disc drive");
-		const int pool = sceNetPoolCreate("flycast-covers", 64 * 1024, 0);
+		const int pool = sceNetPoolCreate((std::string("flycast-") + label).c_str(), 64 * 1024, 0);
 		const int ssl = pool >= 0 ? sceSslInit(256 * 1024) : -1;
 		const int context = ssl >= 0 ? sceHttp2Init(pool, ssl, 256 * 1024, 1) : -1;
 		templateId = context >= 0 ? sceHttp2CreateTemplate(context, net::userAgent().c_str(), 3, 1) : -1;
-		diag::mark("covers: https net %#x pool %#x ssl %#x http2 %#x template %#x", (unsigned)net, (unsigned)pool,
+		diag::mark("%s: https net %#x pool %#x ssl %#x http2 %#x template %#x", label, (unsigned)net, (unsigned)pool,
 				(unsigned)ssl, (unsigned)context, (unsigned)templateId);
 		ok = templateId >= 0;
 		return ok;
@@ -483,6 +484,21 @@ bool isImage(const std::vector<uint8_t>& data)
 	return data.size() > 64 && (memcmp(data.data(), png, 4) == 0 || (data[0] == 0xff && data[1] == 0xd8));
 }
 
+// A picture that arrived whole: a PNG ends with its IEND chunk, a JPEG with FF D9 (a few bytes
+// after them are let be).
+bool isWhole(const std::vector<uint8_t>& data)
+{
+	if (!isImage(data))
+		return false;
+	const size_t from = data.size() > 32 ? data.size() - 32 : 0;
+	if (data[0] == 0x89)
+		return std::search(data.begin() + from, data.end(), "IEND", "IEND" + 4) != data.end();
+	for (size_t i = from; i + 1 < data.size(); i++)
+		if (data[i] == 0xff && data[i + 1] == 0xd9)
+			return true;
+	return false;
+}
+
 std::string coversDir()
 {
 	return folders::coversPrefix();
@@ -561,10 +577,20 @@ std::vector<std::string> namesFor(const std::string& base)
 Http client;
 std::mutex httpMutex;
 
+// How this thread's last request went, taken under the lock: what a failure is put down to.
+struct Outcome
+{
+	int error = 0;
+	bool noNetwork = false, ok = false;
+};
+thread_local Outcome last;
+
 int get(const std::string& url, std::vector<uint8_t>& out, unsigned seconds = 20)
 {
 	std::lock_guard<std::mutex> lock(httpMutex);
-	return client.get(url, out, seconds);
+	const int status = client.get(url, out, seconds);
+	last = { client.lastError, client.noNetwork, client.ok };
+	return status;
 }
 
 // When the first source does not answer: how far a request gets from here,
@@ -581,10 +607,10 @@ void diagnose()
 	std::vector<uint8_t> data;
 	int status = get("http://1.1.1.1/", data, 8);
 	diag::mark("covers: check 2, the system's HTTP to an address (no name, no TLS): %s %#x",
-			status >= 0 ? "HTTP status" : "error", status >= 0 ? (unsigned)status : (unsigned)client.lastError);
+			status >= 0 ? "HTTP status" : "error", status >= 0 ? (unsigned)status : (unsigned)last.error);
 	status = get("http://thumbnails.libretro.com/", data, 8);
 	diag::mark("covers: check 3, the system's HTTP to a name (no TLS): %s %#x, %d bytes",
-			status >= 0 ? "HTTP status" : "error", status >= 0 ? (unsigned)status : (unsigned)client.lastError,
+			status >= 0 ? "HTTP status" : "error", status >= 0 ? (unsigned)status : (unsigned)last.error,
 			(int)data.size());
 }
 
@@ -648,8 +674,15 @@ int download(const Source& source, const char *folder, const std::string& base, 
 				status = get(url, data);
 			}
 		}
-		if (status == 200 && isImage(data))
+		if (status == 200 && isWhole(data))
 			return 1;
+		if (status == 200 && isImage(data))
+		{
+			// Cut short on the way: not kept, and asked for again another time.
+			diag::mark("covers: a picture arrived cut short (%zu bytes)", data.size());
+			failure = "a picture arrived cut short";
+			return -1;
+		}
 		if (status != 404 && status != 200)
 		{
 			if (status > 0)
@@ -657,14 +690,14 @@ int download(const Source& source, const char *folder, const std::string& base, 
 				diag::mark("covers: the server answered %d", status);
 				failure = "the server answered " + std::to_string(status);
 			}
-			else if (client.noNetwork)
+			else if (last.noNetwork)
 				failure = "the console is not connected to a network";
-			else if (!client.ok)
+			else if (!last.ok)
 				failure = "the console's HTTP client did not start";
 			else
 			{
 				char code[24];
-				snprintf(code, sizeof(code), "%#x", (unsigned)client.lastError);
+				snprintf(code, sizeof(code), "%#x", (unsigned)last.error);
 				failure = std::string("no answer from the server (") + code + ")";
 			}
 			return -1;
@@ -769,7 +802,7 @@ template<typename Ask>
 int askSource(int& source, Ask ask)
 {
 	int result = ask(Sources[source]);
-	if (result < 0 && client.ok && source + 1 < SourceCount)
+	if (result < 0 && last.ok && source + 1 < SourceCount)
 	{
 		diag::mark("covers: %s does not answer", Sources[source].name);
 		diagnose();
@@ -1128,13 +1161,17 @@ int get(const std::string& url, std::vector<uint8_t>& out, unsigned seconds)
 
 int download(const std::string& url, const std::string& file, const std::function<bool(uint64_t)>& progress)
 {
+	// The one client, in turn: a second libSceHttp2 client beside it is untried on a console.
 	std::lock_guard<std::mutex> lock(covers::httpMutex);
-	return covers::client.download(url, file, progress);
+	const int status = covers::client.download(url, file, progress);
+	covers::last = { covers::client.lastError, covers::client.noNetwork, covers::client.ok };
+	return status;
 }
 
+// This thread's last request's (ps5::net::get and download are asked and answered on one thread).
 int lastError()
 {
-	return covers::client.lastError;
+	return covers::last.error;
 }
 
 std::string localAddress()
@@ -1231,9 +1268,9 @@ bool unsentKind(const std::string& url, const char *payload)
 			&& (strstr(payload, "r=awardachievement") != nullptr || strstr(payload, "r=submitlbentry") != nullptr);
 }
 
-void unsentKeep(const std::string& url, const std::string& contentType, const std::string& form)
+// The file's lines; with unsentMutex held.
+std::vector<std::string> unsentRead()
 {
-	std::lock_guard<std::mutex> lock(unsentMutex);
 	std::vector<std::string> lines;
 	if (FILE *f = fopen(unsentPath().c_str(), "r"))
 	{
@@ -1248,60 +1285,93 @@ void unsentKeep(const std::string& url, const std::string& contentType, const st
 		}
 		fclose(f);
 	}
+	return lines;
+}
+
+// Written whole (a ".part" renamed over it), or deleted when nothing is left; with unsentMutex held.
+void unsentWrite(const std::vector<std::string>& lines)
+{
+	if (lines.empty())
+	{
+		unlink(unsentPath().c_str());
+		return;
+	}
+	const std::string part = unsentPath() + ".part";
+	FILE *f = fopen(part.c_str(), "w");
+	if (f == nullptr)
+		return;
+	bool ok = true;
+	for (const std::string& line : lines)
+		ok = fprintf(f, "%s\n", line.c_str()) > 0 && ok;
+	ok = fclose(f) == 0 && ok;
+	chmod(part.c_str(), 0600);
+	if (!ok || rename(part.c_str(), unsentPath().c_str()) != 0)
+		unlink(part.c_str());
+}
+
+void unsentKeep(const std::string& url, const std::string& contentType, const std::string& form)
+{
+	std::lock_guard<std::mutex> lock(unsentMutex);
+	std::vector<std::string> lines = unsentRead();
 	const std::string entry = url + "\t" + contentType + "\t" + form;
-	if (std::find(lines.begin(), lines.end(), entry) == lines.end())
-		lines.push_back(entry);
+	if (std::find(lines.begin(), lines.end(), entry) != lines.end())
+		return;		// kept already
+	lines.push_back(entry);
 	if (lines.size() > 200)
 		lines.erase(lines.begin(), lines.end() - 200);
-	if (FILE *f = fopen(unsentPath().c_str(), "w"))
-	{
-		for (const std::string& line : lines)
-			fprintf(f, "%s\n", line.c_str());
-		fclose(f);
-		chmod(unsentPath().c_str(), 0600);
-	}
+	unsentWrite(lines);
 	ps5::diag::mark("achievements: the server did not answer; %d unsent request(s) kept", (int)lines.size());
 }
 
-// Sent when the server answers: what stays unsent stays in the file.
+// Sent when the server answers. Each stays in the file until it is answered, so that one the
+// title closed on is sent again next time (the server takes it twice without harm). Taken out:
+// those the server took, and those it refused for good (4xx, but for 408 and 429); a server
+// that did not answer (5xx, no answer) has them sent again later.
 void unsentSend(int (*send)(const std::string&, const char *, const char *, std::vector<u8>&))
 {
 	std::vector<std::string> lines;
 	{
 		std::lock_guard<std::mutex> lock(unsentMutex);
-		if (FILE *f = fopen(unsentPath().c_str(), "r"))
-		{
-			char line[4096];
-			while (fgets(line, sizeof(line), f) != nullptr)
-			{
-				std::string text = line;
-				while (!text.empty() && (text.back() == '\n' || text.back() == '\r'))
-					text.pop_back();
-				if (!text.empty())
-					lines.push_back(text);
-			}
-			fclose(f);
-		}
-		if (lines.empty())
-			return;
-		unlink(unsentPath().c_str());
+		lines = unsentRead();
 	}
-	int sent = 0;
+	if (lines.empty())
+		return;
+	int sent = 0, refused = 0;
+	std::vector<std::string> done;
 	for (const std::string& line : lines)
 	{
 		const size_t a = line.find('\t');
 		const size_t b = a == std::string::npos ? a : line.find('\t', a + 1);
 		if (b == std::string::npos)
+		{
+			done.push_back(line);		// not a request
 			continue;
+		}
 		const std::string url = line.substr(0, a), type = line.substr(a + 1, b - a - 1), form = line.substr(b + 1);
 		std::vector<u8> reply;
 		const int status = send(url, form.c_str(), type.c_str(), reply);
 		if (status == 200)
 			sent++;
+		else if (status >= 400 && status < 500 && status != 408 && status != 429)
+		{
+			refused++;
+			ps5::diag::mark("achievements: a kept request was refused (%d); it is not sent again", status);
+		}
 		else
-			unsentKeep(url, type, form);
+			continue;
+		done.push_back(line);
 	}
-	ps5::diag::mark("achievements: %d of %d kept request(s) sent", sent, (int)lines.size());
+	if (!done.empty())
+	{
+		// What was added meanwhile stays.
+		std::lock_guard<std::mutex> lock(unsentMutex);
+		std::vector<std::string> now = unsentRead();
+		now.erase(std::remove_if(now.begin(), now.end(), [&](const std::string& line) {
+			return std::find(done.begin(), done.end(), line) != done.end();
+		}), now.end());
+		unsentWrite(now);
+	}
+	ps5::diag::mark("achievements: %d of %d kept request(s) sent, %d refused", sent, (int)lines.size(), refused);
 }
 }
 

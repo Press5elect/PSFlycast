@@ -18,13 +18,18 @@
 	  3. Unpack it to <root>/update/new/. libzip checks each file against the
 	     ZIP's own checksum as it is read.
 	  4. Put the files in place: each file of the title that the ZIP has is
-	     moved to <root>/update/old/, and the new one to where it was. Both
-	     are renames within one folder tree, so a file is whole or not there.
-	     The running eboot.bin is renamed like the rest: the console goes on
-	     running the file it opened, and starts the new one next time. If
-	     any rename is refused, every file already moved is moved back, and
-	     the title is as it was.
+	     copied to <root>/update/old/, and the new one renamed over it. A
+	     rename over a file is whole or not done, so at no moment is a file
+	     of the title missing. Before the program, update/installed.txt is
+	     written: the new tag, and which build wrote it. The running eboot.bin
+	     is replaced like the rest: the console goes on running the file it
+	     opened, and starts the new one next time. If any step is refused,
+	     every file already replaced gets its copy back, and the title is as
+	     it was.
 	  5. The next start, which is the new version's, deletes <root>/update/.
+	     A start of the build that wrote installed.txt, or one with update/old
+	     and no installed.txt, is the old program's: the update was stopped
+	     half way, and the copies in update/old are put back.
 	     (A version from before build 40 does not know to: after going back
 	     to one, the folder stays until a newer version starts.)
 
@@ -458,6 +463,7 @@ void removeTree(const std::string& path)
 // lost): some new files are in the title's folder, and this version's copies of them are in
 // `old`. Each is put back over the new one, so that the title is whole again, of one version
 // (this one: the program is the last file to be replaced, so what runs now is the old one).
+// A copy that was not finished (".part") is not one: the title's file was not replaced yet.
 // Returns how many files went back; `failed` those that could not.
 int restoreFrom(const std::string& old, const std::string& root, const std::string& relative, int& failed)
 {
@@ -481,6 +487,8 @@ int restoreFrom(const std::string& old, const std::string& root, const std::stri
 			continue;
 		if (S_ISDIR(st.st_mode))
 			count += restoreFrom(old, root, file + "/", failed);
+		else if (endsWith(name, ".part"))
+			unlink((old + file).c_str());
 		else if (rename((old + file).c_str(), (root + file).c_str()) == 0)
 			count++;
 		else
@@ -582,6 +590,12 @@ bool unpack(const std::string& zipPath, const std::string& staging, std::vector<
 			why = relative + " is damaged in the ZIP";
 			ok = false;
 		}
+		// On the drive before it is renamed into the title's folder.
+		if (ok && (fflush(out) != 0 || fsync(fileno(out)) != 0) && errno != EINVAL && errno != ENOSYS && errno != ENOTSUP)
+		{
+			why = relative + " cannot be written: " + strerror(errno);
+			ok = false;
+		}
 		if (fclose(out) != 0 && ok)
 		{
 			why = relative + " cannot be written: " + strerror(errno);
@@ -614,12 +628,78 @@ bool unpack(const std::string& zipPath, const std::string& staging, std::vector<
 	return ok;
 }
 
-// Puts the unpacked files in place: for each, the title's file goes to
-// `old` and the new one from `staging` to where it was. The program itself
-// last. When a rename is refused, everything already moved is moved back.
-// `restored` says whether the title is then as it was.
+// A small file written whole and on the drive: a sudden stop leaves it whole, or nothing
+// but a ".part" beside it.
+bool writeWhole(const std::string& path, const std::string& text)
+{
+	const std::string part = path + ".part";
+	FILE *f = fopen(part.c_str(), "w");
+	if (f == nullptr)
+		return false;
+	bool ok = fwrite(text.data(), 1, text.size(), f) == text.size();
+	ok = ok && fflush(f) == 0 && (fsync(fileno(f)) == 0 || errno == EINVAL || errno == ENOSYS || errno == ENOTSUP);
+	ok = fclose(f) == 0 && ok;
+	if (!ok || rename(part.c_str(), path.c_str()) != 0)
+	{
+		unlink(part.c_str());
+		return false;
+	}
+	return true;
+}
+
+// A copy of a file, with its permissions: whole and on the drive, or not there (a ".part"
+// may stay after a sudden stop; restoreFrom leaves it out).
+bool copyFile(const std::string& from, const std::string& to)
+{
+	struct stat st;
+	if (stat(from.c_str(), &st) != 0)
+		return false;
+	FILE *in = fopen(from.c_str(), "rb");
+	if (in == nullptr)
+		return false;
+	const std::string part = to + ".part";
+	FILE *out = fopen(part.c_str(), "wb");
+	if (out == nullptr)
+	{
+		const int error = errno;
+		fclose(in);
+		errno = error;
+		return false;
+	}
+	std::vector<char> buffer(1 << 20);
+	bool ok = true;
+	size_t n;
+	while (ok && (n = fread(buffer.data(), 1, buffer.size(), in)) > 0)
+		ok = fwrite(buffer.data(), 1, n, out) == n;
+	ok = ok && ferror(in) == 0;
+	fclose(in);
+	ok = ok && fflush(out) == 0 && (fsync(fileno(out)) == 0 || errno == EINVAL || errno == ENOSYS || errno == ENOTSUP);
+	ok = fclose(out) == 0 && ok;
+	if (ok)
+		chmod(part.c_str(), st.st_mode & 07777);
+	if (!ok || rename(part.c_str(), to.c_str()) != 0)
+	{
+		const int error = errno;
+		unlink(part.c_str());
+		errno = error;
+		return false;
+	}
+	return true;
+}
+
+// Which build this is, as installed.txt records the build that wrote it.
+std::string ownIdentity()
+{
+	return std::string("from ") + PS5_VERSION + " build " + std::to_string(PS5_BUILD_NUMBER);
+}
+
+// Puts the unpacked files in place: for each, the title's file is copied to
+// `old` and the new one from `staging` renamed over it. The program itself
+// last; before it, `marker` (when given) is written with `markerText`, and the
+// install fails when it cannot be. When a step is refused, every file already
+// replaced gets its copy back. `restored` says whether the title is then as it was.
 bool swapIn(const std::string& root, const std::string& staging, const std::string& old, std::vector<std::string> files,
-		std::string& why, bool& restored)
+		std::string& why, bool& restored, const std::string& marker = "", const std::string& markerText = "")
 {
 	restored = true;
 	std::stable_partition(files.begin(), files.end(), [](const std::string& file) { return file != "eboot.bin"; });
@@ -633,31 +713,37 @@ bool swapIn(const std::string& root, const std::string& staging, const std::stri
 		const std::string target = root + file;
 		const bool hadOld = exists(target);
 		makeFoldersFor(root, file);
+		if (file == "eboot.bin" && !marker.empty() && !writeWhole(marker, markerText))
+		{
+			why = "update/installed.txt could not be written: " + std::string(strerror(errno));
+			diag::mark("update: installed.txt could not be written: %s (errno %d)", strerror(errno), errno);
+			ok = false;
+			break;
+		}
 		if (hadOld)
 		{
 			makeFoldersFor(old, file);
-			if (rename(target.c_str(), (old + file).c_str()) != 0)
+			if (!copyFile(target, old + file))
 			{
-				why = "this version's " + file + " could not be moved aside: " + strerror(errno);
-				diag::mark("update: %s: moving this version's aside failed: %s (errno %d)", file.c_str(), strerror(errno), errno);
+				why = "this version's " + file + " could not be copied aside: " + strerror(errno);
+				diag::mark("update: %s: copying this version's aside failed: %s (errno %d)", file.c_str(), strerror(errno), errno);
 				ok = false;
 				break;
 			}
 		}
+		// Over the title's file in one step: it is the old one or the new one, never missing.
 		if (rename((staging + file).c_str(), target.c_str()) != 0)
 		{
 			why = "the new " + file + " could not be put in place: " + strerror(errno);
 			diag::mark("update: %s: putting the new one in place failed: %s (errno %d)", file.c_str(), strerror(errno), errno);
-			if (hadOld && rename((old + file).c_str(), target.c_str()) != 0)
-			{
-				diag::mark("update: %s: putting this version's back failed: %s (errno %d)", file.c_str(), strerror(errno), errno);
-				restored = false;
-			}
+			// The title's own is still in place: its copy is not needed.
+			if (hadOld)
+				unlink((old + file).c_str());
 			ok = false;
 			break;
 		}
 		if (say)
-			diag::mark("update: %s: %s", file.c_str(), hadOld ? "this version's moved aside, the new one in place" : "new, in place");
+			diag::mark("update: %s: %s", file.c_str(), hadOld ? "this version's copied aside, the new one in place" : "new, in place");
 		moved.push_back({ file, hadOld });
 	}
 	if (ok)
@@ -665,22 +751,24 @@ bool swapIn(const std::string& root, const std::string& staging, const std::stri
 		diag::mark("update: %d files in place", (int)moved.size());
 		return true;
 	}
+	// The program was not replaced: nothing says it was.
+	if (!marker.empty())
+		unlink(marker.c_str());
 	// Back to what it was, the last file first.
 	for (auto it = moved.rbegin(); it != moved.rend(); ++it)
 	{
 		const std::string target = root + it->file;
-		if (rename(target.c_str(), (staging + it->file).c_str()) != 0)
+		if (it->hadOld)
 		{
-			diag::mark("update: %s: taking the new one out again failed: %s (errno %d)", it->file.c_str(), strerror(errno), errno);
-			if (it->hadOld)
+			// The copy over the new one, in one step.
+			if (rename((old + it->file).c_str(), target.c_str()) != 0)
+			{
+				diag::mark("update: %s: putting this version's back failed: %s (errno %d)", it->file.c_str(), strerror(errno), errno);
 				restored = false;
-			continue;
+			}
 		}
-		if (it->hadOld && rename((old + it->file).c_str(), target.c_str()) != 0)
-		{
-			diag::mark("update: %s: putting this version's back failed: %s (errno %d)", it->file.c_str(), strerror(errno), errno);
-			restored = false;
-		}
+		else if (rename(target.c_str(), (staging + it->file).c_str()) != 0)
+			diag::mark("update: %s: taking the new one out again failed: %s (errno %d)", it->file.c_str(), strerror(errno), errno);
 	}
 	diag::mark("update: %d files moved back: %s", (int)moved.size(),
 			restored ? "the title is as it was" : "NOT every file could be put back (see the lines above)");
@@ -819,6 +907,19 @@ void doInstall()
 		return;
 	}
 	const std::string work = workDir();
+	// update/old: copies an update put aside. While they are there they may be the only ones
+	// (an update that could not put every file back), and are not deleted for another.
+	if (exists(work + "installed.txt"))
+	{
+		fail("An update is in place already: it starts the next time the title is opened");
+		return;
+	}
+	if (exists(work + "old"))
+	{
+		fail("An earlier update could not put every file back (they are in update/old). Start the title again "
+				"to put them back, or copy the release's ZIP over the title's folder", false);
+		return;
+	}
 	removeTree(work + "new");
 	mkdir(work.c_str(), 0777);
 	chmod(work.c_str(), 0777);
@@ -891,21 +992,16 @@ void doInstall()
 
 	// 4. In place. Not stopped half way.
 	set(Phase::Swapping);
-	removeTree(work + "old");
 	mkdir((work + "old").c_str(), 0777);
 	bool restored = true;
-	if (!swapIn(rootDir, work + "new/", work + "old/", files, why, restored))
+	if (!swapIn(rootDir, work + "new/", work + "old/", files, why, restored, work + "installed.txt",
+			release.tag + "\n" + ownIdentity() + "\n"))
 	{
 		if (restored)
 			removeTree(work);
 		fail("The console did not let the files be replaced: " + why + (restored ? ". The title is as it was"
 				: ". Some files could not be put back: copy the release's ZIP over the title's folder"), restored);
 		return;
-	}
-	if (FILE *f = fopen((work + "installed.txt").c_str(), "w"))
-	{
-		fprintf(f, "%s\n", release.tag.c_str());
-		fclose(f);
 	}
 	unlink(zipPath.c_str());
 	removeTree(work + "new");
@@ -930,10 +1026,33 @@ void init()
 {
 	// An update stopped while its files were being put in place: this version's files go back
 	// first, before anything of the title's folder is read (BUILD.txt may be the new one's).
+	// installed.txt is written just before the program is replaced: without it, or written by
+	// this very build, what runs is the program from before the update.
+	bool stopped = false;
 	{
 		const std::string work = workDir();
-		if (exists(work + "old") && !exists(work + "installed.txt"))
+		if (exists(work + "old"))
 		{
+			stopped = !exists(work + "installed.txt");
+			if (!stopped)
+			{
+				// Its second line; a build before this one wrote none, after the program.
+				std::string from;
+				if (FILE *f = fopen((work + "installed.txt").c_str(), "r"))
+				{
+					char line[256];
+					if (fgets(line, sizeof(line), f) != nullptr && fgets(line, sizeof(line), f) != nullptr)
+						from = line;
+					fclose(f);
+				}
+				while (!from.empty() && (from.back() == '\n' || from.back() == '\r' || from.back() == ' '))
+					from.pop_back();
+				stopped = from == ownIdentity();
+			}
+		}
+		if (stopped)
+		{
+			unlink((work + "installed.txt").c_str());
 			int failed = 0;
 			const int back = restoreFrom(work + "old/", rootDir, "", failed);
 			diag::mark("update: an update was stopped while its files were put in place: %d of this version's files put back%s",
@@ -952,7 +1071,7 @@ void init()
 
 	// What an update left behind.
 	const std::string work = workDir();
-	const std::string installed = readLine(work + "installed.txt");
+	const std::string installed = stopped ? std::string() : readLine(work + "installed.txt");
 	if (!installed.empty())
 	{
 		// The title started with the new files in place: the ones before
@@ -963,7 +1082,7 @@ void init()
 		removeTree(work);
 		justUpdated = true;
 	}
-	else if (exists(work) && !exists(work + "old"))
+	else if (!stopped && exists(work) && !exists(work + "old"))
 	{
 		diag::mark("update: an unfinished download is deleted");
 		removeTree(work);

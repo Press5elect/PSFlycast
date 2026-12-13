@@ -356,6 +356,9 @@ void load()
 		return;
 	loaded = true;
 	int problems = 0;
+	// A feature's key is its place in emu.cfg and in the options: the first mod to have it keeps
+	// it (the same mod in two folders, or names that differ only in punctuation).
+	std::map<std::string, std::string> keys;
 	for (const std::string& folder : folders())
 	{
 		DIR *dir = opendir(folder.c_str());
@@ -385,10 +388,22 @@ void load()
 				continue;
 			}
 			Mod mod = readMod(file, text);
+			const bool hadFeatures = !mod.features.empty();
+			std::vector<Feature> kept;
+			for (Feature& f : mod.features)
+			{
+				if (const auto [at, added] = keys.try_emplace(f.key, file); !added)
+				{
+					mod.problems.push_back("feature \"" + f.name + "\" is left out: " + at->second + " has one of the same name");
+					continue;
+				}
+				kept.push_back(std::move(f));
+			}
+			mod.features = std::move(kept);
 			for (const std::string& problem : mod.problems)
 				ps5::diag::mark("mods: %s: %s", file.c_str(), problem.c_str());
 			problems += (int)mod.problems.size();
-			if (!mod.name.empty() && !mod.games.empty())
+			if (!mod.name.empty() && !mod.games.empty() && (!hadFeatures || !mod.features.empty()))
 				mods.push_back(std::move(mod));
 		}
 	}
@@ -463,17 +478,22 @@ void started()
 std::vector<Entry> forFile(const std::string& fileName)
 {
 	load();
-	// The rows point at these, so they are kept, once for each feature.
+	// The rows point at these, so they are kept, once for each feature, and never written again
+	// (a key is one feature's: load() leaves out a second).
 	static std::map<std::string, std::array<std::string, 3>> kept;
 	std::vector<Entry> out;
 	for (const Mod& mod : mods)
 		if (forGame(mod, fileName))
 			for (const Feature& feature : mod.features)
 			{
-				auto& text = kept[feature.key];
-				text[0] = feature.key;
-				text[1] = feature.mod + ": " + feature.name;
-				text[2] = feature.description.empty() ? "A mod's feature" : feature.description;
+				const auto [at, added] = kept.try_emplace(feature.key);
+				auto& text = at->second;
+				if (added)
+				{
+					text[0] = feature.key;
+					text[1] = feature.mod + ": " + feature.name;
+					text[2] = feature.description.empty() ? "A mod's feature" : feature.description;
+				}
 				out.push_back({ text[0].c_str(), text[1].c_str(), text[2].c_str() });
 			}
 	return out;
