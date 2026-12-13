@@ -342,8 +342,9 @@ wide in the frame: 0.1% of its width is 0.09 px.
 `ps5_sinden_aim.cpp` (after PSSwanStation's `sinden_aim.cpp`) and `ps5_sinden_map.h` (pure, checked
 on a PC by `shell/ps5/tests/sinden-aim`). **Not run on a console yet.**
 
-**The border.** While the setting names a player, the gun is plugged in and a light gun game runs on
-that player's port (`settings.input.lightgunGame`, or a console game with a light gun on the port),
+**The border.** While the setting names a player, the gun's camera streams (`camera streaming`; a
+gun still being set up or whose camera failed keeps its buttons but neither aims nor takes the port's
+aim from the DualSense or the Move) and a light gun game runs on that player's port (`settings.input.lightgunGame`, or a console game with a light gun on the port),
 `vulkan_context.cpp`'s `DrawFrame` makes the game's picture smaller, its shape kept, until a plain
 white frame of the chosen thickness (Border size, 1 to 8% of the screen's height, 3 by default) fits
 round it (`map::fit`), and clears that frame white in the swapchain's pass (`clearAttachments`: no

@@ -437,7 +437,10 @@ void aimFrame()
 		ps5::diag::mark("sinden: aim: the gun is a device on port %c", 'A' + device->maple_port());
 	}
 	const int port = device->maple_port();
-	const bool aimHere = gunGame(port) && !config::Rotate90;
+	// The buttons work from Found on; the aim (the port taken from the DualSense or the Move, the
+	// border drawn) only while the camera streams: a gun whose camera failed, or that is still
+	// being set up, would only hold the port's aim off the screen.
+	const bool aimHere = st == State::Streaming && gunGame(port) && !config::Rotate90;
 	aimPort = aimHere ? port : -1;
 
 	if (aimHere)
