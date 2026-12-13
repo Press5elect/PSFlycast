@@ -861,8 +861,9 @@ void fetchChoices(const std::string& base, int& source)
 			else if (found == 0)
 				state = Alternatives::Missing;
 			failed = state == Alternatives::Failed;
-			// An answer: the covers that wait may be asked for again.
-			if (found >= 0)
+			// An answer (a picture cut short on the way is one): the covers that wait may be
+			// asked for again.
+			if (found >= 0 || found == CutShort)
 				offline = false;
 			// A cover an earlier build downloaded is in no note. It is the box
 			// art, byte for byte: PSFlyCast's own, then, and not a picture of
@@ -949,6 +950,12 @@ void worker()
 			// the game is asked for again at the next start.
 			if (listHad)
 				rememberNotFound(base);
+			failures = 0;
+		}
+		else if (result == CutShort)
+		{
+			// The server answered: not a failure to reach it (the cover is asked for again
+			// another time), so it does not count toward stopping for the run.
 			failures = 0;
 		}
 		else if (++failures >= 3 && !offline)
