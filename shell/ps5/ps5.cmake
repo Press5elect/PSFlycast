@@ -159,23 +159,23 @@ target_include_directories(smb2ps5 PRIVATE shell/ps5/smb "${LIBSMB2_DIR}/include
 target_compile_definitions(smb2ps5 PRIVATE HAVE_CONFIG_H "_U_=__attribute__((unused))" SOL_TCP=6
 	getlogin_r=ps5_smb_getlogin_r gethostname=ps5_smb_gethostname readv=ps5_smb_readv writev=ps5_smb_writev
 	getaddrinfo=ps5_smb_getaddrinfo freeaddrinfo=ps5_smb_freeaddrinfo
-	fcntl=ps5_smb_fcntl connect=ps5_smb_connect)
+	fcntl=ps5_smb_fcntl connect=ps5_smb_connect arc4random_buf=ps5_arc4random_buf)
 target_compile_options(smb2ps5 PRIVATE -w)
 target_include_directories(${PROJECT_NAME} PRIVATE "${LIBSMB2_DIR}/include")
 target_link_libraries(${PROJECT_NAME} PRIVATE smb2ps5)
 
 # HTTPS once the sandbox has been left (shell/ps5/ps5_tls.cpp, as PSSwanStation
 # does it): mbedTLS 3.6 LTS (Apache-2.0), compiled from a checkout beside this
-# repository (../deps-src/mbedtls-3.6.7) or the one MBEDTLS_DIR names, its
+# repository (../deps-src/mbedtls-3.6.8) or the one MBEDTLS_DIR names, its
 # library/ as it is, with shell/ps5/ps5_mbedtls_config.h over the default
 # configuration.
 if(DEFINED ENV{MBEDTLS_DIR})
 	set(MBEDTLS_DIR "$ENV{MBEDTLS_DIR}")
 else()
-	set(MBEDTLS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../deps-src/mbedtls-3.6.7")
+	set(MBEDTLS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../deps-src/mbedtls-3.6.8")
 endif()
 if(NOT EXISTS "${MBEDTLS_DIR}/library/ssl_tls.c")
-	message(FATAL_ERROR "mbedTLS was not found at ${MBEDTLS_DIR}: git clone --branch v3.6.7 https://github.com/Mbed-TLS/mbedtls there, or set MBEDTLS_DIR")
+	message(FATAL_ERROR "mbedTLS was not found at ${MBEDTLS_DIR}: git clone --branch v3.6.8 https://github.com/Mbed-TLS/mbedtls there, or set MBEDTLS_DIR")
 endif()
 file(GLOB MBEDTLS_SOURCES "${MBEDTLS_DIR}/library/*.c")
 add_library(mbedtlsps5 STATIC ${MBEDTLS_SOURCES})

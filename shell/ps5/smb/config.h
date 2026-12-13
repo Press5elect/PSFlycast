@@ -30,6 +30,8 @@
 #define HAVE_UNISTD_H 1
 #define HAVE_SYS_UNISTD_H 1
 #define HAVE_ERRNO_H 1
+/* Random bytes for signing and encryption: the console's arc4random (ps5.cmake renames it). */
+#define HAVE_ARC4RANDOM_BUF 1
 #define HAVE_SYS_ERRNO_H 1
 #define STDC_HEADERS 1
 #define PACKAGE "libsmb2"

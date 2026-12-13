@@ -212,7 +212,7 @@ def main():
             mbedtls = parts["mbedtls"]["source"]
             clean(names["MBEDTLS"])
             add(f"mbedtls-{mbedtls['revision'][:12]}.tar.xz",
-                f"mbedTLS, {mbedtls['url']} at {mbedtls['revision']} (v3.6.7), unmodified; shell/ps5/ps5.cmake in the title's source "
+                f"mbedTLS, {mbedtls['url']} at {mbedtls['revision']} (v3.6.8), unmodified; shell/ps5/ps5.cmake in the title's source "
                 f"archive compiles its library/ with shell/ps5/ps5_mbedtls_config.h.",
                 [archive_members(names["MBEDTLS"], mbedtls["revision"], f"mbedtls-{mbedtls['revision'][:12]}/")])
 
@@ -220,7 +220,7 @@ def main():
             ffmpeg = parts["ffmpeg"]["source"]
             clean(names["FFMPEG"])
             add(f"ffmpeg-{ffmpeg['revision'][:12]}.tar.xz",
-                f"FFmpeg, {ffmpeg['url']} at {ffmpeg['revision']} (n9.0.2), unmodified; shell/ps5/tools/build-ffmpeg.sh in the title's source "
+                f"FFmpeg, {ffmpeg['url']} at {ffmpeg['revision']} (n9.0.3), unmodified; shell/ps5/tools/build-ffmpeg.sh in the title's source "
                 f"archive builds the three libraries from it.",
                 [archive_members(names["FFMPEG"], ffmpeg["revision"], f"ffmpeg-{ffmpeg['revision'][:12]}/")])
 

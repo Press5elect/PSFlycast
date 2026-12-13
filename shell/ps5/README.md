@@ -252,7 +252,7 @@ Changed:
 - **The payload SDK** is at `3345cde` (the SDK's v0.45 release): memory a
   burst of allocations left behind is given back to the console every 10
   seconds.
-- **libsmb2** is at `177a9de`.
+- **libsmb2** is at `3284118`.
 - **The crash report** names the thread it happened on, and reports the
   console's processor time limit; the console ending PSFlyCast is one line in
   the log, not a crash.
@@ -1087,13 +1087,13 @@ git clone https://github.com/mihawk-99/PS5_PayloadSDK
 git clone https://github.com/sahlberg/libsmb2
 git clone https://github.com/libretro/libretro-database      # optional: the cheat files
 mkdir deps-src
-git clone --depth 1 --branch n9.0.2 https://github.com/FFmpeg/FFmpeg deps-src/ffmpeg-n9.0.2
-git clone --depth 1 --branch v3.6.7 https://github.com/Mbed-TLS/mbedtls deps-src/mbedtls-3.6.7
+git clone --depth 1 --branch n9.0.3 https://github.com/FFmpeg/FFmpeg deps-src/ffmpeg-n9.0.3
+git clone --depth 1 --branch v3.6.8 https://github.com/Mbed-TLS/mbedtls deps-src/mbedtls-3.6.8
 
 # The revisions this version is built with.
 git -C crux2 checkout 08c3507a3ac3f3f904cb36f02cef1f36335a67bc
 git -C PS5_Vulkan checkout 7f492b4c6f67a4e8c8c67a4272cfeef22abea9cc
-git -C libsmb2 checkout 177a9dec5545d16591076a524e0a68c8a7051749
+git -C libsmb2 checkout 3284118c1d94a09cbb87b2457e88dfca27c4fde5
 
 # PS5_Vulkan's own payload SDK (b83202b, which the driver is compiled with),
 # its host tool and libc.prx.
@@ -1149,7 +1149,7 @@ What is in this build, and whose it is:
 | The title's start-up, link layout and `libc.prx`; the platform layer (heap, guest memory, the libc functions a title lacks) | Mihawk-99's fork of the payload SDK; [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk) by John Törnblom and contributors | GPL-3.0-or-later |
 | USB drive access (`sandbox-elevator.elf` and its client) | The sandbox-elevation example of ps5-native-app-boilerplate, by BlackBearReloaded | GPL-3.0 |
 | Network shares | [libsmb2](https://github.com/sahlberg/libsmb2), by Ronnie Sahlberg | LGPL-2.1 |
-| Game videos | [FFmpeg](https://ffmpeg.org) n9.0.2 (libavformat, libavcodec, libavutil; H.264, AAC and MP3 decoding only), built from its source by `shell/ps5/tools/build-ffmpeg.sh` | LGPL-2.1-or-later |
+| Game videos | [FFmpeg](https://ffmpeg.org) n9.0.3 (libavformat, libavcodec, libavutil; H.264, AAC and MP3 decoding only), built from its source by `shell/ps5/tools/build-ffmpeg.sh` | LGPL-2.1-or-later |
 | RAR archives (`shell/ps5/third_party/unarr`) | [libunarr](https://github.com/selmf/unarr), by the unarr project, unmodified (RAR reader only) | LGPL-3.0 |
 | Frame generation, second way: AMD FSR3's optical flow (`shell/ps5/third_party/ps5-framegen`) | [ps5-framegen](https://github.com/Swordpdf/ps5-framegen) by swordpdf, unmodified, with AMD's FidelityFX SDK 2.3.0 shaders | GPL-3.0-or-later; AMD's shaders MIT |
 | Frame generation, third way: MihawkGen (`shell/ps5/third_party/mihawkgen`) | [PS5_MihawkGen](https://github.com/mihawk-99/PS5_MihawkGen) by Mihawk, unmodified, with its trained network | GPL-3.0-or-later |

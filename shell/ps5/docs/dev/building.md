@@ -13,8 +13,8 @@ which a release's source notice points to; this page is what a developer needs b
 | Crux2's driver patches | `../crux2` (a checkout or worktree) `ps5/patches/mesa-27` | `08c3507` | `build-radv-psflycast.sh` (`CRUX2_REVISION=`) |
 | PSFlyCast's driver patches | `shell/ps5/mesa/0001` to `0008` | in this repository | the script requires each by subject |
 | Payload SDK fork | github.com/mihawk-99/PS5_PayloadSDK, its `platform/tools/setup-sdk.sh` | `3345cde` (SDK v0.45) | README's `sdk=` line |
-| libsmb2 | `../libsmb2` | `177a9de` | README's checkout line; `shell/ps5/ps5.cmake` lists its files by name |
-| FFmpeg, mbedTLS | `../deps-src/ffmpeg-n9.0.2`, `../deps-src/mbedtls-3.6.7` | n9.0.2, v3.6.7 | README's clone lines |
+| libsmb2 | `../libsmb2` | `3284118` (master, 8 December 2026; the console's arc4random as its random source, `shell/ps5/smb/config.h`) | README's checkout line; `shell/ps5/ps5.cmake` lists its files by name |
+| FFmpeg, mbedTLS | `../deps-src/ffmpeg-n9.0.3`, `../deps-src/mbedtls-3.6.8` | n9.0.3, v3.6.8 | README's clone lines |
 | libretro-database | `../libretro-database` (the cheat files) | its master | none |
 
 Before a build: look for newer upstream Flycast `dev` and newer parts, and say what changed
