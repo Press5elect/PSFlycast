@@ -832,6 +832,14 @@ void noteStack()
 void forgetStack()
 {
 	const pthread_t self = pthread_self();
+	// Its name's slot too: a later thread can be given the same handle, and would read as this one.
+	for (NamedThread& s : named)
+		if (s.thread.load(std::memory_order_acquire) == self)
+		{
+			s.name[0] = 0;
+			s.thread.store(pthread_t{}, std::memory_order_release);
+			break;
+		}
 	for (ThreadStack& s : stacks)
 		if (s.thread.load(std::memory_order_acquire) == self)
 		{

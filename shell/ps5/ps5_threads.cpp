@@ -49,6 +49,11 @@ struct Start
 	uint32_t mxcsr;
 };
 
+void forget(void *)
+{
+	ps5::diag::forgetStack();
+}
+
 void *trampoline(void *opaque)
 {
 	const Start run = *static_cast<Start *>(opaque);
@@ -59,8 +64,12 @@ void *trampoline(void *opaque)
 	PS5ThreadLayout::threadStarting();
 	// Its stack's bounds, for a crash report's return addresses (ps5_diag.cpp).
 	ps5::diag::noteStack();
-	void *const result = run.start(run.argument);
-	ps5::diag::forgetStack();
+	// Its stack's and its name's slots are let go as it ends, by pthread_exit too (a cleanup
+	// handler runs then, where the code after the start routine does not).
+	void *result;
+	pthread_cleanup_push(forget, nullptr);
+	result = run.start(run.argument);
+	pthread_cleanup_pop(1);
 	ps5p_run_thread_destructors();
 	return result;
 }

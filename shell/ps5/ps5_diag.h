@@ -71,7 +71,7 @@ void nameThread(const char *name);
 
 // The calling thread's stack bounds, kept for the crash report's return addresses (its handler
 // may not ask for them). Every thread as it starts (ps5_threads.cpp) and the main thread;
-// forgetStack as a thread ends. Up to 256 threads at once.
+// forgetStack as a thread ends (its name's slot, nameThread, is let go too). Up to 256 threads at once.
 void noteStack();
 void forgetStack();
 }
