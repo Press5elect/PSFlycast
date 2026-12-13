@@ -68,6 +68,24 @@ build, as does Settings > About.
 
 ## Next version (in test)
 
+Added:
+
+- **Go back to the build before** (the update screen, Triangle): the build an update replaced is
+  kept, checked file by file, and put back the same safe way an update is installed.
+- **Achievements as the console's trophy notifications**, with the badge, the points and the
+  trophy sound (Settings > Achievements > Use System Trophy Notifications).
+
+Changed:
+
+- **The graphics driver** is PSSwanStation's: PS5_Mesa main of 17 November with Crux2's driver
+  patches, and Mesa main of 20 November with 20 later fixes (OGBox's); a failed allocation waits
+  for the GPU without a time limit. The first games after the update compile their shaders again.
+- **mbedTLS 3.6.8** (a security release), **FFmpeg n9.0.3** and **libsmb2** of 8 December.
+- **The press that closes the menu** (Cross on Resume, OPTIONS, the touch pad) no longer reaches the
+  game: a button held then counts only once it is pressed again.
+- **The boot log** has the display's waits every 10 s of a game, the memory given back after each
+  game, and every change to a setting (general or the game's own; passwords not shown).
+
 Fixed:
 
 - **An update stopped at the wrong moment** could leave the title without its program: each file
