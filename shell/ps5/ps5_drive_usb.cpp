@@ -992,7 +992,11 @@ private:
 // --------------------------------------------------------------- looking
 
 // The watcher's thread looks every 2 s (deviceNames); a game's or a copy's thread opens a drive
-// (openDevice): what is known of the nodes, the ports and the kernel's lines is under lookMutex.
+// (openDevice). One look at a time (passMutex: the ports, the kernel's lines, `passes`, and only
+// the look writes `known` and `taken`); what openDevice reads of `known` and `taken` is under
+// lookMutex, held only while they are read or changed: not over a look's USB requests (an
+// INQUIRY waits for the drive's time-outs), which a game's start would otherwise wait for.
+std::mutex passMutex;
 std::mutex lookMutex;
 std::map<std::string, Found> known;		// per ugen node, as last looked at
 std::set<std::string> taken;			// nodes read as drives
@@ -1358,7 +1362,7 @@ void readKernelLog()
 
 std::vector<std::string> deviceNames()
 {
-	std::lock_guard<std::mutex> lock(lookMutex);
+	std::lock_guard<std::mutex> pass(passMutex);
 	std::vector<std::string> out;
 	std::vector<std::string> nodes;
 	if (DIR *dir = opendir("/dev"))
@@ -1371,16 +1375,20 @@ std::vector<std::string> deviceNames()
 	std::sort(nodes.begin(), nodes.end());
 	// Nodes that went away: forgotten, so that a device plugged in again at
 	// the same address is looked at afresh.
-	for (auto it = known.begin(); it != known.end();)
 	{
-		if (std::find(nodes.begin(), nodes.end(), it->first) == nodes.end())
+		std::lock_guard<std::mutex> lock(lookMutex);
+		for (auto it = known.begin(); it != known.end();)
 		{
-			taken.erase(it->first);
-			it = known.erase(it);
+			if (std::find(nodes.begin(), nodes.end(), it->first) == nodes.end())
+			{
+				taken.erase(it->first);
+				it = known.erase(it);
+			}
+			else
+				++it;
 		}
-		else
-			++it;
 	}
+	// Only this pass (under passMutex) changes `known` and `taken`: it reads them unlocked below.
 	std::vector<std::string> fresh;
 	for (const std::string& node : nodes)
 		if (known.find(node) == known.end())
@@ -1422,7 +1430,10 @@ std::vector<std::string> deviceNames()
 				// Looked at again with the count, which decides; told then.
 				look(f.node, attached, massStorage, decided);
 			}
-			known[f.node] = decided;
+			{
+				std::lock_guard<std::mutex> lock(lookMutex);
+				known[f.node] = decided;
+			}
 			if (decided.massStorage && decided.why.empty())
 			{
 				// Only a drive: INQUIRY says what kind of device it is. A disk
@@ -1437,18 +1448,27 @@ std::vector<std::string> deviceNames()
 					{
 						diag::mark("usb drive: %s: INQUIRY: \"%s\", a CD/DVD drive: listed as a disc drive", f.node.c_str(),
 								name.c_str());
+						std::lock_guard<std::mutex> lock(lookMutex);
 						taken.insert(f.node);
 					}
 					else
 					{
-						known[f.node].why = format("INQUIRY says it is device type %u (\"%s\"), not a CD/DVD drive", type, name.c_str());
-						diag::mark("usb drive: %s: %s: left alone", f.node.c_str(), known[f.node].why.c_str());
+						const std::string why = format("INQUIRY says it is device type %u (\"%s\"), not a CD/DVD drive", type, name.c_str());
+						{
+							std::lock_guard<std::mutex> lock(lookMutex);
+							known[f.node].why = why;
+						}
+						diag::mark("usb drive: %s: %s: left alone", f.node.c_str(), why.c_str());
 					}
 				}
 				else
 				{
-					known[f.node].why = drive ? "INQUIRY failed" : error;
-					diag::mark("usb drive: %s: not read: %s", f.node.c_str(), known[f.node].why.c_str());
+					const std::string why = drive ? "INQUIRY failed" : error;
+					{
+						std::lock_guard<std::mutex> lock(lookMutex);
+						known[f.node].why = why;
+					}
+					diag::mark("usb drive: %s: not read: %s", f.node.c_str(), why.c_str());
 				}
 			}
 		}
