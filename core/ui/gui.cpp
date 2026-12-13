@@ -66,6 +66,9 @@ using namespace i18n;
 #include "../../shell/ps5/bigpicture.h"
 #include "../../shell/ps5/ps5_frontend.h"
 #endif
+#ifdef USE_PS5
+#include "../../shell/ps5/ps5_pad.h"
+#endif
 
 bool game_started;
 
@@ -1584,6 +1587,10 @@ void gui_display_ui()
 	uiThreadRunner.execTasks();
 	ImguiFileTexture::resetLoadCount();
 
+#ifdef USE_PS5
+	// PSFlyCast: what closed the menu is let go in the game before it runs again.
+	ps5::pad::watchMenu();
+#endif
 	if (gui_state == GuiState::Closed)
 		emu.start();
 }

@@ -41,6 +41,43 @@ static void autoSave() {
 		saveFile();
 }
 
+#ifdef USE_PS5
+}	// namespace config
+namespace ps5
+{
+// ps5_main.cpp: a setting's change for the boot log. `before` or `after` null: the entry was not
+// there, or is gone; `batch`: written by Settings::save, which writes every option.
+void settingChanged(const std::string& section, const std::string& key, const std::string *before,
+		const std::string *after, bool batch);
+}
+namespace config
+{
+// PSFlyCast: an entry as it was before a write, said to settingChanged when the write changed it.
+struct Change
+{
+	const std::string& section;
+	const std::string& key;
+	bool had;
+	std::string before;
+
+	Change(const std::string& section, const std::string& key)
+		: section(section), key(key), had(cfgdb.hasEntry(section, key)),
+		  before(had ? cfgdb.getString(section, key) : std::string())
+	{
+	}
+	~Change()
+	{
+		const bool has = cfgdb.hasEntry(section, key);
+		const std::string after = has ? cfgdb.getString(section, key) : std::string();
+		if (had != has || before != after)
+			ps5::settingChanged(section, key, had ? &before : nullptr, has ? &after : nullptr, !autoSaving);
+	}
+};
+#define PS5_SETTING_CHANGE(section, key) const Change change(section, key)
+#else
+#define PS5_SETTING_CHANGE(section, key)
+#endif
+
 bool open()
 {
 	if (get_writable_config_path("").empty())
@@ -73,7 +110,10 @@ bool open()
 }
 
 void saveStr(const std::string& section, const std::string& key, const std::string& value) {
-	cfgdb.set(section, key, value);
+	{
+		PS5_SETTING_CHANGE(section, key);
+		cfgdb.set(section, key, value);
+	}
 	autoSave();
 }
 
@@ -82,7 +122,10 @@ std::string loadStr(const std::string& section, const std::string& key, const st
 }
 
 void saveInt(const std::string& section, const std::string& key, int value) {
-	cfgdb.set(section, key, value);
+	{
+		PS5_SETTING_CHANGE(section, key);
+		cfgdb.set(section, key, value);
+	}
 	autoSave();
 }
 
@@ -94,12 +137,18 @@ int64_t loadInt64(const std::string& section, const std::string& key, int64_t de
 	return cfgdb.getInt64(section, key, def);
 }
 void saveInt64(const std::string& section, const std::string& key, int64_t value) {
-	cfgdb.set(section, key, value);
+	{
+		PS5_SETTING_CHANGE(section, key);
+		cfgdb.set(section, key, value);
+	}
 	autoSave();
 }
 
 void saveBool(const std::string& section, const std::string& key, bool value) {
-	cfgdb.set(section, key, value);
+	{
+		PS5_SETTING_CHANGE(section, key);
+		cfgdb.set(section, key, value);
+	}
 	autoSave();
 }
 
@@ -120,10 +169,16 @@ bool hasSection(const std::string& section) {
 }
 
 void deleteSection(const std::string& section) {
+#ifdef USE_PS5
+	// PSFlyCast: a game's own settings all taken away, in one line.
+	if (cfgdb.hasSection(section))
+		ps5::settingChanged(section, {}, nullptr, nullptr, false);
+#endif
 	cfgdb.deleteSection(section);
 }
 
 void deleteEntry(const std::string& section, const std::string& key) {
+	PS5_SETTING_CHANGE(section, key);
 	cfgdb.deleteEntry(section, key);
 }
 
@@ -135,7 +190,10 @@ void setAutoSave(bool autoSaving)
 }
 
 void saveFloat(const std::string& section, const std::string& key, float value) {
-	cfgdb.set(section, key, value);
+	{
+		PS5_SETTING_CHANGE(section, key);
+		cfgdb.set(section, key, value);
+	}
 	autoSave();
 }
 float loadFloat(const std::string& section, const std::string& key, float def) {

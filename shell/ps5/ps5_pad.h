@@ -219,6 +219,10 @@ void init();
 void term();
 // Reads every pad and feeds Flycast. Called once per frame by os_UpdateInputState.
 void poll();
+// Looks whether the menu closed over a game since the last look: then the buttons held are let go
+// in the game and kept from it until each is let go (ps5_release_gate.h). Called by poll and by
+// gui_display_ui before the game runs again.
+void watchMenu();
 // Player 1's pad (or an all-released state when none is connected).
 const State& player1();
 // A short buzz on player 1's pad for the menus (Settings > Controls > Vibration in the menus, from

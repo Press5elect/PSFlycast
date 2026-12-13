@@ -32,6 +32,9 @@ struct LaunchRequest
 };
 extern LaunchRequest launchRequest;
 extern bool elevated;			// the sandbox was left (USB drives, /data)
+// Gives what the title heap freed back to the direct memory the GPU and the emulator share, and
+// writes the heap's figures to the boot log with `why` (after a game; ps5_main.cpp, after Crux2).
+void trimHeap(const char *why);
 // Frame pacing, "Sync to display": the display's refresh paces the game, and
 // the sound follows it by resampling a little faster or slower (ps5_audio.cpp).
 // Off, the sound keeps its exact rate, and now and then a frame is shown twice

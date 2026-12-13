@@ -124,6 +124,7 @@ void BaseVulkanRenderer::gameEnded()
 	if (std::this_thread::get_id() != renderThread)
 	{
 		ps5::diag::mark("graphics: the game closed off the render thread: its textures go with the next game's first frame");
+		ps5::trimHeap("after the game");
 		ps5::diag::memory("after the game");
 		return;
 	}

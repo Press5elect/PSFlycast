@@ -1329,7 +1329,10 @@ void VulkanContext::NewFrame()
 #if defined(USE_PS5)
 	// What a closed game left is given back by now (ReleaseGameResources).
 	if (ps5display::memoryIn > 0 && --ps5display::memoryIn == 0)
+	{
+		ps5::trimHeap("after the game");
 		ps5::diag::memory("after the game");
+	}
 #endif
 	vk::CommandBuffer commandBuffer = *commandBuffers[currentImage];
 	commandBuffer.begin(vk::CommandBufferBeginInfo(vk::CommandBufferUsageFlagBits::eOneTimeSubmit));

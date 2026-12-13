@@ -11,6 +11,7 @@
 	(PS5SX2, whose testers found a PS5 title's pad starts in haptics mode).
 */
 #include "ps5_pad.h"
+#include "ps5_release_gate.h"
 #include "third_party/move_management/move_management_client.hpp"
 #include "third_party/move_management/aim_screen_profile.hpp"
 
@@ -363,6 +364,8 @@ public:
 	// joystick (most arcade games) is played with either.
 	void feed(const State& s, const PadData& rawIn)
 	{
+		lastState = s;
+		lastRaw = rawIn;
 		u32 buttons = s.buttons;
 		// What the mouse and keyboard have of this pad is not the controller's as well.
 		PadData raw = rawIn;
@@ -384,6 +387,10 @@ public:
 			buttons |= stickDirections(raw.lx, raw.ly);
 		else
 			stickHeld = 0;
+		// What was held when the menu closed is not the game's until let go.
+		buttons = gate.pass(buttons);
+		if ((gate.held & L2) != 0) raw.l2 = 0;
+		if ((gate.held & R2) != 0) raw.r2 = 0;
 		// Turbo: a held button of the chosen ones is up for every other half
 		// period. The clock is the console's, so every button beats together.
 		const u32 turbo = (u32)TurboButtons & (Cross | Circle | Square | Triangle | L1 | R1);
@@ -473,6 +480,17 @@ public:
 		PadData raw{};
 		raw.lx = raw.ly = raw.rx = raw.ry = 128;
 		feed(none, raw);
+	}
+
+	// The menu closed over the game: the buttons held now are let go in the
+	// game at once (before it runs again), and kept from it until each is let
+	// go on the pad. The last poll fed again, with no new press in it.
+	void gateHeld()
+	{
+		gate.arm();
+		State s = lastState;
+		s.pressed = 0;
+		feed(s, lastRaw);
 	}
 
 	// The pad's turn since the previous poll, for the gun and the mouse
@@ -730,6 +748,9 @@ private:
 	u32 stickHeld = 0;		// the d-pad directions the left stick holds
 	u32 lastButtons = 0;
 	u32 lastSticks = 0;		// the sticks' directions held, as buttons
+	ReleaseGate gate;		// what was held when the menu closed (ps5_release_gate.h)
+	State lastState;		// the last poll, for gateHeld
+	PadData lastRaw{ .lx = 128, .ly = 128, .rx = 128, .ry = 128 };
 	int lastAxes[6] = { 0, 0, 0, 0, -32768, -32768 };
 	float rumbleStart = 0.f;	// the pack's power when the effect started, 0 to 1
 	float rumbleHz = 0.f;		// its vibration frequency
@@ -1693,6 +1714,18 @@ void poll()
 	twinStickLayout();
 	// PlayStation Move controllers through Move Management (off unless turned on).
 	pollMove();
+	// The touch pad's press closes the menu from within feed (EMU_BTN_MENU).
+	watchMenu();
+}
+
+void watchMenu()
+{
+	static MenuWatch menu;
+	if (!menu.closed(gui_is_open(), game_started))
+		return;
+	for (auto& pad : pads)
+		if (pad)
+			pad->gateHeld();
 }
 
 void menuBuzz(float strength, u32 durationMs)

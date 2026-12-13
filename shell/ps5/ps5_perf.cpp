@@ -22,6 +22,10 @@
 	a stretch, at most 30 a game), and a "session:" line when it ends: the
 	average speed, the time under 95% and the longest stretch of it.
 
+	And every ten seconds of a game, where the presenter waited for an image
+	to draw into, and why (the driver's counts, Mesa patch 0016, as OGBox,
+	Crux2 and PSSwanStation log them): a "presenter: acquire:" line.
+
 	And what the game asks of the graphics chip (rend/pvr_facts.h): two
 	"graphics:" lines at its first frame and again whenever one of those
 	modes changes, so that a picture problem can be matched to them.
@@ -42,6 +46,11 @@
 #include <cstdio>
 #include <mutex>
 #include <string>
+
+// The driver's acquire wait counts since the last call (PS5_Mesa patch 0016): acquires, those that
+// waited, then for a vblank, a GPU frame, a full queue and images all held, the waits and their
+// nanoseconds. Weak: without the patch it is null and there is no line.
+extern "C" int wsi_videoout_take_wait_stats(uint64_t *values, int count) __attribute__((weak));
 
 namespace ps5::perf
 {
@@ -100,6 +109,27 @@ bool behindNow;				// the last whole second was slow
 Clock::time_point gameBegan;
 bool gameCounted;			// gameBegan is this game's
 bool listening;
+Clock::time_point acquireBegan;	// the driver's acquire counts start here
+
+// The driver's acquire waits since acquireBegan, taken (so the next window starts from nothing)
+// and, with `say`, written per second. A vblank is the display's pace, the GPU a present still
+// waiting for its frame, a full queue flips still to show.
+void acquireWaits(Clock::time_point now, bool say)
+{
+	if (wsi_videoout_take_wait_stats == nullptr)
+		return;
+	uint64_t w[10] = {};
+	const int n = wsi_videoout_take_wait_stats(w, 10);
+	const double seconds = std::chrono::duration<double>(now - acquireBegan).count();
+	acquireBegan = now;
+	if (!say || n != 10 || w[0] == 0)
+		return;
+	const double s = std::max(seconds, 1.0);
+	ps5::diag::mark("presenter: acquire: per second %.0f acquires, %.0f waited; vblank %.0f (%.1f ms/s), "
+			"GPU frame %.0f (%.1f ms/s), queue full %.0f (%.1f ms/s), images held %.0f (%.1f ms/s)",
+			w[0] / s, w[1] / s, w[2] / s, w[3] / 1e6 / s, w[4] / s, w[5] / 1e6 / s, w[6] / s, w[7] / 1e6 / s,
+			w[8] / s, w[9] / 1e6 / s);
+}
 
 #ifdef PS5_PVR_FACTS
 u32 factsSerial;			// the facts last logged; 0 for none this game
@@ -235,8 +265,12 @@ void present(bool fresh, bool made)
 		countsBegan = vkcount::now();
 		window = Span();
 		behindNow = false;
+		// What the presenter waited for in the menu is not the game's.
+		acquireWaits(now, false);
 	}
 	last = now;
+	if (std::chrono::duration<double>(now - acquireBegan).count() >= 10.0)
+		acquireWaits(now, true);
 #ifdef PS5_PVR_FACTS
 	// The game's first frame, and then once a second whether the modes changed.
 	if (fresh && (factsSerial == 0 || window.shown == 0))

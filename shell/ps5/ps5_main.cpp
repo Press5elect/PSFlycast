@@ -50,6 +50,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
@@ -221,6 +222,109 @@ void loadOptions(const std::string& dir)
 	fclose(f);
 }
 
+// Every settings change in the boot log, with its scope: what a player changed before a problem
+// is read from there (after Crux2 and PSSwanStation). Passwords and tokens are named, not shown.
+namespace
+{
+bool secret(const std::string& name)
+{
+	std::string lower = name;
+	for (char& c : lower)
+		c = (char)tolower((unsigned char)c);
+	for (const char *word : { "password", "passwd", "token", "secret" })
+		if (lower.find(word) != std::string::npos)
+			return true;
+	return false;
+}
+
+std::string shownValue(const std::string *value, bool hidden)
+{
+	if (value == nullptr)
+		return "(none)";
+	if (hidden)
+		return "(not shown)";
+	return value->size() > 120 ? value->substr(0, 120) + "..." : *value;
+}
+
+// frontend.cfg's text as key and value, one a line.
+std::vector<std::pair<std::string, std::string>> optionLines(const std::string& text)
+{
+	std::vector<std::pair<std::string, std::string>> out;
+	size_t at = 0;
+	while (at < text.size())
+	{
+		size_t end = text.find('\n', at);
+		if (end == std::string::npos)
+			end = text.size();
+		const std::string line = text.substr(at, end - at);
+		at = end + 1;
+		const size_t eq = line.find(" = ");
+		if (eq != std::string::npos)
+			out.emplace_back(line.substr(0, eq), line.substr(eq + 3));
+	}
+	return out;
+}
+
+// What changed in frontend.cfg from one write to the next. Not its bookkeeping (the settings
+// update reached, the last splash picture shown).
+void logOptionChanges(const std::string& before, const std::string& after)
+{
+	const auto was = optionLines(before);
+	const auto now = optionLines(after);
+	auto find = [](const std::vector<std::pair<std::string, std::string>>& lines, const std::string& key) {
+		for (const auto& line : lines)
+			if (line.first == key)
+				return &line.second;
+		return (const std::string *)nullptr;
+	};
+	auto say = [](const std::string& key, const std::string *from, const std::string *to) {
+		if (key == "defaults" || key == "splash_last")
+			return;
+		ps5::diag::mark("settings: %s: %s -> %s (general, frontend.cfg)", key.c_str(), shownValue(from, false).c_str(),
+				shownValue(to, false).c_str());
+	};
+	for (const auto& line : now)
+	{
+		const std::string *from = find(was, line.first);
+		if (from == nullptr || *from != line.second)
+			say(line.first, from, &line.second);
+	}
+	for (const auto& line : was)
+		if (find(now, line.first) == nullptr)
+			say(line.first, &line.second, nullptr);
+}
+} // namespace
+
+// config::saveStr and the others (core/cfg/cfg.cpp): an entry of emu.cfg changed. Scope: the
+// game's own when the section is the loaded game's, otherwise general. Settings::save writes
+// every option: an entry it adds is one a new build brought, written with the value it already
+// had, and is not a change.
+void settingChanged(const std::string& section, const std::string& key, const std::string *before,
+		const std::string *after, bool batch)
+{
+	const std::string& gameId = ::settings.content.gameId;
+	const bool own = !gameId.empty() && section == gameId;
+	if (key.empty())
+	{
+		ps5::diag::mark("settings: every one of the game's own taken away (%s)", section.c_str());
+		return;
+	}
+	if (batch && !own && before == nullptr)
+		return;
+	std::string name = key;
+	if (own && name.rfind("config.", 0) == 0)
+		name = name.substr(7);
+	else if (!own && section != "config")
+		name = section + "." + key;
+	const bool hidden = secret(section) || secret(key);
+	if (own)
+		ps5::diag::mark("settings: %s: %s -> %s (the game's own, %s)", name.c_str(), shownValue(before, hidden).c_str(),
+				after == nullptr ? "the general value" : shownValue(after, hidden).c_str(), gameId.c_str());
+	else
+		ps5::diag::mark("settings: %s: %s -> %s (general)", name.c_str(), shownValue(before, hidden).c_str(),
+				shownValue(after, hidden).c_str());
+}
+
 void saveOptions()
 {
 	if (optionsFile.empty())
@@ -259,6 +363,21 @@ void saveOptions()
 	static std::string lastSaved;
 	if (length <= 0 || length >= (int)sizeof(text) || lastSaved.compare(0, std::string::npos, text, length) == 0)
 		return;
+	// What changed since the last write, or since the file as this start found it.
+	{
+		std::string before = lastSaved;
+		if (before.empty())
+			if (FILE *old = fopen(optionsFile.c_str(), "r"))
+			{
+				char buffer[4096];
+				size_t got;
+				while ((got = fread(buffer, 1, sizeof(buffer), old)) > 0)
+					before.append(buffer, got);
+				fclose(old);
+			}
+		if (!before.empty())
+			logOptionChanges(before, std::string(text, length));
+	}
 	FILE *f = fopen(optionsFile.c_str(), "w");
 	if (f == nullptr)
 		return;
@@ -412,6 +531,9 @@ void redirectLogs(const std::string& dir)
 // into memory, a save state) stays mapped, out of the direct memory the GPU and the emulator
 // share. ps5_heap_trim, every 10 s as the SDK asks, gives it back. A line in the boot log when
 // a trim gave back 16 MiB or more, so a console run shows whether it does anything here.
+// The timed trim and the one after a game take turns (both read the figures around their trim).
+static std::mutex heapTrimMutex;
+
 void startHeapTrim()
 {
 #ifdef PS5_HEAP_TRIM
@@ -419,6 +541,7 @@ void startHeapTrim()
 		for (;;)
 		{
 			sleep(10);
+			std::lock_guard<std::mutex> lock(heapTrimMutex);
 			struct ps5_heap_stats before{};
 			ps5_heap_stats(&before);
 			ps5_heap_trim();
@@ -569,6 +692,26 @@ void setFolders()
 }
 
 } // namespace
+
+// After a game, once its textures and the renderer's copies are given back (the "memory after the
+// game" line follows): a trim at once, not at the next 10 s, so the library and the next game
+// start with that memory, and the heap's figures (Crux2 601f4ee: without a trim the largest free
+// run stayed 2.5-4.3 GB after a game, against about 9.3 at the start).
+void ps5::trimHeap(const char *why)
+{
+#ifdef PS5_HEAP_TRIM
+	std::lock_guard<std::mutex> lock(heapTrimMutex);
+	struct ps5_heap_stats before{};
+	ps5_heap_stats(&before);
+	ps5_heap_trim();
+	struct ps5_heap_stats after{};
+	ps5_heap_stats(&after);
+	ps5::diag::mark("heap %s: %zu MiB mapped (%zu before the trim), %zu MiB in use, %zu MiB at most",
+			why, after.mapped_bytes >> 20, before.mapped_bytes >> 20, after.in_use_bytes >> 20, after.peak_bytes >> 20);
+#else
+	(void)why;
+#endif
+}
 
 void ps5::applyFolders()
 {
