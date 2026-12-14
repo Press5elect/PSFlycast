@@ -75,8 +75,10 @@ build, as does Settings > About.
 Added:
 
 - **Cheats from GameHacking.org** (after Crux2's; Dreamcast discs): Download cheats from
-  GameHacking.org on a game's Cheats page finds the game's page by its name and region, makes
-  its Action Replay codes cheats and saves them as a cheat file chosen for the game.
+  GameHacking.org on a game's Cheats page finds the game's page by its name, checks it against the
+  disc's version, regions and product number (a choice when two fit), makes its Action Replay codes
+  cheats and saves them as a cheat file chosen for the game; Update reads it again, and a file you
+  changed is kept. The codes that are not cheats are listed with why.
 
 Fixed:
 

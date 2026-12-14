@@ -76,10 +76,16 @@ On the build machine, without a console:
   its shaders, and was drawn on a PC from test pictures.
 - Cheats from GameHacking.org (`shell/ps5/ps5_gamehacking_logic.h`): made-up pages in the site's
   shapes (the list's headings and links with their numbers of codes, a game found by its name with
-  TOSEC versions and regions, a game page's codes with their devices and groups, Cloudflare's
-  pages), under ASan and UBSan; also read once against pages of the site saved by the owner (a
-  letter of the Dreamcast list and a game page), not kept. Not covered: the site's answers to a console, and
-  Flycast's reading of the codes it gets (its own tests, `tests/src/CheatManagerTest.cpp`).
+  TOSEC versions and regions, a game page's codes with their devices and groups, the file names
+  of its export form, Cloudflare's pages); which page is the disc's (its header's version,
+  regions, product number and year against a page's: taken, told apart, or a choice); the check
+  of a cheat file before it replaces one (a cut file, a page); what is remembered per disc; a
+  changed or foreign file of the same name never replaced. Under ASan and UBSan; also read once
+  against pages of the site saved by the owner (a letter of the Dreamcast list and a game page),
+  not kept. Flycast's own reading of the codes and its cheat files is its own test
+  (`tests/src/CheatManagerTest.cpp`); a code of the saved page was also put through it once and
+  the file loaded back, not kept. Not covered: the site's answers to a console, the work file
+  and renames on the console's file system.
 - Frame generation (`shell/ps5/ps5_framegen.cpp`), the file itself in a
   test of its own, on a software Vulkan driver with the validation layer
   on, which had nothing to say. Test pictures with the true in-between

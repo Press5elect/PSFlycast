@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -185,6 +186,140 @@ static void cloudflare()
 	CHECK(!isBlocked(403, "<html>forbidden</html>"));
 }
 
+// Which page is the disc's: what its header says against what the site writes of a page.
+static void identity()
+{
+	const Disc d = discOf("T-1234N   ", "V1.010", "19991005", "U       ");
+	CHECK(d.product == "T1234N" && d.version == "1.010" && d.year == "1999");
+	CHECK(d.regions.size() == 1 && d.regions[0] == "usa");
+	const Disc all = discOf("MK-51000", "V1.000", "19990909", "JUE     ");
+	CHECK(all.regions.size() == 3);
+	const Disc none = discOf("", "", "", "");
+	CHECK(none.product.empty() && none.version.empty() && none.regions.empty());
+
+	Says tosec;
+	readTitle("Big Race v1.010 (1999)(Maker)(NTSC)(US)[!][1S T-1234N]", tosec);
+	CHECK(tosec.versions.size() == 1 && tosec.versions[0] == "1.010");
+	CHECK(tosec.years.size() == 1 && tosec.years[0] == "1999");
+	CHECK(tosec.regions.size() == 1 && tosec.regions[0] == "usa");
+	CHECK(tosec.products.size() == 1 && tosec.products[0] == "T1234N");
+	Says redump;
+	readTitle("Big Race (Europe) (En,Fr,De)", redump);
+	CHECK(redump.versions.empty() && redump.products.empty() && redump.regions.size() == 1 && redump.regions[0] == "europe");
+	Says pal;
+	readTitle("Big Race v1.001 (1999)(Maker)(PAL)(M5)[!]", pal);
+	CHECK(pal.regions.size() == 1 && pal.regions[0] == "europe" && pal.products.empty());	// "M5" is not a product
+
+	// A game page's file names, in the shape of the site's export form.
+	const std::string page =
+			"<select id=\"filename\" class=\"form-control chosen-select\" name=\"filename\">"
+			" <option value=\"Big Race (USA)\" selected=\"selected\">Big Race (USA)</option>"
+			" <option value=\"Big Race (USA)\">Big Race (USA)</option> <option value=\"\"></option>"
+			" <option value=\"Big Race v1.010 (1999)(Maker)(NTSC)(US)[!][1S T-1234N]\">x</option>"
+			"</select><select id=\"other\"><option value=\"not this\"></option></select>";
+	const std::vector<std::string> files = pageFiles(page);
+	CHECK(files.size() == 2 && files[0] == "Big Race (USA)" && files[1].find("T-1234N") != std::string::npos);
+	CHECK(pageFiles("<p>no form</p>").empty());
+
+	// The page of the disc's own version, region and product number fits; another version or a
+	// region the disc is not for tells it apart.
+	Says onPage;
+	readTitle("Big Race (USA)", onPage);
+	for (const std::string& f : files)
+		readTitle(f, onPage);
+	Fit f = fit(d, onPage);
+	CHECK(!f.other && f.score == 8 + 4 + 2 + 1);
+	CHECK(fit(d, pal).other);								// version 1.001 for a 1.010 disc
+	Says europe;
+	readTitle("Big Race (Europe)", europe);
+	CHECK(fit(d, europe).other);							// a USA disc
+	CHECK(!fit(all, europe).other && fit(all, europe).score == 0);	// a disc for every region: no say
+	Says nothingSaid;
+	readTitle("Big Race", nothingSaid);
+	CHECK(!fit(d, nothingSaid).other && fit(d, nothingSaid).score == 0);
+	CHECK(!fit(none, pal).other);							// a header that says nothing tells nothing apart
+
+	// Deciding: the only one that fits; the one that fits better; two as good, or only others:
+	// the player chooses.
+	auto cand = [&](const char *title, const Disc& disc) {
+		Candidate c;
+		c.link.title = title;
+		readTitle(title, c.says);
+		c.fit = fit(disc, c.says);
+		return c;
+	};
+	Decision one = decide({ cand("Big Race v1.001 (1999)(Maker)(PAL)[!]", d), cand("Big Race (USA)", d) });
+	CHECK(one.take == 1 && !one.choose);
+	Decision better = decide({ cand("Big Race (USA)", d), cand("Big Race v1.010 (1999)(Maker)(NTSC)(US)[!]", d) });
+	CHECK(better.take == 1);
+	Decision two = decide({ cand("Big Race (USA)", d), cand("Big Race (USA) (RE)", d) });
+	CHECK(two.take < 0 && two.choose && !two.onlyOthers);
+	Decision others = decide({ cand("Big Race (Europe)", d), cand("Big Race (Japan)", d) });
+	CHECK(others.take < 0 && others.choose && others.onlyOthers);
+	Decision titleOnly = decide({ cand("Big Race", none) });
+	CHECK(titleOnly.take == 0);
+	CHECK(decide({}).take < 0 && !decide({}).choose);
+}
+
+// The files: the check of a cheat file before it replaces one, what is remembered, and the name a
+// new file gets beside one someone changed.
+static void files()
+{
+	const std::string flycast =
+			"cheat0_address = 1234\ncheat0_cheat_type = 1\ncheat0_desc = Infinite Lives\ncheat0_value = 3\n"
+			"cheat1_address = 1240\ncheat1_desc = Two\ncheats = 2\n";
+	CHECK(chtCount(flycast) == 2);
+	CHECK(chtCount("cheats = \"1\"\ncheat0_desc = \"A\"\ncheat0_address = \"4194304\"\n") == 1);
+	CHECK(chtCount(flycast.substr(0, 60) + "\ncheats = 2\n") == -1);	// cut short: a cheat missing
+	CHECK(chtCount("<html><title>Error</title></html>") == -1);			// a page, not a cheat file
+	CHECK(chtCount("") == -1);
+	CHECK(chtCount("cheats = x\n") == -1);
+
+	CHECK(fingerprint("abc") == fingerprint("abc"));
+	CHECK(fingerprint("abc") != fingerprint("abd"));
+	CHECK(fingerprint("").size() == 16);
+
+	const Remembered r{ "51000", "Big Race (USA)", "GameHacking - Big Race (USA).cht" };
+	Remembered back;
+	CHECK(parseRemembered(rememberedText(r), back) && back.page == r.page && back.title == r.title && back.file == r.file);
+	CHECK(!parseRemembered("x1\nT\nA.cht\n", back));					// not a page id
+	CHECK(!parseRemembered("1\nT\n../A.cht\n", back));				// not a file of the folder
+	CHECK(!parseRemembered("1\nT\n", back));
+	CHECK(!parseRemembered("1\nT\nA.txt\n", back));
+
+	const std::string ours = "cheats = 1\ncheat0_desc = A\ncheat0_address = 1\n";
+	std::map<std::string, std::string> folder, made;
+	auto there = [&folder](const std::string& n, std::string& t) {
+		auto i = folder.find(n);
+		return i != folder.end() ? (t = i->second, true) : false;
+	};
+	auto record = [&made](const std::string& n, std::string& t) {
+		auto i = made.find(n);
+		return i != made.end() ? (t = i->second, true) : false;
+	};
+	const std::string name = "GameHacking - Big Race (USA).cht";
+	std::string kept;
+	CHECK(placeFor(name, there, record, &kept) == name && kept.empty());	// nothing there
+	folder[name] = ours;
+	made[name] = fingerprint(ours) + "\n";
+	CHECK(placeFor(name, there, record, &kept) == name && kept.empty());	// ours, unchanged: replaced
+	folder[name] = ours + "cheat1_desc = mine\n";							// changed by its player
+	CHECK(placeFor(name, there, record, &kept) == "GameHacking - Big Race (USA) (2).cht" && kept == name);
+	kept.clear();
+	made.erase(name);														// one of that name, not made here
+	folder[name] = ours;
+	CHECK(placeFor(name, there, record, &kept) == "GameHacking - Big Race (USA) (2).cht" && kept == name);
+	kept.clear();
+	folder["GameHacking - Big Race (USA) (2).cht"] = ours;					// the second name ours
+	made["GameHacking - Big Race (USA) (2).cht"] = fingerprint(ours);
+	CHECK(placeFor(name, there, record, &kept) == "GameHacking - Big Race (USA) (2).cht");
+
+	const Disc d = discOf("T-1234N", "V1.010", "19991005", "U");
+	CHECK(discKey(d, "Big Race (USA)") == "T1234N_1.010_big_race");
+	CHECK(discKey(d, "Big Race (USA)") != discKey(discOf("T-1234N", "V1.001", "", "E"), "Big Race (Europe)"));
+	CHECK(discKey(discOf("", "", "", ""), "../x/y").find('/') == std::string::npos);
+}
+
 int main()
 {
 	titles();
@@ -193,6 +328,8 @@ int main()
 	codesOnAPage();
 	usableCodes();
 	cloudflare();
+	identity();
+	files();
 	std::printf("gamehacking: %d of %d checks passed\n", run - failed, run);
 	return failed == 0 ? 0 : 1;
 }

@@ -13,7 +13,7 @@ Builds 94 to 101 (v1.3.5 to v1.3.9) have not been run on a console. What each ne
 | 95, v1.3.6 | the elevation helper's counted root references (protocol 2); the boot log ring; finding servers |
 | 96, v1.3.7 | 4 MiB network buffers (a share's speed); driver patches 0003 and 0004; payload SDK `e105cf6` |
 | 97, v1.3.8 | the log settings; fewer writes (library file, pipeline cache, states, configs) |
-| 123 | cheats from GameHacking.org (the Cheats page's Download row: `cheats: gamehacking.org:` lines; whether the site's Cloudflare lets the console in); Flycast of 13 December (the sound processor's recompiler: a reverse subtraction's carry) |
+| 123 | cheats from GameHacking.org (the Cheats page's Download row: `cheats: gamehacking.org:` lines; whether the site's Cloudflare lets the console in; the next build adds the check against the disc's header, the choice, Update and the kept file); Flycast of 13 December (the sound processor's recompiler: a reverse subtraction's carry) |
 | 122, v1.4.4 | the release: build 121's code, the version 1.4.4 |
 | 121 | frame generation's still guard (PSFlyCast's own way: dither and fine texture that stand still) |
 | 120 | the Sinden Lightgun (`sinden:` lines; [sinden-lightgun.md](sinden-lightgun.md)); Flycast of 12 December (Scale vertex position; Atomiswave loading); the second and third bug hunts' fixes: a USB disc game's start (`disc:` lines), going back on a nearly full drive, the release gate with the touch pad, the notification relay's answer (`notify:` lines), the crash report when a report is slow |
@@ -144,6 +144,24 @@ the same port not aiming at the same time, and a controller turned off mid-game 
 buttons. Move Management's packet axes are taken as the DualSense's (yaw from the gyro's second
 axis, pitch from its first); if the aim turns the wrong way, that is where to look. No rumble:
 Move Management does not receive it yet (its PROTOCOL.md).
+
+## Cheats from GameHacking.org (build 123 on): what it cannot do, and why
+
+- **No export for the Dreamcast.** The site's own export (`/inc/sub.exportCodes.php`, which Crux2
+  uses for PCSX2 files) has an empty list of formats on Dreamcast pages (`sysID` 2; seen on a page
+  the owner saved, 14 December 2026): no RetroArch/Libretro `.cht` comes from the server. The codes
+  are read off the page (and its groups, `/modules/game.php`) and Flycast makes the cheat file
+  (`addGameSharkCheat`, `saveCheatFile`): the same RetroArch form as the libretro database's
+  Dreamcast files, which Flycast's loader reads (structured fields, no `cheatN_code`). If the
+  site adds a Dreamcast format, its exact value is to be read off the form, not guessed.
+- **No CRC32 match.** Flycast computes no checksum of a disc, and which file of a dump the list's
+  CRC32 is of is not written on the site (sizes of 690K, 2M, 21M on Redump-named rows, about 1133M
+  on TOSEC-named ones). The disc's header (version, regions, product number, year) is compared
+  instead.
+- **No cookies kept between requests.** The title's HTTP client gives no answer headers; nothing
+  that is asked needs a session (no export).
+- **Cloudflare.** The site answered this project's build machine HTTP 403 (its check); whether it
+  lets a console in is unknown until a console tries.
 
 ## Asked for, not done yet
 

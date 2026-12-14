@@ -323,12 +323,24 @@ namespace gamehacking
 {
 // Cheats from GameHacking.org for the running Dreamcast game (ps5_gamehacking.cpp): asked for in
 // the background, when its player asks; nothing is sent otherwise.
+// Download: the file made for this disc before when there is one (no request), else the site is
+// asked. Update: the site is asked again for the page the cheats came from.
 void start();
+void update();
+// Whether cheats were downloaded for this disc before (the row is then Update).
+bool downloaded();
+// When several pages fit the disc as well, or only pages of other versions were found: them, to
+// choose from ("A Game (USA) (fits: version 1.000, usa)"); choose() downloads one.
+std::vector<std::string> choices();
+void choose(size_t index);
 // Whether a download is under way; what it is doing or how it ended, for the Cheats page.
 bool busy();
 std::string note();
+// The last file's codes that could not be made cheats, each with why.
+std::vector<std::string> notUsable();
 // When one has ended with codes, on the interface's thread with the game stopped: they are made the
-// game's cheats and saved as "GameHacking - <title>.cht" in <root>/cheats. Its name, or empty.
+// game's cheats and saved as "GameHacking - <title>.cht" in <root>/cheats (another name when a
+// file of that name was changed since it was written here). Its name, or empty.
 std::string finish();
 }
 

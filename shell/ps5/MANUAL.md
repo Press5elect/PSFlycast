@@ -519,18 +519,26 @@ ones you want; left and right on the first row pick another file. Your own
 **Cheats from GameHacking.org (Dreamcast discs).** The Cheats page's second
 row, **Download cheats from GameHacking.org**, looks the game up on
 GameHacking.org by its name (the site's Dreamcast list has no serials): the
-file's name, else the disc's own title or its folder's name. It takes a page
-with exactly that name, brackets and version aside, the one of the file's
-region first ("(USA)", "(Europe)"), and makes its Action Replay codes cheats,
-saved as
-`cheats/GameHacking - <title>.cht` and chosen for the game. It takes a few
-seconds a step (the site is asked a few seconds apart) and says what it is
-doing. Codes that let you pick a value are left out. If the site has nothing
-for the game, it is not asked again for a week. A game the site calls
-differently ("A Game - Subtitle" for a file named "A Game") is not found:
-rename the file as the site names it. The site may answer a console
-with a browser check; the page then says so. Nothing is sent to GameHacking.org
-unless you choose this row.
+file's name, else the disc's own title or its folder's name. Of the pages with
+exactly that name (brackets and version aside), it takes the one that is this
+disc: what the disc's header says (its version, regions, product number) is
+compared with what the site writes of each page, and a page that says it is
+for another version or region is not taken. When two pages fit as well, or
+only other versions are found, they are listed below the row: choose one, or
+none. Its Action Replay codes are made cheats with Flycast's own reading of
+them, saved as `cheats/GameHacking - <title>.cht` (a RetroArch cheat file, as
+the others in that folder) and chosen for the game. The codes that could not
+be made cheats (a value to fill in, master codes, kinds Flycast does not
+know) are listed at the end of the page, with why. It takes a few seconds a
+step (the site is asked a few seconds apart) and says what it is doing.
+
+Once downloaded, the row is **Update cheats from GameHacking.org**: it reads
+the same page again. A downloaded file you changed is never replaced: the new
+one is saved beside it as "... (2).cht". If the site has nothing for the game,
+it is not asked again for a week. A game the site calls differently ("A Game -
+Subtitle" for a file named "A Game") is not found: rename the file as the site
+names it. The site may answer a console with a browser check; the page then
+says so. Nothing is sent to GameHacking.org unless you choose this row.
 
 **Patches (60 FPS, widescreen).** These are code changes for one version of a
 game, kept apart from cheats. None come with PSFlyCast. If you put your own
