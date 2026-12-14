@@ -13,6 +13,7 @@ Builds 94 to 101 (v1.3.5 to v1.3.9) have not been run on a console. What each ne
 | 95, v1.3.6 | the elevation helper's counted root references (protocol 2); the boot log ring; finding servers |
 | 96, v1.3.7 | 4 MiB network buffers (a share's speed); driver patches 0003 and 0004; payload SDK `e105cf6` |
 | 97, v1.3.8 | the log settings; fewer writes (library file, pipeline cache, states, configs) |
+| 124 | cheats from GameHacking.org reworked: the page checked against the disc's header (`cheats: gamehacking.org: game ...` lines with what agreed or told it apart), the choice rows, Update, a changed file kept as "(2)", the codes that are not cheats listed |
 | 123 | cheats from GameHacking.org (the Cheats page's Download row: `cheats: gamehacking.org:` lines; whether the site's Cloudflare lets the console in; the next build adds the check against the disc's header, the choice, Update and the kept file); Flycast of 13 December (the sound processor's recompiler: a reverse subtraction's carry) |
 | 122, v1.4.4 | the release: build 121's code, the version 1.4.4 |
 | 121 | frame generation's still guard (PSFlyCast's own way: dither and fine texture that stand still) |
