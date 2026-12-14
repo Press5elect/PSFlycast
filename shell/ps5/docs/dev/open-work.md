@@ -13,6 +13,7 @@ Builds 94 to 101 (v1.3.5 to v1.3.9) have not been run on a console. What each ne
 | 95, v1.3.6 | the elevation helper's counted root references (protocol 2); the boot log ring; finding servers |
 | 96, v1.3.7 | 4 MiB network buffers (a share's speed); driver patches 0003 and 0004; payload SDK `e105cf6` |
 | 97, v1.3.8 | the log settings; fewer writes (library file, pipeline cache, states, configs) |
+| 123 | cheats from GameHacking.org (the Cheats page's Download row: `cheats: gamehacking.org:` lines; whether the site's Cloudflare lets the console in); Flycast of 13 December (the sound processor's recompiler: a reverse subtraction's carry) |
 | 122, v1.4.4 | the release: build 121's code, the version 1.4.4 |
 | 121 | frame generation's still guard (PSFlyCast's own way: dither and fine texture that stand still) |
 | 120 | the Sinden Lightgun (`sinden:` lines; [sinden-lightgun.md](sinden-lightgun.md)); Flycast of 12 December (Scale vertex position; Atomiswave loading); the second and third bug hunts' fixes: a USB disc game's start (`disc:` lines), going back on a nearly full drive, the release gate with the touch pad, the notification relay's answer (`notify:` lines), the crash report when a report is slow |
