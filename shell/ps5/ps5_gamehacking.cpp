@@ -8,7 +8,7 @@
 
 	What is asked and read is in ps5_gamehacking_logic.h. Here: the requests, on a
 	thread of their own, a few seconds apart, through the title's one HTTP client;
-	"nothing found" remembered for a week (<root>/data/gamehacking/<product>.none);
+	"nothing found" remembered for a week (<root>/data/gamehacking/<title>.none);
 	and the codes made the game's cheats with Flycast's own reading of Action
 	Replay codes, saved as a cheat file beside the others.
 */
@@ -42,7 +42,7 @@ std::atomic<bool> working{false};
 std::string lastNote;			// under mutex
 std::vector<Code> found;		// under mutex: the codes of the last download, until finish()
 std::string foundTitle;			// under mutex
-std::string foundGame;			// under mutex: the game id they were asked for
+std::string foundGame;			// under mutex: the game file they were asked for
 
 void say(const std::string& line)
 {
@@ -50,9 +50,12 @@ void say(const std::string& line)
 	lastNote = line;
 }
 
-std::string nothingPath(const std::string& product)
+std::string nothingPath(const std::string& key)
 {
-	return rootDir + "data/gamehacking/" + productKey(product) + ".none";
+	std::string file;
+	for (char c : key)
+		file.push_back(c == ' ' ? '_' : c);
+	return rootDir + "data/gamehacking/" + file.substr(0, 100) + ".none";
 }
 
 struct Answer
@@ -89,7 +92,7 @@ private:
 	unsigned asked = 0;
 };
 
-void run(std::string product, std::vector<std::string> names)
+void run(std::string game, std::vector<std::string> names)
 {
 	auto end = [](const std::string& line) {
 		ps5::diag::mark("cheats: gamehacking.org: %s", line.c_str());
@@ -97,9 +100,12 @@ void run(std::string product, std::vector<std::string> names)
 		working = false;
 	};
 	struct stat st;
-	const std::string nothing = nothingPath(product);
+	std::string key;	// the names asked for: two games of one file name ("disc.gdi") are not one
+	for (const std::string& n : names)
+		key += (key.empty() ? "" : "+") + nameKey(n);
+	const std::string nothing = nothingPath(key);
 	if (stat(nothing.c_str(), &st) == 0 && time(nullptr) - st.st_mtime < NothingKept)
-		return end("nothing for " + product + " a few days ago; asked again after a week.");
+		return end("nothing for \"" + key + "\" a few days ago; asked again after a week.");
 
 	Session session;
 	bool sure = true;		// every answer was the site's own: "nothing" can be remembered
@@ -113,10 +119,12 @@ void run(std::string product, std::vector<std::string> names)
 		if (isBlocked(a.status, a.body))
 			return end("GameHacking.org's Cloudflare check refused the console (HTTP " + std::to_string(a.status) + ").");
 		sure &= a.status == 200 || a.status == 404;
-		for (const std::string& id : a.status == 200 ? gameLinks(a.body) : std::vector<std::string>())
+		const std::vector<Link> listed = a.status == 200 ? links(a.body) : std::vector<Link>();
+		for (const std::string& id : pick(listed, names))
 			if (std::find(pages.begin(), pages.end(), id) == pages.end())
 				pages.push_back(id);
-		ps5::diag::mark("cheats: gamehacking.org: \"%s\": HTTP %d, %zu game pages", title.c_str(), a.status, pages.size());
+		ps5::diag::mark("cheats: gamehacking.org: \"%s\": HTTP %d, %zu listed, %zu of this game", title.c_str(), a.status,
+				listed.size(), pages.size());
 		if (!pages.empty())
 			break;
 	}
@@ -140,11 +148,6 @@ void run(std::string product, std::vector<std::string> names)
 			sure = false;
 			continue;
 		}
-		if (!namesProduct(page.body, product))
-		{
-			ps5::diag::mark("cheats: gamehacking.org: game %s is not %s", id.c_str(), product.c_str());
-			continue;
-		}
 		title = pageTitle(page.body);
 		codes = ps5::gamehacking::codes(page.body);
 		const std::vector<std::string> more = groups(page.body);
@@ -161,14 +164,15 @@ void run(std::string product, std::vector<std::string> names)
 				if (std::none_of(codes.begin(), codes.end(), [&c](const Code& o) { return o.id == c.id; }))
 					codes.push_back(std::move(c));
 		}
-		ps5::diag::mark("cheats: gamehacking.org: game %s is %s: %zu codes, %zu groups", id.c_str(), product.c_str(),
+		ps5::diag::mark("cheats: gamehacking.org: game %s (%s): %zu codes, %zu groups", id.c_str(), title.c_str(),
 				codes.size(), more.size());
-		break;
+		if (!codes.empty())
+			break;
 	}
 
 	if (codes.empty())
 	{
-		const std::string why = title.empty() ? "no game page of GameHacking.org names " + product + "."
+		const std::string why = title.empty() ? "GameHacking.org lists no game called \"" + searchTitle(names.front()) + "\"."
 				: "its game page has no codes.";
 		if (sure)
 		{
@@ -185,7 +189,7 @@ void run(std::string product, std::vector<std::string> names)
 		std::lock_guard<std::mutex> lock(mutex);
 		found = std::move(codes);
 		foundTitle = title.empty() ? names.front() : title;
-		foundGame = product;
+		foundGame = game;
 	}
 	end(std::to_string(found.size()) + " codes found; making them cheats...");
 }
@@ -195,24 +199,37 @@ void start()
 {
 	if (working.exchange(true))
 		return;
-	const std::string product = settings.content.gameId;
-	if (!settings.platform.isConsole() || productKey(product).size() < 4)
+	// The game by its name: the Dreamcast list has no serials. The file's name first (it carries
+	// the region: "A Game (USA)"), then the disc's own title, then its folder's name (a disc kept
+	// as "A Game (USA)/disc.gdi").
+	const std::string& path = settings.content.fileName;
+	const size_t slash = path.find_last_of("/\\");
+	const std::string file = get_file_basename(slash == std::string::npos ? path : path.substr(slash + 1));
+	std::string folder;
+	if (slash != std::string::npos && slash > 0)
 	{
-		say("Only for Dreamcast discs (a product number is needed).");
+		const size_t up = path.find_last_of("/\\", slash - 1);
+		folder = path.substr(up == std::string::npos ? 0 : up + 1, slash - (up == std::string::npos ? 0 : up + 1));
+	}
+	std::vector<std::string> names;
+	for (const std::string& n : { file, settings.content.title, folder })
+		if (!nameKey(n).empty() && std::none_of(names.begin(), names.end(),
+				[&n](const std::string& o) { return nameKey(o) == nameKey(n); }))
+			names.push_back(n);
+	if (!settings.platform.isConsole() || names.empty())
+	{
+		say("Only for Dreamcast games.");
 		working = false;
 		return;
 	}
-	std::vector<std::string> names;
-	if (!settings.content.title.empty())
-		names.push_back(settings.content.title);
-	names.push_back(get_file_basename(settings.content.fileName));
+	const std::string game = settings.content.fileName;
 	{
 		std::lock_guard<std::mutex> lock(mutex);
 		found.clear();
 		lastNote = "Asking GameHacking.org...";
 	}
-	ps5::diag::mark("cheats: gamehacking.org: asked for %s", product.c_str());
-	std::thread(run, product, names).detach();
+	ps5::diag::mark("cheats: gamehacking.org: asked for \"%s\"", names.front().c_str());
+	std::thread(run, game, names).detach();
 }
 
 bool busy()
@@ -232,7 +249,7 @@ std::string finish()
 	std::string title;
 	{
 		std::lock_guard<std::mutex> lock(mutex);
-		if (working || found.empty() || foundGame != settings.content.gameId)
+		if (working || found.empty() || foundGame != settings.content.fileName)
 			return "";
 		codes = std::move(found);
 		found.clear();

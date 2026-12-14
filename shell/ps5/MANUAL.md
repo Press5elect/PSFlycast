@@ -518,12 +518,17 @@ ones you want; left and right on the first row pick another file. Your own
 
 **Cheats from GameHacking.org (Dreamcast discs).** The Cheats page's second
 row, **Download cheats from GameHacking.org**, looks the game up on
-GameHacking.org by its title, takes the page whose disc has this game's product
-number, and makes its Action Replay codes cheats, saved as
+GameHacking.org by its name (the site's Dreamcast list has no serials): the
+file's name, else the disc's own title or its folder's name. It takes a page
+with exactly that name, brackets and version aside, the one of the file's
+region first ("(USA)", "(Europe)"), and makes its Action Replay codes cheats,
+saved as
 `cheats/GameHacking - <title>.cht` and chosen for the game. It takes a few
 seconds a step (the site is asked a few seconds apart) and says what it is
 doing. Codes that let you pick a value are left out. If the site has nothing
-for the game, it is not asked again for a week. The site may answer a console
+for the game, it is not asked again for a week. A game the site calls
+differently ("A Game - Subtitle" for a file named "A Game") is not found:
+rename the file as the site names it. The site may answer a console
 with a browser check; the page then says so. Nothing is sent to GameHacking.org
 unless you choose this row.
 

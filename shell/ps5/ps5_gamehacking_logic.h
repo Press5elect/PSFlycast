@@ -11,11 +11,12 @@
 	for one game, when its player asks (never for all games at once), the console
 
 	  1. asks the Dreamcast list for the game's title (gamehacking.org/system/dc/<title>):
-	     links to game pages;
-	  2. reads those pages, as Action Replay codes (the page's own Device filter,
-	     ?format=ar), and keeps the one whose disc names the game's product number
-	     ("T-8109N", in the file names it lists);
-	  3. reads the codes written on it (a checkbox named codID[], the code's name,
+	     links to game pages, each with its title ("A Game (USA)");
+	  2. keeps those whose title is the game's (brackets and case aside; the
+	     Dreamcast list has no serials to go by), the one of the game's region
+	     ("(USA)", "(Europe)", as its file is named) first;
+	  3. reads that page, as Action Replay codes (the page's own Device filter,
+	     ?format=ar): the codes written on it (a checkbox named codID[], the code's name,
 	     its device, the code in a <pre>), and those of its groups, which the page
 	     loads apart (/modules/game.php).
 
@@ -159,42 +160,6 @@ inline std::string_view between(std::string_view s, size_t at, std::string_view 
 }
 } // namespace detail
 
-/// A product number as it is compared: letters and digits only, upper case ("T-8109N" is "T8109N").
-inline std::string productKey(std::string_view s)
-{
-	std::string out;
-	for (char c : s)
-		if (detail::alnum(c))
-			out.push_back(detail::up(c));
-	return out;
-}
-
-/// Whether a page names the product number as a word of its own ("[1S T-8109N]", "T8109N"), not
-/// inside a longer one ("T-8109N50"). Too short a number (under 4 letters and digits) never matches.
-inline bool namesProduct(std::string_view html, std::string_view product)
-{
-	const std::string want = productKey(product);
-	if (want.size() < 4)
-		return false;
-	// The page's letters and digits, each run of them a word; '-', '_', ' ' and '.' join a number's parts.
-	std::string word;
-	auto check = [&]() {
-		const bool found = word == want;
-		word.clear();
-		return found;
-	};
-	for (char c : html)
-	{
-		if (detail::alnum(c))
-			word.push_back(detail::up(c));
-		else if (c == '-' || c == '_' || c == '.')
-			continue;
-		else if (check())
-			return true;
-	}
-	return check();
-}
-
 /// The title as the search is asked it: without what is in brackets ("(USA)", "[!]"), spaces made
 /// single; empty when nothing is left.
 inline std::string searchTitle(std::string_view title)
@@ -217,7 +182,92 @@ inline std::string searchTitle(std::string_view title)
 			continue;
 		single.push_back(std::isspace((unsigned char)c) ? ' ' : c);
 	}
-	return single;
+	// A disc's version as TOSEC names it ("A Game v1.001": a dot in it) is not the game's title.
+	std::string out2;
+	size_t i = 0;
+	while (i < single.size())
+	{
+		size_t e = single.find(' ', i);
+		if (e == std::string::npos)
+			e = single.size();
+		const std::string_view w = std::string_view(single).substr(i, e - i);
+		const bool version = w.size() >= 2 && (w[0] == 'v' || w[0] == 'V') && std::isdigit((unsigned char)w[1])
+				&& w.find('.') != std::string_view::npos
+				&& std::all_of(w.begin() + 1, w.end(), [](char c) { return std::isdigit((unsigned char)c) || c == '.'; });
+		if (!version)
+		{
+			if (!out2.empty())
+				out2.push_back(' ');
+			out2.append(w);
+		}
+		i = e + 1;
+	}
+	return out2;
+}
+
+/// A title as titles are compared: its words, lower case, letters and digits only ("&" is "and"),
+/// what is in brackets and a version left out: "A Game: Second-Run v1.001 (USA)" is
+/// "a game second run".
+inline std::string nameKey(std::string_view title)
+{
+	std::string out;
+	bool space = false;
+	for (char c : searchTitle(title))
+	{
+		if (detail::alnum(c))
+		{
+			if (space && !out.empty())
+				out.push_back(' ');
+			out.push_back((char)std::tolower((unsigned char)c));
+			space = false;
+		}
+		else if (c == '&')
+		{
+			if (!out.empty())
+				out.push_back(' ');
+			out += "and";
+			space = true;
+		}
+		else
+			space = true;
+	}
+	return out;
+}
+
+/// What a title has in brackets, lower case, each word apart, a region named one way whichever way
+/// the name writes it (TOSEC's "US", "PAL", "JP" are "usa", "europe", "japan"):
+/// "A Game (USA, Europe) [!]" has "usa", "europe" and "!".
+inline std::vector<std::string> tags(std::string_view title)
+{
+	std::vector<std::string> out;
+	std::string word;
+	int depth = 0;
+	auto put = [&]() {
+		if (word == "us")
+			word = "usa";
+		else if (word == "eu" || word == "pal")
+			word = "europe";
+		else if (word == "jp" || word == "ja" || word == "jpn")
+			word = "japan";
+		if (!word.empty() && std::find(out.begin(), out.end(), word) == out.end())
+			out.push_back(word);
+		word.clear();
+	};
+	for (char c : title)
+	{
+		if (c == '(' || c == '[')
+			depth++;
+		else if (c == ')' || c == ']')
+		{
+			put();
+			depth = std::max(0, depth - 1);
+		}
+		else if (depth > 0 && (c == ',' || std::isspace((unsigned char)c)))
+			put();
+		else if (depth > 0)
+			word.push_back((char)std::tolower((unsigned char)c));
+	}
+	return out;
 }
 
 /// The titles to ask for, in order, once each (ignoring case), at most MostSearches: each name's
@@ -290,16 +340,29 @@ inline std::string groupForm(std::string_view gameId, std::string_view groupId)
 			"&filter%5Bname%5D=&filter%5Bformat%5D=ar&filter%5Benc%5D=&filter%5Bhacker%5D=";
 }
 
-/// The game pages a list links to (href="/game/ID" or "https://gamehacking.org/game/ID"), in order,
-/// once each, at most `most`.
-inline std::vector<std::string> gameLinks(std::string_view html, size_t most = 50)
+/// A game page a list links to.
+struct Link
 {
-	std::vector<std::string> out;
+	std::string id;		// "51815" (gamehacking.org/game/51815)
+	std::string title;	// "A Game (USA)": its group's title and the link's own text
+	int codes = -1;		// what the list says it has; -1 when the list does not say
+};
+
+/// The game pages a list links to (href="/game/ID" or "https://gamehacking.org/game/ID"), in order,
+/// once each, at most `most`. The Dreamcast list puts a game's versions under a heading row
+/// (<th class="active">A Game v1.001</th>), each linked by what tells it apart ("(USA)",
+/// "(1999)(Maker)(PAL)[!]") with its number of codes in the row's last cell: a link's title is the
+/// heading's and its own text, unless its text already names the game.
+inline std::vector<Link> links(std::string_view html, size_t most = 100)
+{
+	std::vector<Link> out;
+	static const std::string_view heading = "<th class=\"active\"";
 	static const std::string_view keys[] = { "href=\"/game/", "href=\"https://gamehacking.org/game/" };
+	std::string group;
 	size_t at = 0;
 	while (out.size() < most)
 	{
-		size_t best = std::string_view::npos, len = 0;
+		size_t best = html.find(heading, at), len = 0;
 		for (std::string_view key : keys)
 		{
 			const size_t f = html.find(key, at);
@@ -308,16 +371,92 @@ inline std::vector<std::string> gameLinks(std::string_view html, size_t most = 5
 		}
 		if (best == std::string_view::npos)
 			break;
-		size_t i = best + len;
-		std::string id;
-		while (i < html.size() && std::isdigit((unsigned char)html[i]))
-			id.push_back(html[i++]);
-		at = i;
-		if (id.empty() || i >= html.size() || (html[i] != '"' && html[i] != '/' && html[i] != '?' && html[i] != '#'))
+		if (len == 0)
+		{
+			const size_t gt = html.find('>', best);
+			const size_t end = gt == std::string_view::npos ? gt : html.find("</th>", gt);
+			if (end == std::string_view::npos)
+				break;
+			group = detail::text(std::string(html.substr(gt + 1, end - gt - 1)).c_str());
+			at = end;
 			continue;
-		if (std::find(out.begin(), out.end(), id) == out.end())
-			out.push_back(id);
+		}
+		size_t i = best + len;
+		Link l;
+		while (i < html.size() && std::isdigit((unsigned char)html[i]))
+			l.id.push_back(html[i++]);
+		at = i;
+		if (l.id.empty() || i >= html.size() || (html[i] != '"' && html[i] != '/' && html[i] != '?' && html[i] != '#'))
+			continue;
+		const size_t gt = html.find('>', i);
+		const size_t end = gt == std::string_view::npos ? gt : html.find("</a>", gt);
+		if (end == std::string_view::npos)
+			continue;
+		std::string_view inside = html.substr(gt + 1, end - gt - 1);
+		const size_t small = inside.find("<small");
+		if (small != std::string_view::npos)
+			inside = inside.substr(0, small);
+		const std::string own = detail::text(std::string(inside).c_str());
+		const std::string g = nameKey(group), o = nameKey(own);
+		l.title = group.empty() || (!g.empty() && o.compare(0, g.size(), g) == 0) ? own
+				: own.empty() ? group : group + " " + own;
+		// The row's last cell, when it is a number: the codes the page has.
+		const size_t row = html.find("</tr>", end);
+		const std::string_view cells = html.substr(end, row == std::string_view::npos ? 0 : row - end);
+		const size_t td = cells.rfind("<td");
+		if (td != std::string_view::npos)
+		{
+			const size_t open = cells.find('>', td), close = cells.find("</td>", td);
+			if (open != std::string_view::npos && close != std::string_view::npos && open < close)
+			{
+				const std::string n = detail::trim(cells.substr(open + 1, close - open - 1));
+				if (!n.empty() && n.size() < 7 && std::all_of(n.begin(), n.end(), [](char c) { return std::isdigit((unsigned char)c) != 0; }))
+					l.codes = std::stoi(n);
+			}
+		}
+		at = end;
+		if (std::none_of(out.begin(), out.end(), [&l](const Link& o) { return o.id == l.id; }))
+			out.push_back(std::move(l));
 	}
+	return out;
+}
+
+/// The game pages whose title is the game's, best first, at most MostPages: a title that is one of
+/// `names` (nameKey: brackets, version and case aside), those sharing more of the game's own tags
+/// ("usa", "europe", "japan", from `names`) before the others, then those with more codes, in the
+/// list's order otherwise; none the list says has no codes. None when
+/// no title is the game's: another game's codes are worse than none.
+inline std::vector<std::string> pick(const std::vector<Link>& found, const std::vector<std::string>& names)
+{
+	std::vector<std::string> keys, want;
+	for (const std::string& n : names)
+	{
+		const std::string k = nameKey(n);
+		if (!k.empty() && std::find(keys.begin(), keys.end(), k) == keys.end())
+			keys.push_back(k);
+		for (const std::string& t : tags(n))
+			if (std::find(want.begin(), want.end(), t) == want.end())
+				want.push_back(t);
+	}
+	std::vector<std::pair<int, size_t>> scored;	// (shared tags, place in the list)
+	for (size_t i = 0; i < found.size(); i++)
+	{
+		if (found[i].codes == 0 || std::find(keys.begin(), keys.end(), nameKey(found[i].title)) == keys.end())
+			continue;
+		int shared = 0;
+		for (const std::string& t : tags(found[i].title))
+			shared += std::find(want.begin(), want.end(), t) != want.end();
+		scored.emplace_back(shared, i);
+	}
+	std::stable_sort(scored.begin(), scored.end(), [&found](const auto& a, const auto& b) {
+		if (a.first != b.first)
+			return a.first > b.first;
+		return found[a.second].codes > found[b.second].codes;
+	});
+	std::vector<std::string> out;
+	for (const auto& s : scored)
+		if (out.size() < MostPages)
+			out.push_back(found[s.second].id);
 	return out;
 }
 

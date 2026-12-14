@@ -1,5 +1,5 @@
 // PSFlyCast - tests of ps5_gamehacking_logic.h (cheats from GameHacking.org): the list's links, a
-// game page's codes, groups and product number, the requests, Cloudflare's pages told apart.
+// game page's codes and groups, a game found by its name, the requests, Cloudflare's pages told apart.
 // SPDX-FileCopyrightText: 2026 Press5elect
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
@@ -9,6 +9,7 @@
 
 #include "ps5_gamehacking_logic.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -45,20 +46,22 @@ static void titles()
 	CHECK(fileName("").find("game") != std::string::npos);
 }
 
-static void products()
+static void names()
 {
-	CHECK(productKey(" T-8101N ") == "T8101N");
-	const std::string page = "<option value=\"A Game v1.000 (1999)(Maker)(NTSC)(US)[!][1S T-8101N]\">"
-			"<small>A Game (1999)(MK-51000)</small> <td>HDR-0001</td>";
-	CHECK(namesProduct(page, "T-8101N"));
-	CHECK(namesProduct(page, "T8101N"));
-	CHECK(namesProduct(page, "MK-51000"));
-	CHECK(namesProduct(page, "HDR-0001"));
-	CHECK(!namesProduct(page, "T-8101"));		// a part of another number
-	CHECK(!namesProduct(page, "MK-5100"));
-	CHECK(!namesProduct(page, "T-81"));			// too short to tell
-	CHECK(!namesProduct("<p>T-8101N50</p>", "T-8101N"));
-	CHECK(namesProduct("T-8101N", "T-8101N"));		// at the very end
+	CHECK(searchTitle("A Game v1.001 (1999)(Maker)(PAL)[!]") == "A Game");
+	CHECK(searchTitle("Vee v2.0 Racer") == "Vee Racer");
+	CHECK(searchTitle("Vee v2 Racer") == "Vee v2 Racer");
+	CHECK(searchTitle("V8 Racer") == "V8 Racer");		// a word, not a version
+	CHECK(nameKey("A Game: Second-Run (USA)") == "a game second run");
+	CHECK(nameKey("A GAME - SECOND RUN") == "a game second run");
+	CHECK(nameKey("Race & Run v1.000") == "race and run");
+	CHECK(nameKey("(USA)").empty());
+	const std::vector<std::string> t = tags("A Game (USA, Europe) [!]");
+	CHECK(t.size() == 3 && t[0] == "usa" && t[1] == "europe" && t[2] == "!");
+	const std::vector<std::string> tosec = tags("A Game v1.000 (1999)(Maker)(NTSC)(US)(PAL)(JP)");
+	CHECK(std::find(tosec.begin(), tosec.end(), "usa") != tosec.end());
+	CHECK(std::find(tosec.begin(), tosec.end(), "europe") != tosec.end());
+	CHECK(std::find(tosec.begin(), tosec.end(), "japan") != tosec.end());
 }
 
 static void lists()
@@ -68,10 +71,58 @@ static void lists()
 			"<li><a href=\"/game/43\">A Game (USA)</a></li>\n"
 			"<a href=\"/game/43/\">again</a> <a href=\"/game/44x\">not a game link</a>"
 			"<a href=\"/game/45?x=1\">more</a> <a href=\"/games/46\">another page</a>";
-	const std::vector<std::string> links = gameLinks(html);
-	CHECK(links.size() == 3 && links[0] == "52" && links[1] == "43" && links[2] == "45");
-	CHECK(gameLinks(html, 1).size() == 1);
-	CHECK(gameLinks("").empty());
+	const std::vector<Link> l = links(html);
+	CHECK(l.size() == 3 && l[0].id == "52" && l[1].id == "43" && l[2].id == "45");
+	CHECK(l.size() == 3 && l[0].title == "A Game (PAL)" && l[1].title == "A Game (USA)" && l[0].codes == -1);
+	CHECK(links(html, 1).size() == 1);
+	CHECK(links("").empty());
+
+	// The Dreamcast list: a heading row for each game and version, its discs linked under it by
+	// what tells them apart, the number of codes in the last cell.
+	const std::string list =
+			"<table><thead><tr><th>Version</th><th>Serial</th><th>Codes</th></tr></thead><tbody>"
+			"<tr><th class=\"active\" colspan=\"8\">Big Race </th></tr>"
+			"<tr><td><a href=\"https://gamehacking.org/game/10\">(USA)</a></td><td class=\"text-center\"></td>"
+			"<td class=\"text-center\">2M</td><td class=\"text-center\">4</td></tr>"
+			"<tr><th class=\"active\" colspan=\"8\">Big Race v1.001 </th></tr>"
+			"<tr><td><a href=\"https://gamehacking.org/game/11\">(1999)(Maker)(PAL)(M5)[!]</a></td>"
+			"<td class=\"text-center\">1133M</td><td class=\"text-center\">10</td></tr>"
+			"<tr><td><a href=\"https://gamehacking.org/game/12\">(1999)(Maker)(NTSC)(US)[!]</a></td>"
+			"<td class=\"text-center\">1133M</td><td class=\"text-center\">25</td></tr>"
+			"<tr><th class=\"active\" colspan=\"8\">Big Race 2</th></tr>"
+			"<tr><td><a href=\"https://gamehacking.org/game/13\">(USA)</a></td><td class=\"text-center\">40</td></tr>"
+			"<tr><th class=\"active\" colspan=\"8\">Big Race - Night Edition</th></tr>"
+			"<tr><td><a href=\"https://gamehacking.org/game/14\">Big Race - Night Edition</a></td>"
+			"<td class=\"text-center\">7</td></tr>"
+			"<tr><th class=\"active\" colspan=\"8\">Big Race Empty</th></tr>"
+			"<tr><td><a href=\"https://gamehacking.org/game/15\">(Japan)</a></td><td class=\"text-center\">0</td></tr>"
+			"</tbody></table>";
+	const std::vector<Link> d = links(list);
+	CHECK(d.size() == 6);
+	if (d.size() == 6)
+	{
+		CHECK(d[0].title == "Big Race (USA)" && d[0].codes == 4);
+		CHECK(d[1].title == "Big Race v1.001 (1999)(Maker)(PAL)(M5)[!]" && d[1].codes == 10);
+		CHECK(d[2].codes == 25);
+		CHECK(d[3].title == "Big Race 2 (USA)" && d[3].codes == 40);
+		CHECK(d[4].title == "Big Race - Night Edition");		// the link names the game itself
+		CHECK(d[5].codes == 0);
+	}
+
+	// Found by name: the game's own versions only, its region first, then the one with more codes.
+	std::vector<std::string> p = pick(d, { "Big Race (USA)" });
+	CHECK(p.size() == 3 && p[0] == "12" && p[1] == "10" && p[2] == "11");
+	p = pick(d, { "Big Race v1.001 (1999)(Maker)(PAL)(M5)[!]" });
+	CHECK(!p.empty() && p[0] == "11");
+	p = pick(d, { "BIG RACE", "Big Race (Europe)" });		// the disc's title, the file's region
+	CHECK(!p.empty() && p[0] == "11");
+	p = pick(d, { "Big Race 2 (USA)" });
+	CHECK(p.size() == 1 && p[0] == "13");
+	p = pick(d, { "Big Race: Night Edition" });
+	CHECK(p.size() == 1 && p[0] == "14");
+	CHECK(pick(d, { "Big Race Empty (Japan)" }).empty());	// the list says it has no codes
+	CHECK(pick(d, { "Big" }).empty());						// another game's codes are worse than none
+	CHECK(pick(d, { "disc", "" }).empty());
 }
 
 static void codesOnAPage()
@@ -137,7 +188,7 @@ static void cloudflare()
 int main()
 {
 	titles();
-	products();
+	names();
 	lists();
 	codesOnAPage();
 	usableCodes();

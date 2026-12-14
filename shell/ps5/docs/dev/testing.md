@@ -75,9 +75,10 @@ On the build machine, without a console:
 - The Scanlines and CRT shader compiles with the compiler the title uses for
   its shaders, and was drawn on a PC from test pictures.
 - Cheats from GameHacking.org (`shell/ps5/ps5_gamehacking_logic.h`): made-up pages in the site's
-  shapes (the list's links, a game page's codes with their devices and groups, the product number
-  as a word of its own, Cloudflare's pages), under ASan and UBSan; also read once against pages of
-  the site saved by the owner, not kept. Not covered: the site's answers to a console, and
+  shapes (the list's headings and links with their numbers of codes, a game found by its name with
+  TOSEC versions and regions, a game page's codes with their devices and groups, Cloudflare's
+  pages), under ASan and UBSan; also read once against pages of the site saved by the owner (a
+  letter of the Dreamcast list and a game page), not kept. Not covered: the site's answers to a console, and
   Flycast's reading of the codes it gets (its own tests, `tests/src/CheatManagerTest.cpp`).
 - Frame generation (`shell/ps5/ps5_framegen.cpp`), the file itself in a
   test of its own, on a software Vulkan driver with the validation layer
