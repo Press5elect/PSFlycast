@@ -74,20 +74,22 @@ These enhancements do not have identical verification status. Some were tested o
 - Dreamcast VMU and memory-card management.
 - Cheats and optional community game patches.
 - Multi-disc game handling.
+- Sinden Lightgun support for the Dreamcast, NAOMI and Atomiswave light-gun games (added in v1.4.4; not yet used with a gun on a console).
 - In-app update checking and installation.
 
 Some additional Flycast features, including online services, netplay and RetroAchievements, are present in the code but have not all been confirmed on PS5 hardware. See the technical README and testing history for the exact status.
 
 ## Latest release
 
-The latest published release is **[v1.4.3](https://github.com/Press5elect/PSFlycast/releases/tag/v1.4.3)** (build 117, published 30 November 2026).
+The latest published release is **[v1.4.4](https://github.com/Press5elect/PSFlycast/releases/tag/v1.4.4)** (build 122, published 14 December 2026).
 
-The v1.4.3 test build (build 116) was run on a PS5. The What's New screen and the update screen were checked. The release notes explicitly list several changes that had **not** yet been tested on a console at release time:
+The v1.4.4 test build (build 121) was run on a PS5 and confirmed as working. Which of its new parts were tried was not recorded, so these still count as **not** tested on a console:
 
-- Full Flycast MMU emulation on demand.
-- Extended-storage support.
-- The RADV memory-reclamation change.
-- The updated cover-matching logic.
+- Sinden Lightgun support (never used with a gun).
+- Going back to the build before an update.
+- Achievements shown as the console's trophy notifications.
+- The new graphics driver's HDR10, 119.88 Hz and variable refresh rate.
+- Frame generation's still guard.
 
 Earlier releases and test builds have their own console-test history. See [What has run on a console](shell/ps5/docs/history/console-testing.md) for a version-by-version record. Do not assume that every feature listed above or in Flycast's upstream documentation has been validated on PS5.
 
