@@ -14,6 +14,7 @@ keeps stays on the console, in its title folder.
 | RetroAchievements: the user name, then the key the server hands back; the hash that identifies the game; unlocks, leaderboard entries and the rich presence line | retroachievements.org | only while Achievements is on and you are signed in |
 | An unlock's notification: the achievement's title, points and badge address, handed to the console's own notification service on the console itself; the console then fetches the badge from RetroAchievements' media server | the console's notification service; media.retroachievements.org | at an unlock, with Use System Trophy Notifications on |
 | Cover pictures | GitHub (raw.githubusercontent.com, libretro-thumbnails): the request names the game's title | when a cover is downloaded |
+| Cheats from GameHacking.org: the game's title (in the search), then its game pages | gamehacking.org | only when you choose Download cheats from GameHacking.org on a game's Cheats page |
 | Descriptions and release dates | TheGamesDB, asked by Flycast's own scraper | when a game's details are looked up |
 | The update check | the GitHub API, this repository's releases | at start (Settings > About, "Look for updates at start-up") and when Check for updates is used |
 | An update | GitHub, the release's ZIP | when you choose to update |
@@ -24,7 +25,7 @@ keeps stays on the console, in its title folder.
 Each request that PSFlyCast makes itself says it comes from PSFlyCast and its
 version (its User-Agent: `PSFlyCast/<version> (PlayStation 5) Flycast/<version>`). Nothing else about the
 console is sent. What those services do with a request is under their own
-policies (RetroAchievements, GitHub, TheGamesDB, DCNet).
+policies (RetroAchievements, GitHub, TheGamesDB, GameHacking.org, DCNet).
 
 ## What is kept on the console
 

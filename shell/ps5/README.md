@@ -70,6 +70,14 @@ What was run on a console, version by version, and what was not, is in
 If something fails, `flycast-boot.log` says where. Its first lines name the
 build, as does Settings > About.
 
+## Next version (in test)
+
+Added:
+
+- **Cheats from GameHacking.org** (after Crux2's; Dreamcast discs): Download cheats from
+  GameHacking.org on a game's Cheats page finds the game's page by its disc's product number, makes
+  its Action Replay codes cheats and saves them as a cheat file chosen for the game.
+
 ## New in v1.4.4
 
 Added:

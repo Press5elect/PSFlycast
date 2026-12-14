@@ -9,6 +9,7 @@
 #   folders   the folders engine (ps5_folders.cpp), under ASan and UBSan
 #   covers    the cover matching (ps5_covers_match.cpp), under ASan and UBSan
 #   news      "What's new" from the notes and the README (ps5_news.cpp), under ASan and UBSan
+#   gamehacking  what is read of GameHacking.org's pages (ps5_gamehacking_logic.h), ASan and UBSan
 #   menu-release  the press that closes the menu does not reach the game (ps5_release_gate.h)
 #   hdr       HDR output's shaders and copy on lavapipe (ps5_hdr.cpp); says NOT RUN without it
 #   tls       the title's HTTPS client (ps5_tls.cpp) against a local server, ASan and UBSan;
@@ -40,6 +41,7 @@ run ui bash "$here/ui/run.sh" "$work/ui"
 run folders bash "$here/folders/run-folders-tests.sh" "$work/folders"
 run covers bash "$here/covers/run-covers-tests.sh" "$work/covers"
 run news bash "$here/news/run-news-tests.sh" "$work/news"
+run gamehacking bash "$here/gamehacking/run.sh" "$work/gamehacking"
 run update bash "$here/update/run-update-tests.sh" "$work/update"
 run menu-release bash "$here/menu-release/run.sh" "$work/menu-release"
 run hdr bash "$here/hdr/run.sh" "$work/hdr"

@@ -1168,6 +1168,15 @@ int get(const std::string& url, std::vector<uint8_t>& out, unsigned seconds)
 	return covers::get(url, out, seconds);
 }
 
+int request(const char *method, const std::string& url, const std::vector<std::pair<std::string, std::string>>& headers,
+		const std::string& body, std::vector<uint8_t>& out, unsigned seconds)
+{
+	std::lock_guard<std::mutex> lock(covers::httpMutex);
+	const int status = covers::client.request(method, url, headers, body.data(), body.size(), out, seconds, true);
+	covers::last = { covers::client.lastError, covers::client.noNetwork, covers::client.ok };
+	return status;
+}
+
 int download(const std::string& url, const std::string& file, const std::function<bool(uint64_t)>& progress)
 {
 	// The one client, in turn: a second libSceHttp2 client beside it is untried on a console.

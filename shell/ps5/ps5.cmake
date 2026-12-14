@@ -27,6 +27,7 @@ target_sources(${PROJECT_NAME} PRIVATE
 	shell/ps5/ps5_drive_cam.cpp
 	shell/ps5/ps5_drive_usb.cpp
 	shell/ps5/ps5_cheats.cpp
+	shell/ps5/ps5_gamehacking.cpp
 	shell/ps5/ps5_patches.cpp
 	shell/ps5/ps5_mods.cpp
 	shell/ps5/ps5_tools.cpp

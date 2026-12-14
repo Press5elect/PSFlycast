@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace ps5
@@ -296,6 +297,10 @@ namespace net
 // into memory (up to 8 MB): the HTTP status, or -1 when the request could
 // not be made (lastError() then has the system's code, 0 for "not connected").
 int get(const std::string& url, std::vector<uint8_t>& out, unsigned seconds = 20);
+// Any request, with headers and a body; the answer's body whatever its status (up to 64 KiB
+// for one that is not 2xx: a service's reason, or a check that stands in for the page).
+int request(const char *method, const std::string& url, const std::vector<std::pair<std::string, std::string>>& headers,
+		const std::string& body, std::vector<uint8_t>& out, unsigned seconds = 30);
 // A GET into a file, for something large. progress hears how much has
 // arrived and stops the download by returning false. The HTTP status, -1 as
 // above, or -2 when progress stopped it; the file is there only on success.
@@ -312,6 +317,19 @@ std::string userAgent();
 // thread, and each picture may take seconds on a slow link. What matters,
 // an achievement earned, is posted, not fetched, and still goes out.
 void gameEnding(bool ending);
+}
+
+namespace gamehacking
+{
+// Cheats from GameHacking.org for the running Dreamcast game (ps5_gamehacking.cpp): asked for in
+// the background, when its player asks; nothing is sent otherwise.
+void start();
+// Whether a download is under way; what it is doing or how it ended, for the Cheats page.
+bool busy();
+std::string note();
+// When one has ended with codes, on the interface's thread with the game stopped: they are made the
+// game's cheats and saved as "GameHacking - <title>.cht" in <root>/cheats. Its name, or empty.
+std::string finish();
 }
 
 namespace update

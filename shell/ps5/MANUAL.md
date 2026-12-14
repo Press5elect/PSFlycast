@@ -516,6 +516,17 @@ The file with the closest name is loaded with every cheat off. Switch on the
 ones you want; left and right on the first row pick another file. Your own
 `.cht` files go in `cheats/`.
 
+**Cheats from GameHacking.org (Dreamcast discs).** The Cheats page's second
+row, **Download cheats from GameHacking.org**, looks the game up on
+GameHacking.org by its title, takes the page whose disc has this game's product
+number, and makes its Action Replay codes cheats, saved as
+`cheats/GameHacking - <title>.cht` and chosen for the game. It takes a few
+seconds a step (the site is asked a few seconds apart) and says what it is
+doing. Codes that let you pick a value are left out. If the site has nothing
+for the game, it is not asked again for a week. The site may answer a console
+with a browser check; the page then says so. Nothing is sent to GameHacking.org
+unless you choose this row.
+
 **Patches (60 FPS, widescreen).** These are code changes for one version of a
 game, kept apart from cheats. None come with PSFlyCast. If you put your own
 list in `patches/patches.txt`, a game it covers gets a **60 FPS patch** or
