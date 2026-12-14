@@ -78,6 +78,11 @@ Added:
   GameHacking.org on a game's Cheats page finds the game's page by its name and region, makes
   its Action Replay codes cheats and saves them as a cheat file chosen for the game.
 
+Fixed:
+
+- **Flycast** of 13 December: the sound processor's recompiler sets the carry of a reverse
+  subtraction as the hardware does (a sound driver could take the wrong path).
+
 ## New in v1.4.4
 
 Added:
