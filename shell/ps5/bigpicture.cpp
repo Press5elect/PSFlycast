@@ -51,6 +51,7 @@
 #include "ps5_disc.h"
 #include "ps5_sinden.h"
 #include "ps5_archive.h"
+#include "ps5_cheat_rows.h"
 #include <sys/statvfs.h>
 #include <tuple>
 #include "ps5_diag.h"
@@ -9673,6 +9674,7 @@ struct QuickState
 	float cheatScroll = 0;
 	std::vector<std::string> cheatFiles;	// best match first
 	int cheatFile = -1;				// index in cheatFiles, -1 for none
+	bool cheatNotUsable = false;		// the codes that are not cheats listed (else one row says how many)
 	// "Game options" opens the Settings for the running game: the row the
 	// menu comes back to when they are left (the menu opens again then).
 	int backTo = 0;
@@ -9727,6 +9729,7 @@ void openCheats()
 	// The first cheat, after the file's row and the download's (Dreamcast discs).
 	qm.cheatFocus = cheatManager.cheatCount() != 0 ? (::settings.platform.isConsole() && !::settings.content.gameId.empty() ? 2 : 1) : 0;
 	qm.cheatScroll = 0;
+	qm.cheatNotUsable = false;
 	qm.cheatFiles = ps5::cheats::candidates(::settings.content.fileName);
 	const std::string current = ps5::cheats::current();
 	qm.cheatFile = -1;
@@ -9801,13 +9804,31 @@ void cheatsPage(ImDrawList *dl, float px, float pw, float top)
 		}
 	}
 	// The rows: the file; Download or Update (Dreamcast discs); the pages to choose from when the
-	// download could not tell which is the disc's; the cheats; the codes that are not cheats.
+	// download could not tell which is the disc's; the cheats, a code's parts as one row, in name
+	// order; one row saying how many codes are not cheats, which lists them when chosen.
 	const bool gh = cheatDownloadRow();
 	const std::vector<std::string> choices = gh && !working ? ps5::gamehacking::choices() : std::vector<std::string>();
 	const std::vector<std::string> notUsable = gh ? ps5::gamehacking::notUsable() : std::vector<std::string>();
 	const int first = gh ? 2 : 1;
 	const int cheatsAt = first + (int)choices.size();	// the first cheat's row
-	int rows = cheatsAt + (int)cheatManager.cheatCount() + (int)notUsable.size();
+	auto cheatRows = [] {
+		std::vector<std::string> names;
+		for (size_t i = 0; i < cheatManager.cheatCount(); i++)
+			names.push_back(cheatManager.cheatDescription(i));
+		return ps5::cheatrows::rows(names);
+	};
+	std::vector<ps5::cheatrows::Row> list = cheatRows();
+	auto rowOn = [](const ps5::cheatrows::Row& r) {
+		for (size_t i : r.parts)
+			if (i < cheatManager.cheatCount() && cheatManager.cheatEnabled(i))
+				return true;
+		return false;
+	};
+	auto rowCount = [&] {
+		return cheatsAt + (int)list.size() + (notUsable.empty() ? 0 : 1 + (qm.cheatNotUsable ? (int)notUsable.size() : 0));
+	};
+	const int notUsableAt = cheatsAt + (int)list.size();	// the row that says how many are not cheats
+	int rows = rowCount();
 	if (in.up && qm.cheatFocus > 0) qm.cheatFocus--;
 	if (in.down && qm.cheatFocus < rows - 1) qm.cheatFocus++;
 	if (in.l2) qm.cheatFocus = std::max(0, qm.cheatFocus - 8);
@@ -9842,11 +9863,22 @@ void cheatsPage(ImDrawList *dl, float px, float pw, float top)
 		if (in.accept && !working)
 			ps5::gamehacking::choose((size_t)(qm.cheatFocus - first));
 	}
-	else if (in.accept || in.left || in.right)
+	else if (qm.cheatFocus < notUsableAt)
 	{
-		const size_t index = (size_t)(qm.cheatFocus - cheatsAt);
-		if (index < cheatManager.cheatCount())
-			cheatManager.enableCheat(index, !cheatManager.cheatEnabled(index));
+		if (in.accept || in.left || in.right)
+		{
+			// Every part of the code on, or every part off.
+			const ps5::cheatrows::Row& r = list[(size_t)(qm.cheatFocus - cheatsAt)];
+			const bool on = !rowOn(r);
+			for (size_t i : r.parts)
+				if (i < cheatManager.cheatCount())
+					cheatManager.enableCheat(i, on);
+		}
+	}
+	else if (qm.cheatFocus == notUsableAt)
+	{
+		if (in.accept || in.left || in.right)
+			qm.cheatNotUsable = !qm.cheatNotUsable;
 	}
 	if (in.back || in.options)
 	{
@@ -9854,7 +9886,8 @@ void cheatsPage(ImDrawList *dl, float px, float pw, float top)
 		qm.cheats = false;
 	}
 	// Another file chosen above has another list: counted again.
-	rows = cheatsAt + (int)cheatManager.cheatCount() + (int)notUsable.size();
+	list = cheatRows();
+	rows = rowCount();
 	qm.cheatFocus = std::clamp(qm.cheatFocus, 0, rows - 1);
 
 	pageName(px, top, ICON_FA_BOLT, "Cheats");
@@ -9889,17 +9922,24 @@ void cheatsPage(ImDrawList *dl, float px, float pw, float top)
 			l.label = choices[i - first];
 			l.value = "Use this page";
 		}
-		else if (i < cheatsAt + (int)cheatManager.cheatCount())
+		else if (i < cheatsAt + (int)list.size())
 		{
-			const size_t index = (size_t)(i - cheatsAt);
-			l.label = cheatManager.cheatDescription(index);
+			const ps5::cheatrows::Row& r = list[(size_t)(i - cheatsAt)];
+			l.label = r.label;
 			l.kind = pui::kit::Line::Toggle;
-			l.on = cheatManager.cheatEnabled(index);
+			l.on = rowOn(r);
+		}
+		else if (i == cheatsAt + (int)list.size())
+		{
+			l.icon = ICON_FA_CIRCLE_INFO;
+			l.label = std::to_string(notUsable.size()) + (notUsable.size() == 1 ? " code is not a cheat Flycast can use"
+					: " codes are not cheats Flycast can use");
+			l.value = qm.cheatNotUsable ? "Hide" : "Show";
 		}
 		else
 		{
 			l.icon = ICON_FA_CIRCLE_INFO;
-			l.label = "Not a cheat: " + notUsable[i - cheatsAt - cheatManager.cheatCount()];
+			l.label = "Not a cheat: " + notUsable[(size_t)(i - cheatsAt - (int)list.size() - 1)];
 		}
 		pageLine(px, pw, y, rowH, l, i == qm.cheatFocus);
 	}
@@ -11860,9 +11900,11 @@ void quickMenu()
 		items.push_back(swap);
 	}
 	{
+		// Codes on, a code of several parts counted once (as the Cheats page shows them).
 		int on = 0;
 		for (size_t i = 0; i < cheatManager.cheatCount(); i++)
-			on += cheatManager.cheatEnabled(i) ? 1 : 0;
+			on += cheatManager.cheatEnabled(i) && (i == 0 || !cheatManager.cheatEnabled(i - 1)
+					|| ps5::cheatrows::base(cheatManager.cheatDescription(i)) != ps5::cheatrows::base(cheatManager.cheatDescription(i - 1))) ? 1 : 0;
 		QuickItem cheats{ ICON_FA_BOLT, "Cheats", cheatManager.cheatCount() == 0 ? "None" : on == 0 ? "Off"
 				: std::to_string(on) + " on", true, [] { openCheats(); } };
 		cheats.stays = true;

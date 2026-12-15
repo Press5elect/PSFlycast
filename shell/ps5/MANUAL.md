@@ -513,7 +513,9 @@ a 60 fps one, and some games break or run too fast.
 **Cheats.** PSFlyCast comes with a set of cheat files in `cheats/`. For a
 game, open Triangle > **Cheats** (or touch pad > **Cheats** while playing).
 The file with the closest name is loaded with every cheat off. Switch on the
-ones you want; left and right on the first row pick another file. Your own
+ones you want; left and right on the first row pick another file. The cheats
+are listed by name, numbers in order ("Item 2" before "Item 10"), and a code
+of several parts is one switch that turns all of them on or off. Your own
 `.cht` files go in `cheats/`.
 
 **Cheats from GameHacking.org (Dreamcast discs).** The Cheats page's second
@@ -529,7 +531,7 @@ none. Its Action Replay codes are made cheats with Flycast's own reading of
 them, saved as `cheats/GameHacking - <title>.cht` (a RetroArch cheat file, as
 the others in that folder) and chosen for the game. The codes that could not
 be made cheats (a value to fill in, master codes, kinds Flycast does not
-know) are listed at the end of the page, with why. It takes a few seconds a
+know) are counted on the last row: choose it to list them, with why. It takes a few seconds a
 step (the site is asked a few seconds apart) and says what it is doing.
 
 Once downloaded, the row is **Update cheats from GameHacking.org**: it reads

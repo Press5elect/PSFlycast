@@ -8,6 +8,7 @@
 // the site is copied, and no game is named.
 
 #include "ps5_gamehacking_logic.h"
+#include "ps5_cheat_rows.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -320,6 +321,41 @@ static void files()
 	CHECK(discKey(discOf("", "", "", ""), "../x/y").find('/') == std::string::npos);
 }
 
+// The Cheats page's rows: a code's parts as one row, names in order, numbers by their value.
+static void cheatRows()
+{
+	using ps5::cheatrows::before;
+	using ps5::cheatrows::rows;
+	CHECK(ps5::cheatrows::base("Lots (cont'd)") == "Lots");
+	CHECK(ps5::cheatrows::base("Lots") == "Lots");
+	CHECK(before("Item 2", "Item 10") && !before("Item 10", "Item 2"));
+	CHECK(before("item 2", "Item 3") && before("Item 02", "Item 3"));
+	CHECK(before("Item", "Item 1") && !before("Item 1", "Item"));
+	CHECK(!before("Same", "same") && !before("same", "Same"));
+	// A code of three parts (a condition, a write, a group write's next value), one of one part,
+	// two codes of the same name apart: four rows, in name order.
+	const std::vector<std::string> names = { "Item 10", "Item 10", "Item 10 (cont'd)", "Health",
+			"Item 2", "Health", "Ammo" };
+	const auto r = rows(names);
+	CHECK(r.size() == 5);
+	if (r.size() == 5)
+	{
+		CHECK(r[0].label == "Ammo" && r[0].parts == std::vector<size_t>{ 6 });
+		CHECK(r[1].label == "Health" && r[1].parts == std::vector<size_t>{ 3 });
+		CHECK(r[2].label == "Health" && r[2].parts == std::vector<size_t>{ 5 });
+		CHECK(r[3].label == "Item 2" && r[3].parts == std::vector<size_t>{ 4 });
+		CHECK(r[4].label == "Item 10" && (r[4].parts == std::vector<size_t>{ 0, 1, 2 }));
+	}
+	// Every cheat is in exactly one row.
+	std::vector<int> seen(names.size(), 0);
+	for (const auto& row : r)
+		for (size_t i : row.parts)
+			seen[i]++;
+	CHECK(std::all_of(seen.begin(), seen.end(), [](int n) { return n == 1; }));
+	CHECK(rows({}).empty());
+	CHECK(rows({ "" }).size() == 1);
+}
+
 int main()
 {
 	titles();
@@ -330,6 +366,7 @@ int main()
 	cloudflare();
 	identity();
 	files();
+	cheatRows();
 	std::printf("gamehacking: %d of %d checks passed\n", run - failed, run);
 	return failed == 0 ? 0 : 1;
 }

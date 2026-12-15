@@ -78,7 +78,12 @@ Added:
   GameHacking.org on a game's Cheats page finds the game's page by its name, checks it against the
   disc's version, regions and product number (a choice when two fit), makes its Action Replay codes
   cheats and saves them as a cheat file chosen for the game; Update reads it again, and a file you
-  changed is kept. The codes that are not cheats are listed with why.
+  changed is kept. The codes that are not cheats are counted on one row that lists them with why.
+
+Changed:
+
+- **Cheats page**: the cheats are in name order (numbers by their value), and a code of several
+  parts is one switch that turns all its parts on or off.
 
 Fixed:
 
