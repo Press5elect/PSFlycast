@@ -109,6 +109,7 @@ struct Source
 {
 	hostfs::File *file = nullptr;
 	int64_t size = -1;
+	const std::atomic<bool> *quit = nullptr;	// the player closing: no more reads
 
 	~Source()
 	{
@@ -119,6 +120,8 @@ struct Source
 int readPacket(void *opaque, uint8_t *buffer, int bytes)
 {
 	Source *s = (Source *)opaque;
+	if (s->quit != nullptr && *s->quit)
+		return AVERROR_EXIT;
 	const size_t got = s->file->read(buffer, 1, (size_t)bytes);
 	return got == 0 ? AVERROR_EOF : (int)got;
 }
@@ -296,6 +299,7 @@ void Player::decode()
 		return;
 	}
 	source.size = source.file->size();
+	source.quit = &quit;
 
 	uint8_t *ioBuffer = (uint8_t *)av_malloc(IoBuffer);
 	AVIOContext *io = avio_alloc_context(ioBuffer, IoBuffer, 0, &source, readPacket, nullptr, seekTo);
@@ -530,9 +534,14 @@ void close()
 		player->quit = true;
 	}
 	player->room.notify_all();
-	if (player->thread.joinable())
-		player->thread.join();
-	player.reset();
+	// Waited for on a thread of its own: the decoder stops at its next read, but a read (or the
+	// opening of a file on a share) under way can take a while, and the interface's thread waited
+	// for it each time the focus left a game with a video.
+	std::thread([old = std::move(player)]() mutable {
+		if (old->thread.joinable())
+			old->thread.join();
+		old.reset();
+	}).detach();
 }
 
 bool take(Picture& out)
