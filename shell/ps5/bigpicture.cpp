@@ -4991,11 +4991,12 @@ bool leftState(const Game& g, int& slot, time_t& saved)
 	slot = config::SavestateSlot;
 	const std::string base = get_file_basename(g.media.fileName);
 	// Asked of the drive at most every 2 seconds for the same game and slot (Home asks each frame).
+	// The states folders are resolved then too, not every frame (that looked at each of them).
 	static std::string askedFor;
 	static double askedAt = -10;
 	static bool there = false;
 	static time_t when = 0;
-	const std::string key = base + "\n" + std::to_string(slot) + "\n" + ps5::folders::stateFile("");
+	const std::string key = base + "\n" + std::to_string(slot);
 	if (key != askedFor || timeNow > askedAt + 2 || timeNow < askedAt)
 	{
 		askedFor = key;
