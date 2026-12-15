@@ -84,6 +84,9 @@ Changed:
 
 - **Cheats page**: the cheats are in name order (numbers by their value), and a code of several
   parts is one switch that turns all its parts on or off.
+- **libsmb2** is at `6923153` (14 December): a receive buffer is no longer freed twice when a
+  reply needs more pieces than it keeps, and one skipped reply of a compound no longer drops the
+  replies after it (their requests waited until they timed out).
 
 Fixed:
 
@@ -1128,7 +1131,7 @@ git clone --depth 1 --branch v3.6.8 https://github.com/Mbed-TLS/mbedtls deps-src
 
 # The revisions this version is built with.
 git -C PS5_Vulkan checkout 7f492b4c6f67a4e8c8c67a4272cfeef22abea9cc
-git -C libsmb2 checkout 3284118c1d94a09cbb87b2457e88dfca27c4fde5
+git -C libsmb2 checkout 6923153c5ee8feb054649b1dbd02d5d70c24e33b
 
 # PS5_Vulkan's own payload SDK (b83202b, which the driver is compiled with),
 # its host tool and libc.prx.

@@ -12,7 +12,7 @@ which a release's source notice points to; this page is what a developer needs b
 | PS5_Mesa | `../PS5_Mesa`, branch `psflycast-radv-27` made by the script | base `75238ae4db32` (PS5_Mesa main of 2026-11-17), gives tree `cb09c3343ae2` (revision `c9a92597421d` with signed commits, `d2051d9f5571` without) | `shell/ps5/mesa/BASE`; `build-radv-psflycast.sh` (`EXPECTED_TREE=`) |
 | The driver patches | `shell/ps5/mesa/0001` to `0020`: PSSwanStation's `ps5/patches/PS5_Mesa` as they are | in this repository | the script requires the revision they give, and what the title relies on by subject and by commit |
 | Payload SDK fork | github.com/mihawk-99/PS5_PayloadSDK, its `platform/tools/setup-sdk.sh` | `3345cde` (SDK v0.45) | README's `sdk=` line |
-| libsmb2 | `../libsmb2` | `3284118` (master, 8 December 2026; the console's arc4random as its random source, `shell/ps5/smb/config.h`) | README's checkout line; `shell/ps5/ps5.cmake` lists its files by name |
+| libsmb2 | `../libsmb2` | `6923153` (master, 14 December 2026; the console's arc4random as its random source, `shell/ps5/smb/config.h`) | README's checkout line; `shell/ps5/ps5.cmake` lists its files by name |
 | FFmpeg, mbedTLS | `../deps-src/ffmpeg-n9.0.3`, `../deps-src/mbedtls-3.6.8` | n9.0.3, v3.6.8 | README's clone lines |
 | libretro-database | `../libretro-database` (the cheat files) | its master | none |
 
