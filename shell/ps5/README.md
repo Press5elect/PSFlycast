@@ -89,8 +89,22 @@ Changed:
 - **libsmb2** is at `6923153` (14 December): a receive buffer is no longer freed twice when a
   reply needs more pieces than it keeps, and one skipped reply of a compound no longer drops the
   replies after it (their requests waited until they timed out).
+- **Achievements**: hardcore mode is always off (it is not offered); save states, cheats and
+  rewind stay at hand.
+- **Library**: faster when a game is chosen: its video is closed without waiting, the cheat files
+  are ranked once while the cheats folder is unchanged, and a picture that cannot be read is tried
+  again after 5 seconds, not every frame.
+- **Cheats**: an update of a game's chosen cheat file keeps the cheats that were on.
 
 Fixed:
+
+- **Cheats downloaded from GameHacking.org** are listed on the game's Cheats page in its details
+  (they could only be turned on in game), and still after the details are opened again for a game
+  that has not run; the details list no cheat Flycast drops for its address.
+- **Game details**: a disc with the generic product number T0000 asks to be started once before
+  its own options and cheats are set (they were kept under an ID the game does not use).
+- **Update cheats from GameHacking.org** is offered for a game on a network share after a download
+  (it said Download, and searched the site again).
 
 - **VSync** changed in the settings no longer closes the title: the cover backdrop, the game video
   and the memory cards' icons no longer draw pictures the change had deleted.
