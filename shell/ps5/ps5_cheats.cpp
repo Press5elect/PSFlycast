@@ -594,6 +594,25 @@ void describeStart(const std::string& path, const std::string& id)
 			config::FastGDRomLoad ? "on" : "off", config::Settings::instance().hasPerGameConfig() ? "yes" : "no");
 }
 
+// The game at this path has this ID (data/game-ids.txt).
+void keepId(const std::string& path, const std::string& id)
+{
+	if (path.empty() || id.empty())
+		return;
+	std::lock_guard<std::mutex> lock(idsMutex);
+	loadIds();
+	if (ids[path] == id)
+		return;
+	ids[path] = id;
+	if (FILE *f = fopen(idsFile().c_str(), "w"))
+	{
+		for (const auto& [gamePath, gameId] : ids)
+			fprintf(f, "%s\t%s\n", gamePath.c_str(), gameId.c_str());
+		fclose(f);
+		chmod(idsFile().c_str(), 0666);
+	}
+}
+
 // A game has started: its ID is known now, and the state it was asked to
 // start from is loaded (where Flycast itself loads one, with "Auto load
 // state").
@@ -612,22 +631,7 @@ void started()
 		describeStart(path, id);
 		std::thread(watch, ++watchRun).detach();
 	}
-	if (!path.empty() && !id.empty())
-	{
-		std::lock_guard<std::mutex> lock(idsMutex);
-		loadIds();
-		if (ids[path] != id)
-		{
-			ids[path] = id;
-			if (FILE *f = fopen(idsFile().c_str(), "w"))
-			{
-				for (const auto& [gamePath, gameId] : ids)
-					fprintf(f, "%s\t%s\n", gamePath.c_str(), gameId.c_str());
-				fclose(f);
-				chmod(idsFile().c_str(), 0666);
-			}
-		}
-	}
+	keepId(path, id);
 	const int slot = stateSlot.exchange(-1);
 	if (slot >= 0 && !path.empty())
 	{
@@ -644,6 +648,11 @@ std::string knownId(const std::string& path)
 	loadIds();
 	const auto it = ids.find(path);
 	return it == ids.end() ? "" : it->second;
+}
+
+void learnedId(const std::string& path, const std::string& id)
+{
+	keepId(path, id);
 }
 
 void loadStateAtStart(int slot)

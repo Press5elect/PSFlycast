@@ -3949,7 +3949,11 @@ void detailsInput(Game& g, bool selectDisk)
 		if (!made.empty())
 		{
 			if (det.gameId.empty())
+			{
+				// Kept with the game: its cheats are listed when its details are opened again.
 				det.gameId = ps5::gamehacking::learnedId(detailsGhGame(g));
+				ps5::games::learnedId(g.media.path, det.gameId);
+			}
 			detailsCheatFile(g);
 			os_notify(ps5::gamehacking::note(detailsGhGame(g)).c_str(), 4000);
 		}

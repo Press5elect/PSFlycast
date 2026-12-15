@@ -617,6 +617,9 @@ namespace games
 // arcade board's game name): its own options and its cheats are kept under
 // it. Empty for a game that has not been started yet (data/game-ids.txt).
 std::string knownId(const std::string& path);
+// The ID read from a game's disc before it ran (a GameHacking.org download reads it): kept as
+// knownId until the game runs and Flycast gives its own.
+void learnedId(const std::string& path, const std::string& id);
 // The game about to start loads this state slot as it starts (0-based); -1
 // for none. One start only.
 void loadStateAtStart(int slot);
