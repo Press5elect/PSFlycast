@@ -33,6 +33,8 @@
 #include <stb_image.h>
 
 #include <algorithm>
+#include <chrono>
+#include <unordered_map>
 #include <cstdio>
 #include <cstdlib>
 #include <future>
@@ -556,11 +558,34 @@ ImTextureID ImguiFileTexture::getId()
 	if (path.empty())
 		return {};
 	ImTextureID id = imguiDriver->getTexture(path);
+#ifdef USE_PS5
+	// PSFlyCast: a picture that could not be read (missing, cut short, not an image) is tried again
+	// after 5 s, not each frame: it was opened and decoded on the drawing thread every frame.
+	static std::unordered_map<std::string, std::chrono::steady_clock::time_point> failedAt;
+	if (id == ImTextureID())
+	{
+		const auto f = failedAt.find(path);
+		if (f != failedAt.end())
+		{
+			if (std::chrono::steady_clock::now() - f->second < std::chrono::seconds(5))
+				return id;
+			failedAt.erase(f);
+		}
+	}
+#endif
 	if (id == ImTextureID() && textureLoadCount < 10)
 	{
 		textureLoadCount++;
 		int width, height;
 		u8 *imgData = loadImage(path, width, height);
+#ifdef USE_PS5
+		if (imgData == nullptr)
+		{
+			if (failedAt.size() > 512)
+				failedAt.clear();
+			failedAt[path] = std::chrono::steady_clock::now();
+		}
+#endif
 		if (imgData != nullptr)
 		{
 			try {
