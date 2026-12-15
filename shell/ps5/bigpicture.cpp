@@ -546,9 +546,11 @@ void drawBackdrop(ImDrawList *dl)
 
 	case BackCover:
 	{
-		ambient.fade = approach(ambient.fade, 1, 3);
-		const ImTextureID before = ambient.fade < 0.99f ? ambientTexture(ambient.before) : ImTextureID();
 		const ImTextureID now = ambientTexture(ambient.now);
+		// The fade waits for the cover's texture (a few are loaded a frame): it would end unseen.
+		if (now != ImTextureID() || ambient.now.empty())
+			ambient.fade = approach(ambient.fade, 1, 3);
+		const ImTextureID before = ambient.fade < 0.99f ? ambientTexture(ambient.before) : ImTextureID();
 		if (before != ImTextureID())
 			imageFill(dl, before, -W * 0.25f, -H * 0.25f, W * 1.5f, H * 1.5f, 0, alpha(col::text, 0.30f * (1 - ambient.fade)));
 		if (now != ImTextureID())
