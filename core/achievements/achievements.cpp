@@ -288,7 +288,11 @@ void Achievements::setHostOverride(const std::string& host)
 		}
 		else
 		{
+#ifdef USE_PS5
+			const bool restoredHardcore = false;	// PSFlyCast: hardcore achievements are not offered
+#else
 			bool restoredHardcore = config::AchievementsHardcoreMode.get();
+#endif
 			rc_client_set_hardcore_enabled(rc_client, (int)restoredHardcore);
 			settings.raHardcoreMode = restoredHardcore;
 		}

@@ -717,8 +717,13 @@ void Emulator::loadGame(const char *path, LoadProgress *progress)
 		if (config::GGPOEnable)
 			config::EnableAchievements.override(false);
 		// Hardcore mode disables all cheats, under/overclocking, load state, lua and forces dynarec on
+#ifdef USE_PS5
+		// PSFlyCast: hardcore achievements are not offered (save states, cheats and rewind stay at hand).
+		settings.raHardcoreMode = false;
+#else
 		settings.raHardcoreMode = config::EnableAchievements && config::AchievementsHardcoreMode
 			&& !naomiNetworkSupported();
+#endif
 #endif
 		cheatManager.reset(settings.content.gameId);
 		if (cheatManager.isWidescreen())
