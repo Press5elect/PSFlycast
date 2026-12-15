@@ -64,6 +64,9 @@ struct Job
 	std::vector<std::string> names;
 	std::string page;				// a page chosen or remembered: read it, no search
 	bool again = false;				// Update: the "nothing" of the week does not hold
+	std::string path;				// the disc's image, for its header when it is not running
+	std::string gameId;				// Flycast's ID for it: where its chosen cheat file is kept
+	bool header = false;			// disc holds what its header says
 };
 
 std::mutex mutex;
@@ -71,7 +74,7 @@ std::atomic<bool> working{false};
 std::string lastNote;						// under mutex
 // Under mutex: the last download's answer, until finish() or a choice.
 std::vector<Code> found;
-std::string foundTitle, foundPage, foundGame, foundKey;
+std::string foundTitle, foundPage, foundGame, foundKey, foundId;
 std::vector<Candidate> choice;				// pages the player chooses between
 Job choiceJob;
 std::vector<std::string> skippedLines;		// the last file's codes that are not cheats, with why
@@ -209,6 +212,8 @@ std::string blockedLine(int status)
 	return "GameHacking.org's Cloudflare check refused the console (HTTP " + std::to_string(status) + ").";
 }
 
+bool readHeader(Job& job);
+
 void run(Job job)
 {
 	auto end = [](const std::string& line) {
@@ -228,9 +233,14 @@ void run(Job job)
 			foundPage = id;
 			foundGame = job.game;
 			foundKey = job.key;
+			foundId = job.gameId;
 		}
 		end(std::to_string(count) + " codes found; making them cheats...");
 	};
+	if (!job.header && !readHeader(job))
+		ps5::diag::mark("cheats: gamehacking.org: the header of %s was not read: matched by name only", job.game.c_str());
+	if (job.key.empty())
+		job.key = discKey(job.disc, job.names.front());
 	const std::string nothing = dataDir() + job.key + ".none";
 	auto remember = [&nothing](const std::string& why) {
 		writeFile(nothing, why + "\n");
@@ -359,38 +369,73 @@ void run(Job job)
 	end("GameHacking.org's pages for this game could not be read.");
 }
 
-// The disc of the running game: its names, its header.
-Job jobForGame()
+// Flycast's ID for a disc, as Emulator::loadGameSpecificSettings makes it: its product number.
+// Empty for the generic "T0000" (Flycast takes the volume's name then, which is not read here).
+std::string idOf(const ip_meta_t& m)
+{
+	std::string id = trim_trailing_ws(std::string(m.product_number, sizeof(m.product_number)));
+	id = id.c_str();
+	return id == "T0000" || id == "T0000M" ? std::string() : id;
+}
+
+// A disc that is not running: its header read from its image (reios's readDiscMeta).
+bool readHeader(Job& job)
+{
+	ip_meta_t m;
+	if (job.path.empty() || !readDiscMeta(job.path, m))
+		return false;
+	job.disc = discOf(std::string(m.product_number, sizeof(m.product_number)),
+			std::string(m.product_version, sizeof(m.product_version)),
+			std::string(m.release_date, sizeof(m.release_date)),
+			std::string(m.area_symbols, sizeof(m.area_symbols)));
+	if (job.gameId.empty())
+		job.gameId = idOf(m);
+	job.header = true;
+	return true;
+}
+
+// A game's disc: its names, its header (the running game's in memory; a local one's read now; one
+// on a network share's read by the download, not here).
+Job jobFor(const Game& g)
 {
 	Job job;
 	// The game by its name: the Dreamcast list has no serials. The file's name first (it carries
 	// the region: "A Game (USA)"), then the disc's own title, then its folder's name (a disc kept
 	// as "A Game (USA)/disc.gdi").
-	const std::string& path = settings.content.fileName;
+	const std::string& path = g.path.empty() ? g.fileName : g.path;
 	const size_t slash = path.find_last_of("/\\");
-	const std::string file = get_file_basename(slash == std::string::npos ? path : path.substr(slash + 1));
+	const std::string file = get_file_basename(g.fileName);
 	std::string folder;
 	if (slash != std::string::npos && slash > 0)
 	{
 		const size_t up = path.find_last_of("/\\", slash - 1);
 		folder = path.substr(up == std::string::npos ? 0 : up + 1, slash - (up == std::string::npos ? 0 : up + 1));
 	}
-	for (const std::string& n : { file, settings.content.title, folder })
+	for (const std::string& n : { file, g.title, folder })
 		if (!nameKey(n).empty() && std::none_of(job.names.begin(), job.names.end(),
 				[&n](const std::string& o) { return nameKey(o) == nameKey(n); }))
 			job.names.push_back(n);
-	job.disc = discOf(std::string(ip_meta.product_number, sizeof(ip_meta.product_number)),
-			std::string(ip_meta.product_version, sizeof(ip_meta.product_version)),
-			std::string(ip_meta.release_date, sizeof(ip_meta.release_date)),
-			std::string(ip_meta.area_symbols, sizeof(ip_meta.area_symbols)));
-	job.key = job.names.empty() ? std::string() : discKey(job.disc, job.names.front());
-	job.game = settings.content.fileName;
+	job.game = g.fileName;
+	job.path = g.path;
+	job.gameId = g.gameId;
+	if (g.running)
+	{
+		job.disc = discOf(std::string(ip_meta.product_number, sizeof(ip_meta.product_number)),
+				std::string(ip_meta.product_version, sizeof(ip_meta.product_version)),
+				std::string(ip_meta.release_date, sizeof(ip_meta.release_date)),
+				std::string(ip_meta.area_symbols, sizeof(ip_meta.area_symbols)));
+		job.header = true;
+	}
+	else if (g.local)
+		readHeader(job);
+	if (job.header && !job.names.empty())
+		job.key = discKey(job.disc, job.names.front());
 	return job;
 }
 
 bool begin(Job job, const char *what)
 {
-	if (!settings.platform.isConsole() || job.names.empty())
+	if (job.names.empty())
 	{
 		say("Only for Dreamcast games.");
 		return false;
@@ -420,18 +465,40 @@ void noteFor(const std::string& game)
 	noteGame = game;
 }
 
-void start()
+// A file chosen for the game: the running game's loaded at once, another's kept for its start.
+void chooseFile(const Game& g, const std::string& gameId, const std::string& file)
 {
-	noteFor(settings.content.fileName);
-	Job job = jobForGame();
+	if (g.running)
+		ps5::cheats::select(file);
+	else if (!gameId.empty())
+		ps5::cheats::choose(gameId, file);
+}
+
+Game running()
+{
+	Game g;
+	if (!settings.platform.isConsole() || settings.content.gameId.empty())
+		return g;
+	g.fileName = settings.content.fileName;
+	g.path = settings.content.path;
+	g.title = settings.content.title;
+	g.gameId = settings.content.gameId;
+	g.running = true;
+	return g;
+}
+
+void start(const Game& g)
+{
+	noteFor(g.fileName);
+	Job job = jobFor(g);
 	Remembered r;
-	if (remembered(job.key, r) && !r.file.empty())
+	if (!job.key.empty() && remembered(job.key, r) && !r.file.empty() && (g.running || !job.gameId.empty()))
 	{
 		struct stat st;
 		if (stat((cheatsDir() + r.file).c_str(), &st) == 0)
 		{
 			// Downloaded before: that file, without asking the site (Update asks).
-			ps5::cheats::select(r.file);
+			chooseFile(g, job.gameId, r.file);
 			say("Downloaded before: \"" + r.file.substr(0, r.file.size() - 4) + "\" chosen. Update asks GameHacking.org again.");
 			return;
 		}
@@ -439,51 +506,53 @@ void start()
 	begin(std::move(job), "asked for");
 }
 
-void update()
+void update(const Game& g)
 {
-	noteFor(settings.content.fileName);
-	Job job = jobForGame();
+	noteFor(g.fileName);
+	Job job = jobFor(g);
 	Remembered r;
-	if (remembered(job.key, r))
+	if (!job.key.empty() && remembered(job.key, r))
 		job.page = r.page;
 	job.again = true;
 	begin(std::move(job), "update of");
 }
 
-// Asked each frame the Cheats page is open: read once per game, again after a download.
+// Asked each frame a Cheats page is open: read once per game (its header too), again after a
+// download.
 std::string downloadedGame;
 bool downloadedNow = false;
 
-bool downloaded()
+bool downloaded(const Game& g)
 {
-	if (!settings.platform.isConsole())
+	if (g.fileName.empty())
 		return false;
-	if (downloadedGame != settings.content.fileName)
+	if (downloadedGame != g.fileName)
 	{
+		const Job job = jobFor(g);
 		Remembered r;
-		downloadedNow = remembered(jobForGame().key, r);
-		downloadedGame = settings.content.fileName;
+		downloadedNow = !job.key.empty() && remembered(job.key, r);
+		downloadedGame = g.fileName;
 	}
 	return downloadedNow;
 }
 
-std::vector<std::string> choices()
+std::vector<std::string> choices(const Game& g)
 {
 	std::lock_guard<std::mutex> lock(mutex);
 	std::vector<std::string> out;
-	if (choiceJob.game != settings.content.fileName)
+	if (choiceJob.game != g.fileName)
 		return out;		// another game's
 	for (const Candidate& c : choice)
 		out.push_back(c.link.title + (c.fit.why.empty() ? "" : " (" + std::string(c.fit.other ? "says: " : "fits: ") + c.fit.why + ")"));
 	return out;
 }
 
-void choose(size_t index)
+void choose(const Game& g, size_t index)
 {
 	Job job;
 	{
 		std::lock_guard<std::mutex> lock(mutex);
-		if (index >= choice.size() || choiceJob.game != settings.content.fileName)
+		if (index >= choice.size() || choiceJob.game != g.fileName)
 			return;
 		job = choiceJob;
 		job.page = choice[index].link.id;
@@ -496,55 +565,67 @@ bool busy()
 	return working;
 }
 
-std::string note()
+std::string note(const Game& g)
 {
 	std::lock_guard<std::mutex> lock(mutex);
-	return noteGame == settings.content.fileName ? lastNote : std::string();
+	return noteGame == g.fileName ? lastNote : std::string();
 }
 
-std::vector<std::string> notUsable()
+std::string skippedId;		// under mutex: the ID of the game skippedLines are of
+
+std::vector<std::string> notUsable(const Game& g)
 {
 	// Of this game's last download: of the file it made while that is the game's chosen file, or of
 	// none when it made none (then the note says so).
-	const std::string chosen = ps5::cheats::current();
+	std::string id;
+	{
+		std::lock_guard<std::mutex> lock(mutex);
+		id = skippedId;
+	}
+	const std::string chosen = g.running ? ps5::cheats::current() : id.empty() ? std::string() : ps5::cheats::chosen(id);
 	std::lock_guard<std::mutex> lock(mutex);
-	if (skippedGame != settings.content.fileName || (!skippedFile.empty() && skippedFile != chosen))
+	if (skippedGame != g.fileName || (!skippedFile.empty() && !chosen.empty() && skippedFile != chosen))
 		return {};
 	return skippedLines;
 }
 
-std::string finish()
+std::string learnedId(const Game& g)
+{
+	std::lock_guard<std::mutex> lock(mutex);
+	return skippedGame == g.fileName ? skippedId : std::string();
+}
+
+std::string finish(const Game& g)
 {
 	std::vector<Code> codes;
-	std::string title, page, key;
+	std::string title, page, key, gameId;
 	{
 		std::lock_guard<std::mutex> lock(mutex);
-		if (working || found.empty() || foundGame != settings.content.fileName)
+		if (working || found.empty() || foundGame != g.fileName)
 			return "";
 		codes = std::move(found);
 		found.clear();
 		title = foundTitle;
 		page = foundPage;
 		key = foundKey;
+		gameId = foundId;
 	}
-	const std::string gameId = settings.content.gameId;
-	if (gameId.empty())
-		return "";
-	// Flycast saves the game's cheat file after each code it reads: while these are read, that
-	// file is a work file of this download's own, never a file of the player's.
-	const std::string before = config::loadStr("cheats", gameId);
+	if (g.running)
+		gameId = g.gameId;
+	// Flycast's own reading of the codes, in a CheatManager of this download's own: the running
+	// game's cheats are not touched, and no game needs to run. It saves its cheat file after each
+	// code, to the file Flycast keeps for its game ID: a work file here, never a file of the player's.
+	static const char *const WorkId = "ps5-gamehacking-work";
 	const std::string work = dataDir() + "work.cht";
 	mkdir((rootDir + "data").c_str(), 0777);
 	mkdir(dataDir().c_str(), 0777);
 	unlink(work.c_str());
-	config::saveStr("cheats", gameId, work);
-	cheatManager.reset("");
-	cheatManager.reset(gameId);
+	config::saveStr("cheats", WorkId, work);
+	CheatManager maker;
+	maker.reset(WorkId);
 	auto restore = [&]() {
-		config::saveStr("cheats", gameId, before);
-		cheatManager.reset("");
-		cheatManager.reset(gameId);
-		ps5::cheats::applyStates();
+		maker.reset("");
+		config::saveStr("cheats", WorkId, "");
 		unlink(work.c_str());
 	};
 
@@ -559,7 +640,7 @@ std::string finish()
 			continue;
 		}
 		try {
-			cheatManager.addGameSharkCheat(c.name, c.code);
+			maker.addGameSharkCheat(c.name, c.code);
 			made++;
 		} catch (const std::exception& e) {
 			skipped.push_back(c.name + ": " + e.what() + " (" + c.device + ")");
@@ -569,7 +650,8 @@ std::string finish()
 	{
 		std::lock_guard<std::mutex> lock(mutex);
 		skippedLines = skipped;
-		skippedGame = settings.content.fileName;
+		skippedGame = g.fileName;
+		skippedId = gameId;
 		skippedFile.clear();		// the file's name, once it is written
 	}
 	if (made == 0)
@@ -603,7 +685,7 @@ std::string finish()
 	const std::string part = cheatsDir() + "." + name + ".part";
 	unlink(part.c_str());
 	try {
-		cheatManager.saveCheatFile(part);
+		maker.saveCheatFile(part);
 	} catch (const std::exception& e) {
 		unlink(part.c_str());
 		restore();
@@ -631,8 +713,8 @@ std::string finish()
 		unlink((dataDir() + name + ".txt").c_str());
 	else
 		writeFile(dataDir() + name + ".txt", report);
-	ps5::cheats::select(name);
-	unlink(work.c_str());
+	restore();
+	chooseFile(g, gameId, name);
 	{
 		std::lock_guard<std::mutex> lock(mutex);
 		skippedFile = name;
@@ -643,6 +725,8 @@ std::string finish()
 		line += "; " + std::to_string(skipped.size()) + " codes could not be made cheats (listed below)";
 	if (!kept.empty())
 		line += "; \"" + kept.substr(0, kept.size() - 4) + "\" is kept as it is (changed since it was downloaded, or not made by this download)";
+	if (!g.running && gameId.empty())
+		line += "; choose it on the game's Cheats page once it has run (its ID was not read)";
 	line += ".";
 	ps5::diag::mark("cheats: gamehacking.org: %s", line.c_str());
 	say(line);

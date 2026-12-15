@@ -3791,18 +3791,21 @@ struct DetailsState
 	bool cheatFileKept = false;				// the choice is saved (not just the closest name)
 	std::vector<std::string> cheatNames;
 	std::vector<bool> cheatOn;
+	std::vector<ps5::cheatrows::Row> cheatRows;	// a code's parts as one row, in name order
 } det;
 
 void loadCheatList()
 {
 	det.cheatNames.clear();
 	det.cheatOn.clear();
+	det.cheatRows.clear();
 	if (det.cheatFile < 0)
 		return;
 	det.cheatNames = ps5::cheats::descriptions(det.cheatFiles[det.cheatFile]);
 	const std::vector<std::string> on = ps5::cheats::enabled(det.gameId);
 	for (const std::string& name : det.cheatNames)
 		det.cheatOn.push_back(std::find(on.begin(), on.end(), name) != on.end());
+	det.cheatRows = ps5::cheatrows::rows(det.cheatNames);
 }
 
 // "3 h 12 min", "12 min"; "less than a minute" for less.
@@ -3849,6 +3852,38 @@ const char *coverChoiceName(int choice)
 	default: return "Automatic";
 	}
 }
+// Its cheat file: the one chosen, else the closest name, as the game's start would pick.
+void detailsCheatFile(const Game& g)
+{
+	det.cheatFiles = ps5::cheats::candidates(g.media.fileName);
+	det.cheatFile = -1;
+	std::string file = det.gameId.empty() ? std::string() : ps5::cheats::chosen(det.gameId);
+	det.cheatFileKept = !file.empty();
+	if (file.empty())
+		file = ps5::cheats::closest(g.media.fileName);
+	for (size_t i = 0; i < det.cheatFiles.size(); i++)
+		if (det.cheatFiles[i] == file)
+			det.cheatFile = (int)i;
+	loadCheatList();
+}
+
+// Cheats from GameHacking.org for a Dreamcast disc of the library, its game not running.
+bool detailsDownload(const Game& g)
+{
+	return g.disc && !g.media.arcade;
+}
+
+ps5::gamehacking::Game detailsGhGame(const Game& g)
+{
+	ps5::gamehacking::Game h;
+	h.fileName = g.media.fileName;
+	h.path = g.media.path;
+	h.title = g.title;
+	h.gameId = det.gameId;
+	h.local = g.source != Network;
+	return h;
+}
+
 
 void openDetails(Game& g)
 {
@@ -3874,16 +3909,7 @@ void openDetails(Game& g)
 		if (stat(ps5::folders::stateFile(base + (slot > 0 ? "_" + std::to_string(slot) : "") + ".state").c_str(), &st) == 0)
 			det.states.emplace_back(slot, st.st_mtime);
 	}
-	// Its cheat file: the one chosen, else the closest name, as the game's start would pick.
-	det.cheatFiles = ps5::cheats::candidates(g.media.fileName);
-	std::string file = ps5::cheats::chosen(det.gameId);
-	det.cheatFileKept = !file.empty();
-	if (file.empty())
-		file = ps5::cheats::closest(g.media.fileName);
-	for (size_t i = 0; i < det.cheatFiles.size(); i++)
-		if (det.cheatFiles[i] == file)
-			det.cheatFile = (int)i;
-	loadCheatList();
+	detailsCheatFile(g);
 }
 
 void saveCheatChoice()
@@ -3915,6 +3941,18 @@ void detailsInput(Game& g, bool selectDisk)
 			launch(g, true);
 		}
 		return;
+	}
+	// A download from the Cheats page that has ended with codes: its file made and chosen for the game.
+	if (detailsDownload(g) && !ps5::gamehacking::busy())
+	{
+		const std::string made = ps5::gamehacking::finish(detailsGhGame(g));
+		if (!made.empty())
+		{
+			if (det.gameId.empty())
+				det.gameId = ps5::gamehacking::learnedId(detailsGhGame(g));
+			detailsCheatFile(g);
+			os_notify(ps5::gamehacking::note(detailsGhGame(g)).c_str(), 4000);
+		}
 	}
 	const bool hasId = !det.gameId.empty();
 	switch (det.page)
@@ -4033,13 +4071,41 @@ void detailsInput(Game& g, bool selectDisk)
 	}
 	case PageCheats:
 	{
-		const int n = hasId ? 1 + (int)det.cheatNames.size() : 0;
+		// The rows: the file (a game with an ID); Download or Update (a Dreamcast disc); the pages to
+		// choose from; the cheats, a code's parts as one row.
+		const bool gh = detailsDownload(g);
+		const ps5::gamehacking::Game gg = detailsGhGame(g);
+		const bool working = gh && ps5::gamehacking::busy();
+		const int fileRows = hasId ? 1 : 0;
+		const int ghAt = fileRows;
+		const int choicesAt = ghAt + (gh ? 1 : 0);
+		const size_t choiceCount = gh && !working ? ps5::gamehacking::choices(gg).size() : 0;
+		const int cheatsAt = choicesAt + (int)choiceCount;
+		const int n = cheatsAt + (hasId ? (int)det.cheatRows.size() : 0);
 		if (in.up && det.row > 0) det.row--;
 		if (in.down && det.row < n - 1) det.row++;
 		if (in.l2) det.row = std::max(0, det.row - 8);
 		if (in.r2) det.row = std::min(std::max(0, n - 1), det.row + 8);
 		if (in.back)
 			det.page = PageActions;
+		else if (gh && det.row == ghAt)
+		{
+			if (in.accept && !working)
+			{
+				if (ps5::gamehacking::downloaded(gg))
+					ps5::gamehacking::update(gg);
+				else
+				{
+					ps5::gamehacking::start(gg);
+					detailsCheatFile(g);	// a file downloaded before is chosen at once
+				}
+			}
+		}
+		else if (gh && det.row >= choicesAt && det.row < cheatsAt)
+		{
+			if (in.accept && !working)
+				ps5::gamehacking::choose(gg, (size_t)(det.row - choicesAt));
+		}
 		else if (hasId && det.row == 0)
 		{
 			int next = det.cheatFile;
@@ -4054,9 +4120,17 @@ void detailsInput(Game& g, bool selectDisk)
 				loadCheatList();
 			}
 		}
-		else if (hasId && (in.accept || in.left || in.right) && det.row - 1 < (int)det.cheatNames.size())
+		else if (hasId && (in.accept || in.left || in.right) && det.row >= cheatsAt
+				&& det.row - cheatsAt < (int)det.cheatRows.size())
 		{
-			det.cheatOn[det.row - 1] = !det.cheatOn[det.row - 1];
+			// Every part of the code on, or every part off.
+			const ps5::cheatrows::Row& r = det.cheatRows[(size_t)(det.row - cheatsAt)];
+			bool any = false;
+			for (size_t i : r.parts)
+				any = any || (i < det.cheatOn.size() && det.cheatOn[i]);
+			for (size_t i : r.parts)
+				if (i < det.cheatOn.size())
+					det.cheatOn[i] = !any;
 			saveCheatChoice();
 		}
 		break;
@@ -4152,7 +4226,7 @@ void detailsPanel(ImDrawList *dl, Game& g, float t, bool selectDisk)
 
 	const char *names[] = { "", "Start from a saved state", "Options for this game", "Cheats", "Manage" };
 	p.listTitle = names[det.page];
-	if ((det.page == PageOptions || det.page == PageCheats) && det.gameId.empty())
+	if ((det.page == PageOptions || (det.page == PageCheats && !detailsDownload(g))) && det.gameId.empty())
 	{
 		p.empty = "Start this game once first. PSFlyCast keeps a game's own options and cheats under the ID it reads from the "
 				"game when it runs, and this one has not run yet.";
@@ -4212,24 +4286,68 @@ void detailsPanel(ImDrawList *dl, Game& g, float t, bool selectDisk)
 	}
 	else if (det.page == PageCheats)
 	{
-		Line file;
-		file.icon = ICON_FA_FOLDER_OPEN;
-		file.label = "Cheat file";
-		file.value = det.cheatFile < 0 ? "None" : det.cheatFiles[det.cheatFile].substr(0, det.cheatFiles[det.cheatFile].size() - 4);
-		file.kind = Line::Choice;
-		p.lines.push_back(file);
-		for (size_t i = 0; i < det.cheatNames.size(); i++)
+		const bool hasId = !det.gameId.empty();
+		const bool gh = detailsDownload(g);
+		const ps5::gamehacking::Game gg = detailsGhGame(g);
+		const bool working = gh && ps5::gamehacking::busy();
+		if (hasId)
+		{
+			Line file;
+			file.icon = ICON_FA_FOLDER_OPEN;
+			file.label = "Cheat file";
+			file.value = det.cheatFile < 0 ? "None" : det.cheatFiles[det.cheatFile].substr(0, det.cheatFiles[det.cheatFile].size() - 4);
+			file.kind = Line::Choice;
+			p.lines.push_back(file);
+		}
+		const int ghAt = hasId ? 1 : 0;
+		int choicesAt = ghAt;
+		if (gh)
 		{
 			Line l;
-			l.label = det.cheatNames[i];
-			l.kind = Line::Toggle;
-			l.on = det.cheatOn[i];
+			l.icon = ICON_FA_DOWNLOAD;
+			l.label = ps5::gamehacking::downloaded(gg) ? "Update cheats from GameHacking.org" : "Download cheats from GameHacking.org";
+			l.value = working ? "Working..." : "";
 			p.lines.push_back(l);
+			choicesAt++;
+			if (!working)
+				for (const std::string& c : ps5::gamehacking::choices(gg))
+				{
+					Line r;
+					r.icon = ICON_FA_DOWNLOAD;
+					r.label = c;
+					r.value = "Use this page";
+					p.lines.push_back(r);
+				}
 		}
-		if (det.cheatNames.empty())
-			p.note = det.cheatFiles.empty() ? "No cheat files in the cheats folder."
+		if (hasId)
+			for (const ps5::cheatrows::Row& r : det.cheatRows)
+			{
+				Line l;
+				l.label = r.label;
+				l.kind = Line::Toggle;
+				for (size_t i : r.parts)
+					l.on = l.on || (i < det.cheatOn.size() && det.cheatOn[i]);
+				p.lines.push_back(l);
+			}
+		std::string note = gh ? ps5::gamehacking::note(gg) : std::string();
+		const size_t notCheats = gh ? ps5::gamehacking::notUsable(gg).size() : 0;
+		if (notCheats > 0)
+			note += (note.empty() ? "" : "\n") + std::to_string(notCheats) + (notCheats == 1 ? " code is not a cheat" : " codes are not cheats")
+					+ " Flycast can use: the Cheats page of the running game lists them.";
+		if (!note.empty())
+			p.note = note;
+		else if (!hasId)
+			p.note = "Download this game's cheats from GameHacking.org above. Its own cheat file and which cheats are on are "
+					"kept under the ID read from the disc.";
+		else if (det.cheatRows.empty())
+			p.note = det.cheatFiles.empty() ? (gh ? "No cheat files in the cheats folder. Download this game's from GameHacking.org above."
+					: "No cheat files in the cheats folder.")
 					: "No file chosen. Left and right go through the files: the closest names come first.";
-		p.hints = { { { "circle" }, "Back" }, { { "dpad" }, "Change" }, { { "cross" }, det.row == 0 ? "Next file" : "On / off" } };
+		const bool onFile = hasId && det.row == 0;
+		const bool onDownload = gh && det.row >= ghAt && det.row < (int)p.lines.size() - (hasId ? (int)det.cheatRows.size() : 0);
+		p.hints = { { { "circle" }, "Back" }, { { "dpad" }, "Change" },
+				{ { "cross" }, onFile ? "Next file" : onDownload ? "Download" : "On / off" } };
+		(void)choicesAt;
 	}
 	else
 	{
@@ -9794,23 +9912,24 @@ void refreshCheatFiles(const std::string& chosen)
 
 void cheatsPage(ImDrawList *dl, float px, float pw, float top)
 {
+	const ps5::gamehacking::Game ghGame = ps5::gamehacking::running();
 	// A download that has ended with codes: they are made the game's cheats, and its file chosen.
 	const bool working = ps5::gamehacking::busy();
 	if (!working)
 	{
-		const std::string made = ps5::gamehacking::finish();
+		const std::string made = ps5::gamehacking::finish(ghGame);
 		if (!made.empty())
 		{
 			refreshCheatFiles(made);
-			os_notify(ps5::gamehacking::note().c_str(), 4000);
+			os_notify(ps5::gamehacking::note(ghGame).c_str(), 4000);
 		}
 	}
 	// The rows: the file; Download or Update (Dreamcast discs); the pages to choose from when the
 	// download could not tell which is the disc's; the cheats, a code's parts as one row, in name
 	// order; one row saying how many codes are not cheats, which lists them when chosen.
 	const bool gh = cheatDownloadRow();
-	const std::vector<std::string> choices = gh && !working ? ps5::gamehacking::choices() : std::vector<std::string>();
-	const std::vector<std::string> notUsable = gh ? ps5::gamehacking::notUsable() : std::vector<std::string>();
+	const std::vector<std::string> choices = gh && !working ? ps5::gamehacking::choices(ghGame) : std::vector<std::string>();
+	const std::vector<std::string> notUsable = gh ? ps5::gamehacking::notUsable(ghGame) : std::vector<std::string>();
 	const int first = gh ? 2 : 1;
 	const int cheatsAt = first + (int)choices.size();	// the first cheat's row
 	auto cheatRows = [] {
@@ -9851,11 +9970,11 @@ void cheatsPage(ImDrawList *dl, float px, float pw, float top)
 	{
 		if (in.accept && !working)
 		{
-			if (ps5::gamehacking::downloaded())
-				ps5::gamehacking::update();
+			if (ps5::gamehacking::downloaded(ghGame))
+				ps5::gamehacking::update(ghGame);
 			else
 			{
-				ps5::gamehacking::start();
+				ps5::gamehacking::start(ghGame);
 				refreshCheatFiles(ps5::cheats::current());	// a file downloaded before is chosen at once
 			}
 		}
@@ -9863,7 +9982,7 @@ void cheatsPage(ImDrawList *dl, float px, float pw, float top)
 	else if (qm.cheatFocus < cheatsAt)
 	{
 		if (in.accept && !working)
-			ps5::gamehacking::choose((size_t)(qm.cheatFocus - first));
+			ps5::gamehacking::choose(ghGame, (size_t)(qm.cheatFocus - first));
 	}
 	else if (qm.cheatFocus < notUsableAt)
 	{
@@ -9915,7 +10034,7 @@ void cheatsPage(ImDrawList *dl, float px, float pw, float top)
 		else if (i < first)
 		{
 			l.icon = ICON_FA_DOWNLOAD;
-			l.label = ps5::gamehacking::downloaded() ? "Update cheats from GameHacking.org" : "Download cheats from GameHacking.org";
+			l.label = ps5::gamehacking::downloaded(ghGame) ? "Update cheats from GameHacking.org" : "Download cheats from GameHacking.org";
 			l.value = working ? "Working..." : "";
 		}
 		else if (i < cheatsAt)
@@ -9946,7 +10065,7 @@ void cheatsPage(ImDrawList *dl, float px, float pw, float top)
 		pageLine(px, pw, y, rowH, l, i == qm.cheatFocus);
 	}
 	dl->PopClipRect();
-	const std::string download = gh ? ps5::gamehacking::note() : std::string();
+	const std::string download = gh ? ps5::gamehacking::note(ghGame) : std::string();
 	if (cheatManager.cheatCount() == 0 && choices.empty() && notUsable.empty())
 		text(dl, regular(), 22, px + 56, top + first * rowH + 24, col::faint,
 				!download.empty() ? download.c_str()

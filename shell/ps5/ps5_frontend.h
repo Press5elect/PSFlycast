@@ -321,27 +321,42 @@ void gameEnding(bool ending);
 
 namespace gamehacking
 {
-// Cheats from GameHacking.org for the running Dreamcast game (ps5_gamehacking.cpp): asked for in
-// the background, when its player asks; nothing is sent otherwise.
+// Cheats from GameHacking.org for a Dreamcast game (ps5_gamehacking.cpp): asked for in the
+// background, when its player asks; nothing is sent otherwise. From the running game's Cheats
+// page, or from a game's details in the library (no game needs to run).
+struct Game
+{
+	std::string fileName;	// the disc's file name: what the answers are kept for
+	std::string path;		// its image (its header is read from it when it is not running)
+	std::string title;
+	std::string gameId;		// Flycast's ID for it, where known: its chosen cheat file is kept under it
+	bool running = false;	// the running game (its header is in memory; a file made is loaded)
+	bool local = false;		// on the console's own storage: its header is read at once, not by the download
+};
+// The running Dreamcast game; an empty fileName when none.
+Game running();
 // Download: the file made for this disc before when there is one (no request), else the site is
 // asked. Update: the site is asked again for the page the cheats came from.
-void start();
-void update();
+void start(const Game& g);
+void update(const Game& g);
 // Whether cheats were downloaded for this disc before (the row is then Update).
-bool downloaded();
-// When several pages fit the disc as well, or only pages of other versions were found: them, to
-// choose from ("A Game (USA) (fits: version 1.000, usa)"); choose() downloads one.
-std::vector<std::string> choices();
-void choose(size_t index);
-// Whether a download is under way; what it is doing or how it ended, for the Cheats page.
+bool downloaded(const Game& g);
+// When several pages fit the disc as well, only pages of other versions were found, or the page
+// that fits has no codes: them, to choose from ("A Game (USA) (fits: version 1.000, usa)");
+// choose() downloads one.
+std::vector<std::string> choices(const Game& g);
+void choose(const Game& g, size_t index);
+// Whether a download is under way; what it is doing or how it ended, for the game's Cheats page.
 bool busy();
-std::string note();
+std::string note(const Game& g);
 // The last file's codes that could not be made cheats, each with why.
-std::vector<std::string> notUsable();
-// When one has ended with codes, on the interface's thread with the game stopped: they are made the
-// game's cheats and saved as "GameHacking - <title>.cht" in <root>/cheats (another name when a
-// file of that name was changed since it was written here). Its name, or empty.
-std::string finish();
+std::vector<std::string> notUsable(const Game& g);
+// When one has ended with codes, on the interface's thread: they are made cheats and saved as
+// "GameHacking - <title>.cht" in <root>/cheats (another name when a file of that name was changed
+// since it was written here), and the file chosen for the game. Its name, or empty.
+std::string finish(const Game& g);
+// The game's ID read from its header by its last download (for a game not started yet), or empty.
+std::string learnedId(const Game& g);
 }
 
 namespace update

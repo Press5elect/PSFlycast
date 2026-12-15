@@ -518,8 +518,10 @@ are listed by name, numbers in order ("Item 2" before "Item 10"), and a code
 of several parts is one switch that turns all of them on or off. Your own
 `.cht` files go in `cheats/`.
 
-**Cheats from GameHacking.org (Dreamcast discs).** The Cheats page's second
-row, **Download cheats from GameHacking.org**, looks the game up on
+**Cheats from GameHacking.org (Dreamcast discs).** The row **Download cheats
+from GameHacking.org**, on the Cheats page while playing or on Triangle >
+**Cheats** in the library (also before the game has ever run: the disc's
+header is read from its file), looks the game up on
 GameHacking.org by its name (the site's Dreamcast list has no serials): the
 file's name, else the disc's own title or its folder's name. Of the pages with
 exactly that name (brackets and version aside), it takes the one that is this

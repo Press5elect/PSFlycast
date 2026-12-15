@@ -84,6 +84,8 @@ Changed:
 
 - **Cheats page**: the cheats are in name order (numbers by their value), and a code of several
   parts is one switch that turns all its parts on or off.
+- **Cheats from GameHacking.org** can be downloaded from a game's details in the library too,
+  before the game has run once; the details' Cheats page shows a code of several parts as one row.
 - **libsmb2** is at `6923153` (14 December): a receive buffer is no longer freed twice when a
   reply needs more pieces than it keeps, and one skipped reply of a compound no longer drops the
   replies after it (their requests waited until they timed out).
