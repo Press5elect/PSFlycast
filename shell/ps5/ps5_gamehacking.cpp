@@ -129,6 +129,19 @@ bool remembered(const std::string& key, Remembered& r)
 	return !key.empty() && readFile(dataDir() + key + ".found", text, 4096) && parseRemembered(text, r);
 }
 
+// The key of a disc whose header is not read here (on a network share, in an archive): the
+// download reads it, and keeps its key in <data>/<FNV-1a of the game's path>.key, so that a later
+// look at the game finds what was found for it without reading the disc.
+std::string keyFile(const std::string& gamePath)
+{
+	uint64_t h = 1469598103934665603ull;
+	for (unsigned char c : gamePath)
+		h = (h ^ c) * 1099511628211ull;
+	char name[32];
+	snprintf(name, sizeof(name), "%016llx.key", (unsigned long long)h);
+	return dataDir() + name;
+}
+
 struct Answer
 {
 	int status = -1;
@@ -240,7 +253,12 @@ void run(Job job)
 	if (!job.header && !readHeader(job))
 		ps5::diag::mark("cheats: gamehacking.org: the header of %s was not read: matched by name only", job.game.c_str());
 	if (job.key.empty())
+	{
 		job.key = discKey(job.disc, job.names.front());
+		mkdir((rootDir + "data").c_str(), 0777);
+		mkdir(dataDir().c_str(), 0777);
+		writeFile(keyFile(job.path.empty() ? job.game : job.path), job.key + "\n");
+	}
 	const std::string nothing = dataDir() + job.key + ".none";
 	auto remember = [&nothing](const std::string& why) {
 		writeFile(nothing, why + "\n");
@@ -430,6 +448,18 @@ Job jobFor(const Game& g)
 		readHeader(job);
 	if (job.header && !job.names.empty())
 		job.key = discKey(job.disc, job.names.front());
+	else if (!job.names.empty())
+	{
+		// One read by an earlier download.
+		std::string key;
+		if (readFile(keyFile(job.path.empty() ? job.game : job.path), key, 256))
+		{
+			while (!key.empty() && (key.back() == '\n' || key.back() == '\r'))
+				key.pop_back();
+			if (key.find_first_of("/\\") == std::string::npos)
+				job.key = key;
+		}
+	}
 	return job;
 }
 
