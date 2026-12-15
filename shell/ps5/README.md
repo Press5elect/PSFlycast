@@ -82,6 +82,8 @@ Added:
 
 Fixed:
 
+- **VSync** changed in the settings no longer closes the title: the cover backdrop, the game video
+  and the memory cards' icons no longer draw pictures the change had deleted.
 - **Flycast** of 13 December: the sound processor's recompiler sets the carry of a reverse
   subtraction as the hardware does (a sound driver could take the wrong path).
 

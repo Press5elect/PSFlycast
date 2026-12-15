@@ -409,19 +409,29 @@ float chance(unsigned n)
 
 // The art behind the screens with "Cover colours": the focused game's cover,
 // so enlarged that only its colours are left, the last one fading under it.
+// Kept by the pictures' paths, their textures asked for each frame: a texture kept from one frame
+// to the next is gone when the swapchain is made again (VSync changed), which deletes them all.
 struct Ambient
 {
-	ImTextureID now = ImTextureID(), before = ImTextureID();
+	std::string now, before;
 	float fade = 1;
 } ambient;
 
-void ambientArt(ImTextureID id)
+void ambientArt(const std::string& path)
 {
-	if (id == ambient.now)
+	if (path == ambient.now)
 		return;
 	ambient.before = ambient.now;
-	ambient.now = id;
+	ambient.now = path;
 	ambient.fade = 0;
+}
+
+ImTextureID ambientTexture(const std::string& path)
+{
+	if (path.empty() || imguiDriver == nullptr)
+		return ImTextureID();
+	ImguiFileTexture tex(path);
+	return tex.getId();
 }
 
 void imageFill(ImDrawList *dl, ImTextureID id, float x, float y, float w, float h, float r, ImU32 tint);
@@ -536,10 +546,12 @@ void drawBackdrop(ImDrawList *dl)
 	case BackCover:
 	{
 		ambient.fade = approach(ambient.fade, 1, 3);
-		if (ambient.before != ImTextureID() && ambient.fade < 0.99f)
-			imageFill(dl, ambient.before, -W * 0.25f, -H * 0.25f, W * 1.5f, H * 1.5f, 0, alpha(col::text, 0.30f * (1 - ambient.fade)));
-		if (ambient.now != ImTextureID())
-			imageFill(dl, ambient.now, -W * 0.25f, -H * 0.25f, W * 1.5f, H * 1.5f, 0, alpha(col::text, 0.30f * ambient.fade));
+		const ImTextureID before = ambient.fade < 0.99f ? ambientTexture(ambient.before) : ImTextureID();
+		const ImTextureID now = ambientTexture(ambient.now);
+		if (before != ImTextureID())
+			imageFill(dl, before, -W * 0.25f, -H * 0.25f, W * 1.5f, H * 1.5f, 0, alpha(col::text, 0.30f * (1 - ambient.fade)));
+		if (now != ImTextureID())
+			imageFill(dl, now, -W * 0.25f, -H * 0.25f, W * 1.5f, H * 1.5f, 0, alpha(col::text, 0.30f * ambient.fade));
 		else
 			dl->AddCircleFilled(V(W * 0.12f, -260), 900 * S, alpha(col::accent, 14 / 255.f), 96);
 		// Darker toward the bottom, where the shelves and the lists are read.
@@ -2091,12 +2103,19 @@ const std::string& userCover(Game& g)
 	return g.cover;
 }
 
-ImTextureID coverTexture(Game& g)
+// The game's cover's path: the player's own, else the box art found for it.
+std::string coverPath(Game& g)
 {
 	ensureArt(g);
 	std::string path = userCover(g);
 	if (path.empty())
 		path = g.art.boxartPath;
+	return path;
+}
+
+ImTextureID coverTexture(Game& g)
+{
+	const std::string path = coverPath(g);
 	if (path.empty())
 		return ImTextureID();
 	ImguiFileTexture tex(path);
@@ -6987,7 +7006,7 @@ void libraryScreen(bool selectDisk)
 	// the focused cover's colours where it is asked to.
 	const float e = entered(lib.source + (selectDisk ? 100 : 0));
 	if (focused != nullptr && backdropChoice() == BackCover)
-		ambientArt(coverTexture(*focused));
+		ambientArt(coverPath(*focused));
 	// The view is chosen in the Settings: when it has changed, the focus stays on its game.
 	{
 		static int shownView = -1;

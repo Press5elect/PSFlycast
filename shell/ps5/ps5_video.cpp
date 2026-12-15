@@ -1032,6 +1032,15 @@ void *picture(int& width, int& height)
 		backend::drainAudio({});
 	if (!backend::active())
 		state.finished = true;
+	// Asked for by name: the swapchain made again (VSync changed) deletes every texture of the
+	// interface, and an id kept from before would be drawn freed. A texture gone waits for the next
+	// picture.
+	if (state.hasPicture)
+	{
+		state.texture = imguiDriver->getTexture(TextureName);
+		if (state.texture == ImTextureID())
+			state.hasPicture = state.textureMade = false;
+	}
 	width = state.width;
 	height = state.height;
 	return state.hasPicture ? (void *)state.texture : nullptr;

@@ -142,6 +142,10 @@ ImTextureID cardIcon(const std::string& name, const vmu::Save& save)
 	if (!save.hasIcon || name.empty() || imguiDriver == nullptr)
 		return ImTextureID();
 	CardIcon& icon = cardsUi.icons[name];
+	// Asked for by name each time: the swapchain made again (VSync changed) deletes every texture of
+	// the interface, and the id kept would be drawn freed. One gone is made again.
+	if (!icon.failed)
+		icon.id = imguiDriver->getTexture(name);
 	if (icon.id == ImTextureID() && !icon.failed)
 	{
 		try {
