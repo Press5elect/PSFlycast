@@ -760,8 +760,10 @@ void choose(const std::string& gameId, const std::string& name);
 // Which cheats are on, by description.
 std::vector<std::string> enabled(const std::string& gameId);
 void setEnabled(const std::string& gameId, const std::vector<std::string>& on);
-// The .cht files in <root>/cheats, best match for the running game first.
+// The .cht files in <root>/cheats, best match for the running game first. Kept while the folder
+// is unchanged (at most 30 s); forgetRanking() after writing a file there.
 std::vector<std::string> candidates(const std::string& gameFileName);
+void forgetRanking();
 // Loads the running game's cheats if none are loaded: its own saved copy,
 // else the best match. Called when a game starts.
 void autoLoad();

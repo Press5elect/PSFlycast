@@ -178,7 +178,41 @@ float fileScore(const Name& game, const std::string& fileBase)
 	return best;
 }
 
+std::vector<std::pair<float, std::string>> rank(const std::string& gameFileName);
+std::atomic<unsigned> written{0};	// files this title wrote in the cheats folder (forgetRanking)
+
+// The ranking of the cheat files for a game, kept while the cheats folder is unchanged: a game's
+// details, its Cheats page and the start each asked for it, and each read the whole folder and
+// compared every name (hundreds of files with the cheats of every game there).
 std::vector<std::pair<float, std::string>> ranked(const std::string& gameFileName)
+{
+	static std::mutex lock;
+	static std::string keptFor, keptDir;
+	static struct timespec keptTime {};
+	static off_t keptSize = -1;
+	static unsigned keptWritten = 0;
+	static double keptAt = 0;
+	static std::vector<std::pair<float, std::string>> kept;
+	const std::string dir = cheatsDir();
+	struct stat st;
+	const bool known = stat(dir.c_str(), &st) == 0;
+	const double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+	std::lock_guard<std::mutex> guard(lock);
+	// Also asked again after 30 s: a folder on a drive whose file system keeps no folder times.
+	if (known && keptFor == gameFileName && keptWritten == written && now - keptAt < 30 && keptDir == dir && keptSize == st.st_size
+			&& keptTime.tv_sec == st.st_mtim.tv_sec && keptTime.tv_nsec == st.st_mtim.tv_nsec)
+		return kept;
+	kept = rank(gameFileName);
+	keptWritten = written;
+	keptAt = now;
+	keptFor = known ? gameFileName : std::string();
+	keptDir = dir;
+	keptSize = known ? st.st_size : -1;
+	keptTime = known ? st.st_mtim : timespec{};
+	return kept;
+}
+
+std::vector<std::pair<float, std::string>> rank(const std::string& gameFileName)
 {
 	std::vector<std::pair<float, std::string>> files;
 	const std::string base = get_file_basename(gameFileName);
@@ -205,6 +239,11 @@ std::vector<std::pair<float, std::string>> ranked(const std::string& gameFileNam
 }
 
 } // namespace
+
+void forgetRanking()
+{
+	written++;
+}
 
 std::vector<std::string> candidates(const std::string& gameFileName)
 {
@@ -433,6 +472,7 @@ std::string addFound(const std::string& description, unsigned address, int bytes
 			bytes >= 4 ? 2 : bytes >= 2 ? 1 : 0, prefix.c_str(), value, prefix.c_str());
 	fclose(f);
 	chmod(path.c_str(), 0666);
+	forgetRanking();
 	return name;
 }
 

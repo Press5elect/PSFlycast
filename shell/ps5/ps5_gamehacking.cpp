@@ -702,6 +702,7 @@ std::string finish(const Game& g)
 		return "";
 	}
 	chmod(path.c_str(), 0666);
+	ps5::cheats::forgetRanking();
 	writeFile(dataDir() + name + ".made", fingerprint(written) + "\n");
 	writeFile(dataDir() + key + ".found", rememberedText({ page, title, name }));
 	downloadedGame.clear();
