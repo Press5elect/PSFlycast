@@ -20,6 +20,7 @@
 
 #include "cheats.h"
 #include "cfg/cfg.h"
+#include "cfg/ini.h"
 #include "cfg/option.h"
 #include "emulator.h"
 #include "hw/pvr/Renderer_if.h"
@@ -346,28 +347,36 @@ void saveStates()
 
 std::vector<std::string> descriptions(const std::string& file)
 {
-	// cheatN_desc = "..." lines, in the order of N.
-	std::vector<std::pair<int, std::string>> found;
-	FILE *f = fopen((cheatsDir() + file).c_str(), "r");
+	// Read as CheatManager::loadCheatFile reads it (Flycast's INI reader: a name with or without
+	// quotes, as Flycast writes its own files, the downloads among them), the same cheats in the
+	// same order: a type of "disabled" is not a cheat; without "cheats = N", up to the first
+	// without an address. (Its check of the address against the running system's memory is left
+	// out: no game runs here.)
+	std::string text;
+	FILE *f = fopen((cheatsDir() + file).c_str(), "rb");
 	if (f == nullptr)
 		return {};
-	char line[1024];
-	while (fgets(line, sizeof(line), f) != nullptr)
-	{
-		int number = 0, consumed = 0;
-		if (sscanf(line, " cheat%d_desc %n", &number, &consumed) != 1 || consumed == 0)
-			continue;
-		const char *first = strchr(line + consumed, '"');
-		const char *last = first != nullptr ? strrchr(first + 1, '"') : nullptr;
-		if (first == nullptr || last == nullptr)
-			continue;
-		found.emplace_back(number, std::string(first + 1, last));
-	}
+	char buf[16384];
+	size_t n;
+	while ((n = fread(buf, 1, sizeof(buf), f)) > 0 && text.size() < (1u << 20))
+		text.append(buf, n);
 	fclose(f);
-	std::sort(found.begin(), found.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+	if (text.size() >= (1u << 20))
+		return {};		// Flycast does not load one of 1 MB or more
+	config::IniFile cfg;
+	cfg.load(text);
+	const int count = cfg.getInt("", "cheats", 0);
 	std::vector<std::string> names;
-	for (auto& [number, name] : found)
-		names.push_back(std::move(name));
+	for (int i = 0; (count == 0 || i < count) && i < 100000; i++)
+	{
+		const std::string prefix = "cheat" + std::to_string(i) + "_";
+		const std::string name = cfg.getString("", prefix + "desc", "Cheat " + std::to_string(i + 1));
+		if (count == 0 && cfg.getInt("", prefix + "address", -1) == -1)
+			break;
+		if (cfg.getInt("", prefix + "cheat_type", (int)Cheat::Type::disabled) == (int)Cheat::Type::disabled)
+			continue;
+		names.push_back(name);
+	}
 	return names;
 }
 
