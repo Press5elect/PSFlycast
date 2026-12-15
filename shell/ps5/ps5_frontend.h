@@ -758,7 +758,8 @@ std::vector<std::string> descriptions(const std::string& file);
 std::string chosen(const std::string& gameId);
 // The closest-named file for a game's file name, or empty.
 std::string closest(const std::string& gameFileName);
-// Chooses a file for a game (empty: none); which cheats are on starts again.
+// Chooses a file for a game (empty: none); which cheats are on starts again, unless it is the
+// file already chosen (an update of it).
 void choose(const std::string& gameId, const std::string& name);
 // Which cheats are on, by description.
 std::vector<std::string> enabled(const std::string& gameId);
@@ -770,7 +771,8 @@ void forgetRanking();
 // Loads the running game's cheats if none are loaded: its own saved copy,
 // else the best match. Called when a game starts.
 void autoLoad();
-// Loads the named file from <root>/cheats (empty: none) for the running game.
+// Loads the named file from <root>/cheats (empty: none) for the running game; the cheats that
+// were on stay on when it is the file already chosen (an update of it).
 void select(const std::string& name);
 // The file the running game's cheats came from.
 std::string current();

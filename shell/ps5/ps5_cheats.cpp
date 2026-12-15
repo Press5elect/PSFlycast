@@ -287,9 +287,12 @@ void select(const std::string& name)
 	const std::string gameId = settings.content.gameId;
 	if (gameId.empty())
 		return;
+	// The same file again (an update of it): the cheats that were on stay on.
+	const bool same = !name.empty() && config::loadStr("ps5-cheats", gameId) == name;
 	// "-" is "none, by choice": a close match is not loaded again.
 	config::saveStr("ps5-cheats", gameId, name.empty() ? "-" : name);
-	unlink(idFile(gameId).c_str());
+	if (!same)
+		unlink(idFile(gameId).c_str());
 	if (name.empty())
 	{
 		// No file: forget the game's cheats and let the manager start over
@@ -300,6 +303,8 @@ void select(const std::string& name)
 		return;
 	}
 	cheatManager.loadCheatFile(cheatsDir() + name);
+	if (same)
+		applyStates();
 }
 
 void autoLoad()
@@ -399,10 +404,13 @@ void choose(const std::string& gameId, const std::string& name)
 {
 	if (gameId.empty())
 		return;
+	// The same file again (an update of it): the cheats that were on stay on.
+	const bool same = !name.empty() && config::loadStr("ps5-cheats", gameId) == name;
 	config::saveStr("ps5-cheats", gameId, name.empty() ? "-" : name);
 	// Flycast loads this file when the game starts.
 	config::saveStr("cheats", gameId, name.empty() ? "" : cheatsDir() + name);
-	unlink(idFile(gameId).c_str());
+	if (!same)
+		unlink(idFile(gameId).c_str());
 }
 
 std::vector<std::string> enabled(const std::string& gameId)
