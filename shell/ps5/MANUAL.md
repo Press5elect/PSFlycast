@@ -525,9 +525,9 @@ file's name, else the disc's own title or its folder's name. Of the pages with
 exactly that name (brackets and version aside), it takes the one that is this
 disc: what the disc's header says (its version, regions, product number) is
 compared with what the site writes of each page, and a page that says it is
-for another version or region is not taken. When two pages fit as well, or
-only other versions are found, they are listed below the row: choose one, or
-none. Its Action Replay codes are made cheats with Flycast's own reading of
+for another version or region is not taken. When two pages fit as well, only
+other versions are found, or the page that fits has no Action Replay codes,
+the others are listed below the row: choose one, or none. Its Action Replay codes are made cheats with Flycast's own reading of
 them, saved as `cheats/GameHacking - <title>.cht` (a RetroArch cheat file, as
 the others in that folder) and chosen for the game. The codes that could not
 be made cheats (a value to fill in, master codes, kinds Flycast does not

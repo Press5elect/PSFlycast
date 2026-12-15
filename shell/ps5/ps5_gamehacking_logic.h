@@ -248,7 +248,7 @@ inline std::vector<std::string> tags(std::string_view title)
 			word = "usa";
 		else if (word == "eu" || word == "pal")
 			word = "europe";
-		else if (word == "jp" || word == "ja" || word == "jpn")
+		else if (word == "jp" || word == "jpn")	// not "ja": the language in "(En,Ja,Fr)", not a region
 			word = "japan";
 		if (!word.empty() && std::find(out.begin(), out.end(), word) == out.end())
 			out.push_back(word);
@@ -847,8 +847,10 @@ inline Decision decide(const std::vector<Candidate>& found)
 /// -1 when it is not one: the check of a file written before it replaces the one there.
 inline int chtCount(std::string_view text)
 {
-	if (text.find('<') != std::string_view::npos)
-		return -1;		// a page, not a cheat file
+	// A page, not a cheat file: it starts with a tag. (A code's name may hold a '<' of its own.)
+	const size_t lead = text.find_first_not_of(" \t\r\n");
+	if (lead != std::string_view::npos && text[lead] == '<')
+		return -1;
 	size_t at = 0;
 	while (at < text.size())
 	{
@@ -932,7 +934,9 @@ inline bool parseRemembered(std::string_view text, Remembered& r)
 /// The name a new file of cheats is written under: `name` when there is no file of that name, or
 /// when the one there is the one written here, unchanged (its fingerprint is the one recorded).
 /// Otherwise "<name> (2).cht", "(3)", ...: a file someone changed or made is never replaced.
-/// `there(name, text)` reads a file of the cheats folder, `record(name, text)` the fingerprint
+/// "" when "(99)" is taken too.
+/// `there(name, text)` is whether a file of that name is in the cheats folder, `text` what it holds
+/// (true for one that cannot be read: it is kept), `record(name, text)` reads the fingerprint
 /// recorded for it; `kept` gets the first name that was kept, if any.
 template <typename There, typename Record>
 std::string placeFor(const std::string& name, There there, Record record, std::string* kept)
@@ -950,7 +954,10 @@ std::string placeFor(const std::string& name, There there, Record record, std::s
 			*kept = at;
 		at = base + " (" + std::to_string(n) + ").cht";
 	}
-	return at;
+	std::string text, mark;
+	if (!there(at, text) || (record(at, mark) && detail::trim(mark) == fingerprint(text)))
+		return at;
+	return std::string();	// no name free: nothing is replaced, nothing written
 }
 
 } // namespace ps5::gamehacking

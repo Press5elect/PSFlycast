@@ -64,6 +64,12 @@ static void names()
 	CHECK(std::find(tosec.begin(), tosec.end(), "usa") != tosec.end());
 	CHECK(std::find(tosec.begin(), tosec.end(), "europe") != tosec.end());
 	CHECK(std::find(tosec.begin(), tosec.end(), "japan") != tosec.end());
+	// "Ja" in a list of languages is Japanese, not Japan: a USA disc's page is not a Japanese one.
+	const std::vector<std::string> langs = tags("A Game (USA) (En,Ja,Fr)");
+	CHECK(std::find(langs.begin(), langs.end(), "japan") == langs.end());
+	Says says;
+	readTitle("A Game (USA) (En,Ja,Fr)", says);
+	CHECK(says.regions == std::vector<std::string>{ "usa" });
 }
 
 static void lists()
@@ -270,6 +276,9 @@ static void files()
 			"cheat0_address = 1234\ncheat0_cheat_type = 1\ncheat0_desc = Infinite Lives\ncheat0_value = 3\n"
 			"cheat1_address = 1240\ncheat1_desc = Two\ncheats = 2\n";
 	CHECK(chtCount(flycast) == 2);
+	// A code named with a '<' of its own (its page wrote "&lt;") is still a cheat file.
+	CHECK(chtCount("cheat0_address = 1\ncheat0_desc = Hold L <Moon Jump>\ncheats = 1\n") == 1);
+	CHECK(chtCount("\n  <!DOCTYPE html><html></html>") == -1);
 	CHECK(chtCount("cheats = \"1\"\ncheat0_desc = \"A\"\ncheat0_address = \"4194304\"\n") == 1);
 	CHECK(chtCount(flycast.substr(0, 60) + "\ncheats = 2\n") == -1);	// cut short: a cheat missing
 	CHECK(chtCount("<html><title>Error</title></html>") == -1);			// a page, not a cheat file
@@ -314,6 +323,13 @@ static void files()
 	folder["GameHacking - Big Race (USA) (2).cht"] = ours;					// the second name ours
 	made["GameHacking - Big Race (USA) (2).cht"] = fingerprint(ours);
 	CHECK(placeFor(name, there, record, &kept) == "GameHacking - Big Race (USA) (2).cht");
+	// Every name to "(99)" taken by files not made here: none is given, none replaced.
+	made.clear();
+	for (int n = 2; n < 100; n++)
+		folder["GameHacking - Big Race (USA) (" + std::to_string(n) + ").cht"] = "mine";
+	CHECK(placeFor(name, there, record, &kept).empty());
+	made["GameHacking - Big Race (USA) (99).cht"] = fingerprint("mine");	// "(99)" ours: it is given
+	CHECK(placeFor(name, there, record, &kept) == "GameHacking - Big Race (USA) (99).cht");
 
 	const Disc d = discOf("T-1234N", "V1.010", "19991005", "U");
 	CHECK(discKey(d, "Big Race (USA)") == "T1234N_1.010_big_race");

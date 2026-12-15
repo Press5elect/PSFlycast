@@ -75,6 +75,8 @@ std::string foundTitle, foundPage, foundGame, foundKey;
 std::vector<Candidate> choice;				// pages the player chooses between
 Job choiceJob;
 std::vector<std::string> skippedLines;		// the last file's codes that are not cheats, with why
+std::string skippedGame, skippedFile;		// the game and the file they are of
+std::string noteGame;						// the game lastNote is of (set on the page's thread)
 
 void say(const std::string& line)
 {
@@ -323,6 +325,22 @@ void run(Job job)
 		const std::string& id = cands[d.take].link.id;
 		readGroups(session, id, p);
 		ps5::diag::mark("cheats: gamehacking.org: game %s taken: %zu codes", id.c_str(), p.codes.size());
+		if (p.codes.empty() && cands.size() > 1)
+		{
+			// Its codes are all for another device, or its groups did not answer: the other pages
+			// found are offered (never taken unasked), and the week's "nothing" is not written.
+			std::vector<Candidate> rest;
+			for (size_t i = 0; i < cands.size(); i++)
+				if ((int)i != d.take)
+					rest.push_back(cands[i]);
+			{
+				std::lock_guard<std::mutex> lock(mutex);
+				choice = std::move(rest);
+				choiceJob = job;
+			}
+			return end("The page that fits this disc best has no Action Replay codes. Another page found may "
+					"have them; choose one only if you know it fits:");
+		}
 		if (p.codes.empty() && sure)
 			remember("its game page has no codes.");
 		return deliver(p, id, p.title.empty() ? cands[d.take].link.title : p.title);
@@ -383,6 +401,7 @@ bool begin(Job job, const char *what)
 		std::lock_guard<std::mutex> lock(mutex);
 		found.clear();
 		choice.clear();
+		skippedLines.clear();
 		lastNote = "Asking GameHacking.org...";
 	}
 	ps5::diag::mark("cheats: gamehacking.org: %s \"%s\" (product %s, version %s, %zu regions)", what,
@@ -392,8 +411,18 @@ bool begin(Job job, const char *what)
 }
 } // namespace
 
+// The note shown is of the game whose page asked (a note of another game's download is not shown).
+void noteFor(const std::string& game)
+{
+	std::lock_guard<std::mutex> lock(mutex);
+	if (noteGame != game)
+		lastNote.clear();
+	noteGame = game;
+}
+
 void start()
 {
+	noteFor(settings.content.fileName);
 	Job job = jobForGame();
 	Remembered r;
 	if (remembered(job.key, r) && !r.file.empty())
@@ -412,6 +441,7 @@ void start()
 
 void update()
 {
+	noteFor(settings.content.fileName);
 	Job job = jobForGame();
 	Remembered r;
 	if (remembered(job.key, r))
@@ -441,6 +471,8 @@ std::vector<std::string> choices()
 {
 	std::lock_guard<std::mutex> lock(mutex);
 	std::vector<std::string> out;
+	if (choiceJob.game != settings.content.fileName)
+		return out;		// another game's
 	for (const Candidate& c : choice)
 		out.push_back(c.link.title + (c.fit.why.empty() ? "" : " (" + std::string(c.fit.other ? "says: " : "fits: ") + c.fit.why + ")"));
 	return out;
@@ -467,12 +499,17 @@ bool busy()
 std::string note()
 {
 	std::lock_guard<std::mutex> lock(mutex);
-	return lastNote;
+	return noteGame == settings.content.fileName ? lastNote : std::string();
 }
 
 std::vector<std::string> notUsable()
 {
+	// Of this game's last download: of the file it made while that is the game's chosen file, or of
+	// none when it made none (then the note says so).
+	const std::string chosen = ps5::cheats::current();
 	std::lock_guard<std::mutex> lock(mutex);
+	if (skippedGame != settings.content.fileName || (!skippedFile.empty() && skippedFile != chosen))
+		return {};
 	return skippedLines;
 }
 
@@ -532,6 +569,8 @@ std::string finish()
 	{
 		std::lock_guard<std::mutex> lock(mutex);
 		skippedLines = skipped;
+		skippedGame = settings.content.fileName;
+		skippedFile.clear();		// the file's name, once it is written
 	}
 	if (made == 0)
 	{
@@ -543,8 +582,22 @@ std::string finish()
 	// The file's name; one there that was not written here as it is now is kept.
 	std::string kept;
 	const std::string name = placeFor(fileName(title),
-			[](const std::string& n, std::string& text) { return readFile(cheatsDir() + n, text); },
+			[](const std::string& n, std::string& text) {
+				// There when it is there, read or not: one that cannot be read is kept, not replaced.
+				struct stat st;
+				if (stat((cheatsDir() + n).c_str(), &st) != 0)
+					return false;
+				if (!readFile(cheatsDir() + n, text))
+					text = "\x01not read";
+				return true;
+			},
 			[](const std::string& n, std::string& text) { return readFile(dataDir() + n + ".made", text, 64); }, &kept);
+	if (name.empty())
+	{
+		restore();
+		say("The cheats folder has 99 files of this name already; nothing was written.");
+		return "";
+	}
 	mkdir(cheatsDir().c_str(), 0777);
 	const std::string path = cheatsDir() + name;
 	const std::string part = cheatsDir() + "." + name + ".part";
@@ -580,12 +633,16 @@ std::string finish()
 		writeFile(dataDir() + name + ".txt", report);
 	ps5::cheats::select(name);
 	unlink(work.c_str());
+	{
+		std::lock_guard<std::mutex> lock(mutex);
+		skippedFile = name;
+	}
 
-	std::string line = std::to_string(count) + " cheats saved as \"" + name.substr(0, name.size() - 4) + "\"";
+	std::string line = std::to_string(made) + (made == 1 ? " code" : " codes") + " saved as \"" + name.substr(0, name.size() - 4) + "\"";
 	if (!skipped.empty())
 		line += "; " + std::to_string(skipped.size()) + " codes could not be made cheats (listed below)";
 	if (!kept.empty())
-		line += "; \"" + kept.substr(0, kept.size() - 4) + "\" was changed since it was downloaded and is kept as it is";
+		line += "; \"" + kept.substr(0, kept.size() - 4) + "\" is kept as it is (changed since it was downloaded, or not made by this download)";
 	line += ".";
 	ps5::diag::mark("cheats: gamehacking.org: %s", line.c_str());
 	say(line);
