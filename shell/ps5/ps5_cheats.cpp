@@ -350,8 +350,8 @@ std::vector<std::string> descriptions(const std::string& file)
 	// Read as CheatManager::loadCheatFile reads it (Flycast's INI reader: a name with or without
 	// quotes, as Flycast writes its own files, the downloads among them), the same cheats in the
 	// same order: a type of "disabled" is not a cheat; without "cheats = N", up to the first
-	// without an address. (Its check of the address against the running system's memory is left
-	// out: no game runs here.)
+	// without an address. (Its check of the address against the running system's memory is made
+	// against the largest: no game runs here.)
 	std::string text;
 	FILE *f = fopen((cheatsDir() + file).c_str(), "rb");
 	if (f == nullptr)
@@ -371,8 +371,12 @@ std::vector<std::string> descriptions(const std::string& file)
 	{
 		const std::string prefix = "cheat" + std::to_string(i) + "_";
 		const std::string name = cfg.getString("", prefix + "desc", "Cheat " + std::to_string(i + 1));
-		if (count == 0 && cfg.getInt("", prefix + "address", -1) == -1)
+		const unsigned address = (unsigned)cfg.getInt("", prefix + "address", -1);
+		if (count == 0 && address == (unsigned)-1)
 			break;
+		// One past the memory of every system (32 MB, NAOMI 2's): Flycast drops it whichever runs.
+		if (address >= 32u << 20 || (unsigned)cfg.getInt("", prefix + "dest_address", 0) >= 32u << 20)
+			continue;
 		if (cfg.getInt("", prefix + "cheat_type", (int)Cheat::Type::disabled) == (int)Cheat::Type::disabled)
 			continue;
 		names.push_back(name);
