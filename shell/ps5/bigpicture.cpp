@@ -3004,7 +3004,8 @@ std::string gameIdOf(const Game& g)
 	const std::string known = ps5::games::knownId(g.media.path);
 	if (!known.empty())
 		return known;
-	if (g.disc && !g.media.arcade && g.source != Network)
+	// Not the generic "T0000": Flycast takes the volume's name for that one when it runs.
+	if (g.disc && !g.media.arcade && g.source != Network && g.art.uniqueId != "T0000" && g.art.uniqueId != "T0000M")
 		return g.art.uniqueId;
 	return "";
 }
