@@ -88,6 +88,13 @@ public:
 	// Returns true if using 16:9 anamorphic screen ratio
 	bool isWidescreen() const { return widescreen_cheat != nullptr; }
 	void addGameSharkCheat(const std::string& name, const std::string& s);
+#ifdef USE_PS5
+	// PSFlyCast: the cheats of another file added after the ones loaded (the codes a player typed
+	// in, kept apart from the game's cheat file); nothing saved. appendedFile() names it until the
+	// next load or reset.
+	void appendCheatFile(const std::string& filename);
+	const std::string& appendedFile() const { return appended; }
+#endif
 
 private:
 	u32 readRam(u32 addr, u32 bits);
@@ -100,6 +107,9 @@ private:
 	bool active = false;
 	std::vector<Cheat> cheats;
 	std::string gameId;
+#ifdef USE_PS5
+	std::string appended;
+#endif
 
 	friend class CheatManagerTest_TestLoad_Test;
 	friend class CheatManagerTest_TestGameShark_Test;

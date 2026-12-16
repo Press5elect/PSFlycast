@@ -3850,9 +3850,12 @@ void loadCheatList()
 	det.cheatNames.clear();
 	det.cheatOn.clear();
 	det.cheatRows.clear();
-	if (det.cheatFile < 0)
-		return;
-	det.cheatNames = ps5::cheats::descriptions(det.cheatFiles[det.cheatFile]);
+	if (det.cheatFile >= 0)
+		det.cheatNames = ps5::cheats::descriptions(det.cheatFiles[det.cheatFile]);
+	// The codes typed in for the game come after its file's, whichever it is (none too).
+	for (const std::string& name : ps5::cheats::typedNames(det.gameId))
+		if (std::find(det.cheatNames.begin(), det.cheatNames.end(), name) == det.cheatNames.end())
+			det.cheatNames.push_back(name);
 	const std::vector<std::string> on = ps5::cheats::enabled(det.gameId);
 	for (const std::string& name : det.cheatNames)
 		det.cheatOn.push_back(std::find(on.begin(), on.end(), name) != on.end());
@@ -10061,7 +10064,7 @@ void cheatsPage(ImDrawList *dl, float px, float pw, float top)
 		}
 	}
 	// A code typed in (Action Replay / GameShark): first the code, then its name; added to the
-	// game's own file of typed codes, which is chosen with the cheats that were on still on.
+	// game's own typed codes, which come after whichever file is chosen.
 	{
 		std::string typed;
 		const int purpose = keyboardState(typed);
@@ -10079,6 +10082,8 @@ void cheatsPage(ImDrawList *dl, float px, float pw, float top)
 				std::set<std::string> names;
 				for (size_t i = 0; i < cheatManager.cheatCount(); i++)
 					names.insert(cheatManager.cheatDescription(i));
+				for (const std::string& n : ps5::cheats::typedNames(::settings.content.gameId))
+					names.insert(n);
 				std::string name;
 				for (int n = 1; name.empty() || names.count(name) != 0; n++)
 					name = "My code " + std::to_string(n);
@@ -10100,26 +10105,11 @@ void cheatsPage(ImDrawList *dl, float px, float pw, float top)
 			std::string name = typed;
 			const size_t from = name.find_first_not_of(" \t\r\n");
 			name = from == std::string::npos ? std::string() : name.substr(from, name.find_last_not_of(" \t\r\n") - from + 1);
-			std::set<std::string> names;
-			for (size_t i = 0; i < cheatManager.cheatCount(); i++)
-				names.insert(cheatManager.cheatDescription(i));
-			if (name.empty())
-				name = "My code";
-			const std::string base = name;
-			for (int n = 2; names.count(name) != 0; n++)
-				name = base + " (" + std::to_string(n) + ")";
 			std::string why;
-			const std::string file = ps5::cheats::addCode(name, qm.cheatCode, why);
-			if (file.empty())
+			if (!ps5::cheats::addCode(name, qm.cheatCode, why))
 				qm.cheatNote = "The code was not added: " + why + ".";
 			else
-			{
-				// The cheats that were on stay on: the new file has them too.
-				ps5::cheats::saveStates();
-				ps5::cheats::select(file, true);
-				refreshCheatFiles(file);
-				qm.cheatNote = "\"" + name + "\" added to \"" + file.substr(0, file.size() - 4) + "\", off until you switch it on.";
-			}
+				qm.cheatNote = "\"" + name + "\" added to this game's own codes, off until you switch it on.";
 			qm.cheatCode.clear();
 		}
 		else if (purpose == 0 && keyboardFor == KeyboardNone)
@@ -10167,6 +10157,7 @@ void cheatsPage(ImDrawList *dl, float px, float pw, float top)
 		if (next != qm.cheatFile)
 		{
 			qm.cheatFile = next;
+			qm.cheatNote.clear();
 			ps5::cheats::select(next < 0 ? "" : qm.cheatFiles[next]);
 		}
 	}
@@ -10182,6 +10173,7 @@ void cheatsPage(ImDrawList *dl, float px, float pw, float top)
 	{
 		if (in.accept && !working)
 		{
+			qm.cheatNote.clear();		// the download's own note shown from now on
 			if (ps5::gamehacking::downloaded(ghGame))
 				ps5::gamehacking::update(ghGame);
 			else
@@ -10194,7 +10186,10 @@ void cheatsPage(ImDrawList *dl, float px, float pw, float top)
 	else if (qm.cheatFocus < cheatsAt)
 	{
 		if (in.accept && !working)
+		{
+			qm.cheatNote.clear();
 			ps5::gamehacking::choose(ghGame, (size_t)(qm.cheatFocus - first));
+		}
 	}
 	else if (qm.cheatFocus < notUsableAt)
 	{

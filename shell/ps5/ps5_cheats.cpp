@@ -70,6 +70,51 @@ bool exists(const std::string& path)
 	return stat(path.c_str(), &st) == 0;
 }
 
+// The codes a player typed in for a game: their list (a name, a tab, the code, a line each) and the
+// cheat file Flycast's reader made of them, added after the game's own file whatever it is.
+std::string codesList(const std::string& gameId)
+{
+	const std::string states = idFile(gameId);
+	return states.substr(0, states.size() - 4) + ".codes";
+}
+
+std::string codesFile(const std::string& gameId)
+{
+	return codesList(gameId) + ".cht";
+}
+
+std::vector<std::pair<std::string, std::string>> readCodes(const std::string& gameId)
+{
+	std::vector<std::pair<std::string, std::string>> codes;
+	FILE *f = gameId.empty() ? nullptr : fopen(codesList(gameId).c_str(), "r");
+	if (f == nullptr)
+		return codes;
+	char line[2048];
+	while (fgets(line, sizeof(line), f) != nullptr)
+	{
+		std::string s(line);
+		while (!s.empty() && (s.back() == '\n' || s.back() == '\r'))
+			s.pop_back();
+		const size_t tab = s.find('\t');
+		if (tab != std::string::npos && tab > 0 && tab + 1 < s.size())
+			codes.emplace_back(s.substr(0, tab), s.substr(tab + 1));
+	}
+	fclose(f);
+	return codes;
+}
+
+// The running game's typed codes added to its cheats, once after each load of its file.
+void appendCodes()
+{
+	const std::string gameId = settings.content.gameId;
+	if (gameId.empty())
+		return;
+	const std::string file = codesFile(gameId);
+	if (cheatManager.appendedFile() == file || !exists(file))
+		return;
+	cheatManager.appendCheatFile(file);
+}
+
 struct Name
 {
 	std::set<std::string> words;
@@ -302,9 +347,11 @@ void select(const std::string& name, bool keepOn)
 		config::saveStr("cheats", gameId, "");
 		cheatManager.reset("");
 		cheatManager.reset(gameId);
+		appendCodes();
 		return;
 	}
 	cheatManager.loadCheatFile(cheatsDir() + name);
+	appendCodes();
 	if (same)
 		applyStates();
 }
@@ -314,25 +361,29 @@ void autoLoad()
 	const std::string gameId = settings.content.gameId;
 	if (gameId.empty())
 		return;
-	if (cheatManager.cheatCount() == 0)
+	// Only the typed codes loaded: the game's file was not (it is loaded with them first).
+	const bool onlyCodes = cheatManager.cheatCount() != 0 && !cheatManager.appendedFile().empty()
+			&& cheatManager.appendedFile() == codesFile(gameId) && config::loadStr("cheats", gameId).empty();
+	if (cheatManager.cheatCount() == 0 || onlyCodes)
 	{
 		std::string name = config::loadStr("ps5-cheats", gameId);
-		if (name == "-")
-			return;		// the user chose "none" for this game
 		if (name.empty())
 		{
+			// The closest name, when it is close: chosen for the game from now on.
 			const auto files = ranked(settings.content.fileName);
-			if (files.empty() || files[0].first < 0.8f)
-				return;
-			name = files[0].second;
-			NOTICE_LOG(COMMON, "Cheats: %s for %s (match %.2f)", name.c_str(), settings.content.fileName.c_str(),
-					files[0].first);
-			config::saveStr("ps5-cheats", gameId, name);
+			if (!files.empty() && files[0].first >= 0.8f)
+			{
+				name = files[0].second;
+				NOTICE_LOG(COMMON, "Cheats: %s for %s (match %.2f)", name.c_str(), settings.content.fileName.c_str(),
+						files[0].first);
+				config::saveStr("ps5-cheats", gameId, name);
+			}
 		}
-		if (!exists(cheatsDir() + name))
-			return;
-		cheatManager.loadCheatFile(cheatsDir() + name);
+		// "-": the user chose "none" for this game (their own codes are still added).
+		if (!name.empty() && name != "-" && exists(cheatsDir() + name))
+			cheatManager.loadCheatFile(cheatsDir() + name);
 	}
+	appendCodes();
 	applyStates();
 }
 
@@ -454,69 +505,123 @@ std::string normalCode(const std::string& typed)
 	return ps5::cheatrows::normalCode(typed);
 }
 
-std::string addCode(const std::string& name, const std::string& typed, std::string& why)
+namespace {
+
+// The game's typed codes made into a cheat file by Flycast's own reader of these codes, in a
+// CheatManager of its own (the running game's is not touched): it saves its cheat file after each
+// code, to the file Flycast keeps for its game ID, a .part renamed over the old file when done.
+// The last code's error in why; false when it was not added (the old file is kept).
+bool makeCodes(const std::string& gameId, const std::vector<std::pair<std::string, std::string>>& codes, std::string& why)
+{
+	const std::string target = codesFile(gameId);
+	const std::string part = target + ".part";
+	unlink(part.c_str());
+	static const char *const WorkId = "ps5-typed-code";
+	config::saveStr("cheats", WorkId, part);
+	bool made = false;
+	{
+		CheatManager maker;
+		maker.reset(WorkId);		// nothing there yet: nothing read
+		for (size_t i = 0; i < codes.size(); i++)
+		{
+			try {
+				maker.addGameSharkCheat(codes[i].first, codes[i].second);
+				made = i + 1 == codes.size();
+			} catch (const std::exception& e) {
+				if (i + 1 == codes.size())
+					why = e.what();		// one added earlier that is no longer read: left out
+			}
+		}
+		maker.reset("");
+	}
+	config::saveStr("cheats", WorkId, "");
+	if (!made || rename(part.c_str(), target.c_str()) != 0)
+	{
+		unlink(part.c_str());
+		if (made)
+			why = "The cheat file could not be written";
+		return false;
+	}
+	chmod(target.c_str(), 0666);
+	return true;
+}
+
+// The running game's cheats read again (its file, then its typed codes), the ones on kept on.
+void reload()
+{
+	const std::string gameId = settings.content.gameId;
+	saveStates();
+	const std::string name = current();
+	if (!name.empty() && exists(cheatsDir() + name))
+		cheatManager.loadCheatFile(cheatsDir() + name);
+	else
+	{
+		cheatManager.reset("");
+		cheatManager.reset(gameId);
+	}
+	appendCodes();
+	applyStates();
+}
+
+} // namespace
+
+bool addCode(std::string& name, const std::string& typed, std::string& why)
 {
 	const std::string gameId = settings.content.gameId;
 	if (gameId.empty())
 	{
 		why = "No game is running";
-		return "";
+		return false;
 	}
 	const std::string code = normalCode(typed);
 	if (code.empty())
 	{
 		why = "A code is groups of 8 hexadecimal digits (0-9, A-F), such as 0C123456 00000063";
-		return "";
+		return false;
 	}
-	// The game's own file of typed codes, in <root>/cheats: a copy of the file in use with the code
-	// added, so its cheats stay with it (a file of the database or a download is never changed).
-	std::string title = settings.content.title.empty() ? get_file_basename(settings.content.fileName) : settings.content.title;
-	std::string safe;
-	for (char c : title)
-		safe += (isalnum((unsigned char)c) || c == ' ' || c == '-' || c == '_') ? c : '_';
-	if (safe.size() > 60)
-		safe.resize(60);
-	const std::string target = "My codes - " + safe + ".cht";
-	const std::string inUse = current();
-	const std::string source = !inUse.empty() && exists(cheatsDir() + inUse) ? cheatsDir() + inUse
-			: exists(cheatsDir() + target) ? cheatsDir() + target : std::string();
-	mkdir(cheatsDir().c_str(), 0777);
-	const std::string part = cheatsDir() + "." + target + ".part";
-	unlink(part.c_str());
+	// A name of its own, one line: one already there (in the game's cheats or its typed codes)
+	// would make the code a part of that cheat.
+	for (char& c : name)
+		if (c == '\t' || c == '\r' || c == '\n')
+			c = ' ';
+	if (name.empty())
+		name = "My code";
+	std::vector<std::pair<std::string, std::string>> codes = readCodes(gameId);
+	std::set<std::string> names;
+	for (const auto& c : codes)
+		names.insert(c.first);
+	for (size_t i = 0; i < cheatManager.cheatCount(); i++)
+		names.insert(cheatManager.cheatDescription(i));
+	const std::string base = name;
+	for (int n = 2; names.count(name) != 0; n++)
+		name = base + " (" + std::to_string(n) + ")";
 
-	// Flycast's own reading of the file and of the code, in a CheatManager of this addition's own
-	// (the running game's is not touched): it reads the file as the game does, and saves its cheat
-	// file after the code is added, to the file Flycast keeps for its game ID: the .part here.
-	static const char *const WorkId = "ps5-typed-code";
-	config::saveStr("cheats", WorkId, source.empty() ? part : source);
-	bool made = false;
+	// The game's typed codes, in <root>/data/cheats/<game id>.codes (a file of the database or a
+	// download is never changed), and the cheat file made of them, added after whichever is chosen.
+	codes.emplace_back(name, code);
+	mkdir((rootDir + "data").c_str(), 0777);
+	mkdir((rootDir + "data/cheats").c_str(), 0777);
+	if (!makeCodes(gameId, codes, why))
+		return false;
+	FILE *f = fopen(codesList(gameId).c_str(), "a");
+	if (f == nullptr)
 	{
-		CheatManager maker;
-		maker.reset(WorkId);		// the file in use read (none: nothing there yet)
-		config::saveStr("cheats", WorkId, part);
-		try {
-			maker.addGameSharkCheat(name, code);
-			made = true;
-		} catch (const std::exception& e) {
-			why = e.what();
-		}
-		maker.reset("");
+		why = "The list of codes could not be written";
+		return false;
 	}
-	config::saveStr("cheats", WorkId, "");
-	if (!made)
-	{
-		unlink(part.c_str());
-		return "";
-	}
-	if (descriptions("." + target + ".part").empty() || rename(part.c_str(), (cheatsDir() + target).c_str()) != 0)
-	{
-		unlink(part.c_str());
-		why = "The cheat file could not be written";
-		return "";
-	}
-	chmod((cheatsDir() + target).c_str(), 0666);
-	forgetRanking();
-	return target;
+	fprintf(f, "%s\t%s\n", name.c_str(), code.c_str());
+	fclose(f);
+	chmod(codesList(gameId).c_str(), 0666);
+	reload();
+	return true;
+}
+
+std::vector<std::string> typedNames(const std::string& gameId)
+{
+	std::vector<std::string> names;
+	for (const auto& c : readCodes(gameId))
+		names.push_back(c.first);
+	return names;
 }
 
 std::string addFound(const std::string& description, unsigned address, int bytes, unsigned value)

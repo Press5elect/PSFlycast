@@ -527,11 +527,12 @@ of several parts is one switch that turns all of them on or off. Your own
 has **Add an Action Replay or GameShark code**: type the code on the console's keyboard
 (its groups of 8 hexadecimal digits, such as `0C123456 00000063`, with spaces, dashes or
 nothing between them; encrypted codes too), then give it a name. Flycast's own reader
-makes it a cheat, off until you switch it on. It goes into
-`cheats/My codes - <title>.cht`, a copy of the file the game uses with your codes added,
-which then becomes its file: the cheats you had on stay on, and the file it was copied
-from (one that came with PSFlyCast, or a download) is left as it is. A code Flycast
-cannot read is not added, and the page says why.
+makes it a cheat, off until you switch it on. Your codes are kept for the game in
+`data/cheats/<game ID>.codes` and come after the cheats of whichever cheat file it uses
+(none too): choosing another file, or updating from GameHacking.org, keeps them, and the
+cheat file itself is never changed. A name already used gets a number after it. A code
+Flycast cannot read is not added, and the page says why. They are listed on Game details
+too, to switch on before the game starts.
 
 **Cheats from GameHacking.org (Dreamcast discs).** The row **Download cheats
 from GameHacking.org**, on the Cheats page while playing or on Triangle >

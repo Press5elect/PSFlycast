@@ -408,6 +408,9 @@ void CheatManager::loadCheatFile(const std::string& filename)
 
 	int count = cfg.getInt("", "cheats", 0);
 	cheats.clear();
+#ifdef USE_PS5
+	appended.clear();
+#endif
 	for (int i = 0; count == 0 || i < count; i++)
 	{
 		std::string prefix = "cheat" + std::to_string(i) + "_";
@@ -445,12 +448,69 @@ void CheatManager::loadCheatFile(const std::string& filename)
 #endif
 }
 
+#ifdef USE_PS5
+// PSFlyCast: as loadCheatFile reads a file, its cheats added after those there are. The game's
+// chosen file is not changed (no config written), and nothing is saved.
+void CheatManager::appendCheatFile(const std::string& filename)
+{
+	try {
+		hostfs::FileInfo fileInfo = hostfs::storage().getFileInfo(filename);
+		if (fileInfo.size >= 1_MB)
+			return;
+	} catch (const hostfs::StorageException&) {
+		return;
+	}
+	hostfs::File* cheatfile = hostfs::storage().openFile(filename, "r");
+	if (cheatfile == nullptr)
+		return;
+	config::IniFile cfg;
+	cfg.load(cheatfile);
+	delete cheatfile;
+
+	const int count = cfg.getInt("", "cheats", 0);
+	size_t added = 0;
+	for (int i = 0; count == 0 || i < count; i++)
+	{
+		std::string prefix = "cheat" + std::to_string(i) + "_";
+		Cheat cheat{};
+		cheat.description = cfg.getString("", prefix + "desc", "Cheat " + std::to_string(i + 1));
+		cheat.address = cfg.getInt("", prefix + "address", -1);
+		if (count == 0 && cheat.address == (u32)-1)
+			break;
+		if (cheat.address >= RAM_SIZE)
+			continue;
+		cheat.type = (Cheat::Type)cfg.getInt("", prefix + "cheat_type", (int)Cheat::Type::disabled);
+		cheat.size = 1 << cfg.getInt("", prefix + "memory_search_size", 0);
+		cheat.value = cfg.getInt("", prefix + "value", cheat.value);
+		cheat.repeatCount = cfg.getInt("", prefix + "repeat_count", cheat.repeatCount);
+		cheat.repeatValueIncrement = cfg.getInt("", prefix + "repeat_add_to_value", cheat.repeatValueIncrement);
+		cheat.repeatAddressIncrement = cfg.getInt("", prefix + "repeat_add_to_address", cheat.repeatAddressIncrement);
+		cheat.enabled = cfg.getBool("", prefix + "enable", false);
+		cheat.destAddress = cfg.getInt("", prefix + "dest_address", 0);
+		if (cheat.destAddress >= RAM_SIZE)
+			continue;
+		cheat.valueMask = cfg.getInt("", prefix + "address_bit_position", 0);
+		if (cheat.type != Cheat::Type::disabled)
+		{
+			cheats.push_back(cheat);
+			added++;
+		}
+	}
+	appended = filename;
+	setActive(!cheats.empty());
+	INFO_LOG(COMMON, "%d cheats added from %s", (int)added, filename.c_str());
+}
+#endif
+
 void CheatManager::reset(const std::string& gameId)
 {
 	widescreen_cheat = nullptr;
 	if (this->gameId != gameId)
 	{
 		cheats.clear();
+#ifdef USE_PS5
+		appended.clear();
+#endif
 		setActive(false);
 		this->gameId = gameId;
 

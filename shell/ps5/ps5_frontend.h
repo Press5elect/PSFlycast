@@ -771,13 +771,17 @@ void forgetRanking();
 // Loads the running game's cheats if none are loaded: its own saved copy,
 // else the best match. Called when a game starts.
 void autoLoad();
-// Loads the named file from <root>/cheats (empty: none) for the running game; the cheats that
-// were on stay on when it is the file already chosen (an update of it).
+// Loads the named file from <root>/cheats (empty: none) for the running game, and its typed codes
+// after it; the cheats that were on stay on when it is the file already chosen (an update of it).
 void select(const std::string& name, bool keepOn = false);
-// An Action Replay / GameShark code typed in, named, for the running game: added to its own
-// "My codes - <title>.cht" (made from the file in use, whose cheats it keeps), read by Flycast's own
-// reader of these codes. The file's name, or empty with why it was not added.
-std::string addCode(const std::string& name, const std::string& code, std::string& why);
+// An Action Replay / GameShark code typed in, named, for the running game: kept in its list of
+// typed codes (<root>/data/cheats/<game id>.codes), read by Flycast's own reader of these codes into
+// a cheat file added after whichever file is chosen (that file is never changed), and loaded at once
+// with the cheats that were on still on. The name is made one of its own (" (2)"); false, with why,
+// when the code was not added.
+bool addCode(std::string& name, const std::string& code, std::string& why);
+// The names of the game's typed codes, in the order they were added.
+std::vector<std::string> typedNames(const std::string& gameId);
 // The code as typed, its 8-digit groups one space apart; empty when it is not whole groups.
 std::string normalCode(const std::string& typed);
 // The file the running game's cheats came from.
