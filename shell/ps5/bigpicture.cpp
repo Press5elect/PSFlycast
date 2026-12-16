@@ -6762,7 +6762,7 @@ void homeScreen(ImDrawList *dl)
 		pui::kit::text(false, 23, x0, 240 * k + 116, pal.sub, pui::kit::fit(false, 23, line, titleW));
 		float bx = x0;
 		bx += pui::kit::button(bx, 240 * k + 184, "Resume", true, home.focus == 0, ICON_FA_PLAY, 24) + 20;
-		pui::kit::button(bx, 240 * k + 184, "Game Page", false, home.focus == 1, ICON_FA_CIRCLE_INFO);
+		pui::kit::button(bx, 240 * k + 184, "Details", false, home.focus == 1, ICON_FA_CIRCLE_INFO);
 	}
 	else
 	{
@@ -6840,8 +6840,8 @@ void homeScreen(ImDrawList *dl)
 	hints.push_back({ Glyph::Options, "Settings" });
 	hints.push_back({ Glyph::Circle, "Quit" });
 	if (hero != nullptr && home.focus >= 2)
-		hints.push_back({ Glyph::Triangle, "Game Page" });
-	hints.push_back({ Glyph::Cross, hero == nullptr ? "Choose" : home.focus == 1 ? "Game Page" : "Play" });
+		hints.push_back({ Glyph::Triangle, "Details" });
+	hints.push_back({ Glyph::Cross, hero == nullptr ? "Choose" : home.focus == 0 ? "Resume" : home.focus == 1 ? "Details" : "Play" });
 	hintBar(dl, hints);
 }
 
