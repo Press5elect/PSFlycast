@@ -5,6 +5,8 @@
 		updating the dmac regs -- it works just fine really :|
 */
 #include "types.h"
+#include "cfg/option.h"
+#include "rend/TexCache.h"
 #include "hw/sh4/sh4_mmr.h"
 #include "hw/holly/sb.h"
 #include "hw/sh4/sh4_mem.h"
@@ -69,6 +71,10 @@ void DMAC_Ch2St()
 		{
 			// 64-bit path
 			dst = (dst & 0x00FFFFFF) | 0xa4000000;
+			// PSFlyCast (Deadcast 9cda9c4): the textures in the way released at once, not page by page
+			// through write faults. Not while netplay's VRAM watcher keeps its own protection of pages.
+			if (!config::GGPOEnable)
+				VramLockedWriteRange(dst & VRAM_MASK, len);
 			if ((src & RAM_MASK) + len > RAM_SIZE)
 			{
 				u32 newLen = RAM_SIZE - (src & RAM_MASK);
