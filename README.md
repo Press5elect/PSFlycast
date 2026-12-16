@@ -73,6 +73,7 @@ These enhancements do not have identical verification status. Some were tested o
 - Save states and a quick menu available while a game is running.
 - Dreamcast VMU and memory-card management.
 - Cheats and optional community game patches.
+- Cheats downloaded from GameHacking.org for Dreamcast discs, and your own Action Replay or GameShark codes typed in (added in v1.4.5; typed codes not yet run on a console).
 - Multi-disc game handling.
 - Sinden Lightgun support for the Dreamcast, NAOMI and Atomiswave light-gun games (added in v1.4.4; not yet used with a gun on a console).
 - In-app update checking and installation.
@@ -81,15 +82,15 @@ Some additional Flycast features, including online services, netplay and RetroAc
 
 ## Latest release
 
-The latest published release is **[v1.4.4](https://github.com/Press5elect/PSFlycast/releases/tag/v1.4.4)** (build 122, published 14 December 2026).
+The latest published release is **[v1.4.5](https://github.com/Press5elect/PSFlycast/releases/tag/v1.4.5)** (build 131, published 16 December 2026).
 
-The v1.4.4 test build (build 121) was run on a PS5 and confirmed as working. Which of its new parts were tried was not recorded, so these still count as **not** tested on a console:
+Of v1.4.5's changes, only the GameHacking.org cheat download was seen working on a PS5 (on a test build). These still count as **not** tested on a console:
 
-- Sinden Lightgun support (never used with a gun).
-- Going back to the build before an update.
-- Achievements shown as the console's trophy notifications.
-- The new graphics driver's HDR10, 119.88 Hz and variable refresh rate.
-- Frame generation's still guard.
+- Action Replay and GameShark codes typed in on the Cheats page.
+- The Cheats pages' new rows and Game options on a game's page.
+- The faster library, libsmb2 of 14 December, Flycast of 13 December and the texture DMA change.
+
+The v1.4.4 test build (build 121) was run on a PS5 and confirmed as working; of its new parts, the Sinden Lightgun (never used with a gun), going back to the build before an update, the trophy notifications, the new graphics driver's HDR10, 119.88 Hz and variable refresh rate, and frame generation's still guard were not recorded as tried.
 
 Earlier releases and test builds have their own console-test history. See [What has run on a console](shell/ps5/docs/history/console-testing.md) for a version-by-version record. Do not assume that every feature listed above or in Flycast's upstream documentation has been validated on PS5.
 
