@@ -773,7 +773,13 @@ void forgetRanking();
 void autoLoad();
 // Loads the named file from <root>/cheats (empty: none) for the running game; the cheats that
 // were on stay on when it is the file already chosen (an update of it).
-void select(const std::string& name);
+void select(const std::string& name, bool keepOn = false);
+// An Action Replay / GameShark code typed in, named, for the running game: added to its own
+// "My codes - <title>.cht" (made from the file in use, whose cheats it keeps), read by Flycast's own
+// reader of these codes. The file's name, or empty with why it was not added.
+std::string addCode(const std::string& name, const std::string& code, std::string& why);
+// The code as typed, its 8-digit groups one space apart; empty when it is not whole groups.
+std::string normalCode(const std::string& typed);
 // The file the running game's cheats came from.
 std::string current();
 // Adds a cheat that sets a place in memory to a value to the game's own file

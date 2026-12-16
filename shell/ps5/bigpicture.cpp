@@ -82,6 +82,7 @@
 #include "imgui_internal.h"
 
 #include <algorithm>
+#include <set>
 #include <climits>
 #include <cmath>
 #include <cstdio>
@@ -1054,7 +1055,7 @@ void hintBar(ImDrawList *dl, const std::vector<Hint>& hints)
 // The pad is the keyboard's meanwhile.
 enum KeyboardFor { KeyboardNone, KeyboardSearch, KeyboardAddress, KeyboardName, KeyboardRaUser, KeyboardRaPassword,
 		KeyboardMemValue, KeyboardSplitName, KeyboardStartWhen, KeyboardSplitWhen,
-		KeyboardNetPath, KeyboardNetUser, KeyboardNetPassword, KeyboardSettings };
+		KeyboardNetPath, KeyboardNetUser, KeyboardNetPassword, KeyboardSettings, KeyboardCheatCode, KeyboardCheatName };
 int keyboardFor = KeyboardNone;
 
 struct Input
@@ -3768,7 +3769,7 @@ enum DetailsPage { PageActions, PageStates, PageOptions, PageCheats, PageManage 
 enum { ManageFavourite, ManageHide, ManageCover, ManageTime, ManageLast, ManageRows };
 
 // The rows of a Cheats page (game details, the quick menu): the same hints on both.
-enum class CheatRow { File, Download, Page, Cheat, NotUsableCount, NotUsable };
+enum class CheatRow { File, Download, AddCode, Page, Cheat, NotUsableCount, NotUsable };
 
 pui::HintList cheatHints(CheatRow row, bool downloaded, bool notUsableShown)
 {
@@ -3781,6 +3782,9 @@ pui::HintList cheatHints(CheatRow row, bool downloaded, bool notUsableShown)
 		break;
 	case CheatRow::Download:
 		hints.push_back({ { "cross" }, downloaded ? "Update" : "Download" });
+		break;
+	case CheatRow::AddCode:
+		hints.push_back({ { "cross" }, "Type a code" });
 		break;
 	case CheatRow::Page:
 		hints.push_back({ { "cross" }, "Use this page" });
@@ -9915,6 +9919,10 @@ struct QuickState
 	int cheatFile = -1;				// index in cheatFiles, -1 for none
 	bool cheatNotUsable = false;		// the codes that are not cheats listed (else one row says how many)
 	CheatRow cheatRow = CheatRow::File;	// the focused row's kind (the hints)
+	std::string cheatCode;				// a code typed in, while its name is asked for
+	std::string cheatName;				// the name offered for it
+	double cheatNameAt = -1;			// its keyboard opens then (not in the frame the code's closed)
+	std::string cheatNote;				// what the last code typed in came to
 	bool cheatDownloaded = false;		// the download row says Update
 	// "Game options" opens the Settings for the running game: the row the
 	// menu comes back to when they are left (the menu opens again then).
@@ -9972,7 +9980,10 @@ void openCheats()
 	// The first cheat, after the file's row, the download's (Dreamcast discs) and the pages offered.
 	const bool gh = cheatDownloadRow();
 	const size_t pages = gh && !ps5::gamehacking::busy() ? ps5::gamehacking::choices(ps5::gamehacking::running()).size() : 0;
-	qm.cheatFocus = cheatManager.cheatCount() != 0 ? (gh ? 2 : 1) + (int)pages : 0;
+	qm.cheatFocus = cheatManager.cheatCount() != 0 ? (gh ? 3 : 2) + (int)pages : 0;
+	qm.cheatNote.clear();
+	qm.cheatCode.clear();
+	qm.cheatNameAt = -1;
 	qm.cheatScroll = 0;
 	qm.cheatNotUsable = false;
 	qm.cheatFiles = ps5::cheats::candidates(::settings.content.fileName);
@@ -10049,13 +10060,81 @@ void cheatsPage(ImDrawList *dl, float px, float pw, float top)
 			os_notify(ps5::gamehacking::note(ghGame).c_str(), 4000);
 		}
 	}
-	// The rows: the file; Download or Update (Dreamcast discs); the pages to choose from when the
-	// download could not tell which is the disc's; the cheats, a code's parts as one row, in name
-	// order; one row saying how many codes are not cheats, which lists them when chosen.
+	// A code typed in (Action Replay / GameShark): first the code, then its name; added to the
+	// game's own file of typed codes, which is chosen with the cheats that were on still on.
+	{
+		std::string typed;
+		const int purpose = keyboardState(typed);
+		if (purpose == KeyboardCheatCode)
+		{
+			qm.cheatCode = ps5::cheats::normalCode(typed);
+			if (qm.cheatCode.empty())
+			{
+				if (typed.find_first_not_of(" \t\r\n") != std::string::npos)
+					qm.cheatNote = "Not a code: a code is groups of 8 hexadecimal digits (0-9, A-F), such as 0C123456 00000063.";
+			}
+			else
+			{
+				// A name of its own: one already there would make the code a part of that cheat.
+				std::set<std::string> names;
+				for (size_t i = 0; i < cheatManager.cheatCount(); i++)
+					names.insert(cheatManager.cheatDescription(i));
+				std::string name;
+				for (int n = 1; name.empty() || names.count(name) != 0; n++)
+					name = "My code " + std::to_string(n);
+				qm.cheatName = name;
+				qm.cheatNameAt = timeNow + 0.3;
+			}
+		}
+		else if (purpose == 0 && keyboardFor == KeyboardNone && qm.cheatNameAt >= 0)
+		{
+			if (timeNow >= qm.cheatNameAt)
+			{
+				qm.cheatNameAt = -1;
+				if (!openKeyboard(KeyboardCheatName, "The code's name", qm.cheatName.c_str(), qm.cheatName, 60, ps5::ime::Kind::Text))
+					qm.cheatCode.clear();
+			}
+		}
+		else if (purpose == KeyboardCheatName && !qm.cheatCode.empty())
+		{
+			std::string name = typed;
+			const size_t from = name.find_first_not_of(" \t\r\n");
+			name = from == std::string::npos ? std::string() : name.substr(from, name.find_last_not_of(" \t\r\n") - from + 1);
+			std::set<std::string> names;
+			for (size_t i = 0; i < cheatManager.cheatCount(); i++)
+				names.insert(cheatManager.cheatDescription(i));
+			if (name.empty())
+				name = "My code";
+			const std::string base = name;
+			for (int n = 2; names.count(name) != 0; n++)
+				name = base + " (" + std::to_string(n) + ")";
+			std::string why;
+			const std::string file = ps5::cheats::addCode(name, qm.cheatCode, why);
+			if (file.empty())
+				qm.cheatNote = "The code was not added: " + why + ".";
+			else
+			{
+				// The cheats that were on stay on: the new file has them too.
+				ps5::cheats::saveStates();
+				ps5::cheats::select(file, true);
+				refreshCheatFiles(file);
+				qm.cheatNote = "\"" + name + "\" added to \"" + file.substr(0, file.size() - 4) + "\", off until you switch it on.";
+			}
+			qm.cheatCode.clear();
+		}
+		else if (purpose == 0 && keyboardFor == KeyboardNone)
+			qm.cheatCode.clear();		// the name's keyboard was closed without a name
+		if (purpose == KeyboardCheatCode && qm.cheatCode.empty())
+			qm.cheatNameAt = -1;
+	}
+	// The rows: the file; Download or Update (Dreamcast discs); Add a code; the pages to choose
+	// from when the download could not tell which is the disc's; the cheats, a code's parts as one
+	// row, in name order; one row saying how many codes are not cheats, which lists them when chosen.
 	const bool gh = cheatDownloadRow();
 	const std::vector<std::string> choices = gh && !working ? ps5::gamehacking::choices(ghGame) : std::vector<std::string>();
 	const std::vector<std::string> notUsable = gh ? ps5::gamehacking::notUsable(ghGame) : std::vector<std::string>();
-	const int first = gh ? 2 : 1;
+	const int addAt = gh ? 2 : 1;		// "Add an Action Replay or GameShark code"
+	const int first = addAt + 1;		// the first page to choose from
 	const int cheatsAt = first + (int)choices.size();	// the first cheat's row
 	auto cheatRows = [] {
 		std::vector<std::string> names;
@@ -10089,6 +10168,14 @@ void cheatsPage(ImDrawList *dl, float px, float pw, float top)
 		{
 			qm.cheatFile = next;
 			ps5::cheats::select(next < 0 ? "" : qm.cheatFiles[next]);
+		}
+	}
+	else if (qm.cheatFocus == addAt)
+	{
+		if (in.accept)
+		{
+			qm.cheatNote.clear();
+			openKeyboard(KeyboardCheatCode, "Action Replay or GameShark code", "0C123456 00000063", "", 255, ps5::ime::Kind::Name);
 		}
 	}
 	else if (gh && qm.cheatFocus == 1)
@@ -10137,7 +10224,7 @@ void cheatsPage(ImDrawList *dl, float px, float pw, float top)
 	qm.cheatFocus = std::clamp(qm.cheatFocus, 0, rows - 1);
 	{
 		const int f = qm.cheatFocus, listEnd = cheatsAt + (int)list.size();
-		qm.cheatRow = f == 0 ? CheatRow::File : f < first ? CheatRow::Download : f < cheatsAt ? CheatRow::Page
+		qm.cheatRow = f == 0 ? CheatRow::File : f == addAt ? CheatRow::AddCode : f < first ? CheatRow::Download : f < cheatsAt ? CheatRow::Page
 				: f < listEnd ? CheatRow::Cheat : f == listEnd ? CheatRow::NotUsableCount : CheatRow::NotUsable;
 		qm.cheatDownloaded = gh && ps5::gamehacking::downloaded(ghGame);
 	}
@@ -10161,6 +10248,12 @@ void cheatsPage(ImDrawList *dl, float px, float pw, float top)
 			l.label = "Cheat file";
 			l.value = cheatFileLabel();
 			l.kind = pui::kit::Line::Choice;
+		}
+		else if (i == addAt)
+		{
+			l.icon = ICON_FA_PLUS;
+			l.label = "Add an Action Replay or GameShark code";
+			l.kind = pui::kit::Line::Opens;
 		}
 		else if (i < first)
 		{
@@ -10196,7 +10289,7 @@ void cheatsPage(ImDrawList *dl, float px, float pw, float top)
 		pageLine(px, pw, y, rowH, l, i == qm.cheatFocus);
 	}
 	dl->PopClipRect();
-	const std::string download = gh ? ps5::gamehacking::note(ghGame) : std::string();
+	const std::string download = !qm.cheatNote.empty() ? qm.cheatNote : gh ? ps5::gamehacking::note(ghGame) : std::string();
 	if (cheatManager.cheatCount() == 0 && choices.empty() && notUsable.empty())
 		text(dl, regular(), 22, px + 56, top + first * rowH + 24, col::faint,
 				!download.empty() ? download.c_str()

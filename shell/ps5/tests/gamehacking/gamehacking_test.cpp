@@ -368,6 +368,21 @@ static void cheatRows()
 		for (size_t i : row.parts)
 			seen[i]++;
 	CHECK(std::all_of(seen.begin(), seen.end(), [](int n) { return n == 1; }));
+	// A code typed in (ps5::cheatrows::normalCode).
+	using ps5::cheatrows::normalCode;
+	CHECK(normalCode("0c123456 00000063") == "0C123456 00000063");
+	CHECK(normalCode("0C12345600000063") == "0C123456 00000063");
+	CHECK(normalCode(" 0C123456-00000063\n02ABCDEF:0000FFFF ") == "0C123456 00000063 02ABCDEF 0000FFFF");
+	CHECK(normalCode("0C123456\r\n\t00000063") == "0C123456 00000063");
+	CHECK(normalCode("0C12 3456 0000 0063") == "0C123456 00000063");	// digits whole groups however spaced
+	CHECK(normalCode("0C123456 000063").empty());				// not whole groups
+	CHECK(normalCode("0C123456 0000006G").empty());				// not hexadecimal
+	CHECK(normalCode("0x0C123456").empty());
+	CHECK(normalCode("").empty());
+	CHECK(normalCode("   ").empty());
+	CHECK(normalCode("0C123456 ????????").empty());				// a value to fill in
+	CHECK(normalCode("\xc3\xa9" "0C123456").empty());
+
 	CHECK(rows({}).empty());
 	CHECK(rows({ "" }).size() == 1);
 }

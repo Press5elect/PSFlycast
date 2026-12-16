@@ -29,6 +29,7 @@
 #include "log/Log.h"
 #include "oslib/oslib.h"
 #include "ps5_diag.h"
+#include "ps5_cheat_rows.h"
 #include "stdclass.h"
 
 #include <algorithm>
@@ -282,13 +283,14 @@ void applyStates()
 			cheatManager.enableCheat(i, true);
 }
 
-void select(const std::string& name)
+void select(const std::string& name, bool keepOn)
 {
 	const std::string gameId = settings.content.gameId;
 	if (gameId.empty())
 		return;
-	// The same file again (an update of it): the cheats that were on stay on.
-	const bool same = !name.empty() && config::loadStr("ps5-cheats", gameId) == name;
+	// The same file again (an update of it), or one asked to keep them: the cheats that were on
+	// stay on.
+	const bool same = !name.empty() && (keepOn || config::loadStr("ps5-cheats", gameId) == name);
 	// "-" is "none, by choice": a close match is not loaded again.
 	config::saveStr("ps5-cheats", gameId, name.empty() ? "-" : name);
 	if (!same)
@@ -443,6 +445,78 @@ void setEnabled(const std::string& gameId, const std::vector<std::string>& on)
 		fprintf(f, "%s\n", name.c_str());
 	fclose(f);
 	chmod(idFile(gameId).c_str(), 0666);
+}
+
+// A code typed in: its 8-digit groups, one space apart, whatever was between them (spaces, line
+// breaks, dashes, colons); empty when it is not whole groups of hexadecimal digits.
+std::string normalCode(const std::string& typed)
+{
+	return ps5::cheatrows::normalCode(typed);
+}
+
+std::string addCode(const std::string& name, const std::string& typed, std::string& why)
+{
+	const std::string gameId = settings.content.gameId;
+	if (gameId.empty())
+	{
+		why = "No game is running";
+		return "";
+	}
+	const std::string code = normalCode(typed);
+	if (code.empty())
+	{
+		why = "A code is groups of 8 hexadecimal digits (0-9, A-F), such as 0C123456 00000063";
+		return "";
+	}
+	// The game's own file of typed codes, in <root>/cheats: a copy of the file in use with the code
+	// added, so its cheats stay with it (a file of the database or a download is never changed).
+	std::string title = settings.content.title.empty() ? get_file_basename(settings.content.fileName) : settings.content.title;
+	std::string safe;
+	for (char c : title)
+		safe += (isalnum((unsigned char)c) || c == ' ' || c == '-' || c == '_') ? c : '_';
+	if (safe.size() > 60)
+		safe.resize(60);
+	const std::string target = "My codes - " + safe + ".cht";
+	const std::string inUse = current();
+	const std::string source = !inUse.empty() && exists(cheatsDir() + inUse) ? cheatsDir() + inUse
+			: exists(cheatsDir() + target) ? cheatsDir() + target : std::string();
+	mkdir(cheatsDir().c_str(), 0777);
+	const std::string part = cheatsDir() + "." + target + ".part";
+	unlink(part.c_str());
+
+	// Flycast's own reading of the file and of the code, in a CheatManager of this addition's own
+	// (the running game's is not touched): it reads the file as the game does, and saves its cheat
+	// file after the code is added, to the file Flycast keeps for its game ID: the .part here.
+	static const char *const WorkId = "ps5-typed-code";
+	config::saveStr("cheats", WorkId, source.empty() ? part : source);
+	bool made = false;
+	{
+		CheatManager maker;
+		maker.reset(WorkId);		// the file in use read (none: nothing there yet)
+		config::saveStr("cheats", WorkId, part);
+		try {
+			maker.addGameSharkCheat(name, code);
+			made = true;
+		} catch (const std::exception& e) {
+			why = e.what();
+		}
+		maker.reset("");
+	}
+	config::saveStr("cheats", WorkId, "");
+	if (!made)
+	{
+		unlink(part.c_str());
+		return "";
+	}
+	if (descriptions("." + target + ".part").empty() || rename(part.c_str(), (cheatsDir() + target).c_str()) != 0)
+	{
+		unlink(part.c_str());
+		why = "The cheat file could not be written";
+		return "";
+	}
+	chmod((cheatsDir() + target).c_str(), 0666);
+	forgetRanking();
+	return target;
 }
 
 std::string addFound(const std::string& description, unsigned address, int bytes, unsigned value)

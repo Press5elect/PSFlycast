@@ -85,4 +85,26 @@ inline std::vector<Row> rows(const std::vector<std::string>& names)
 	return out;
 }
 
+/// An Action Replay / GameShark code as typed: its 8-digit groups of hexadecimal digits, one
+/// space apart, whatever was between them (spaces, line breaks, dashes, colons; none at all);
+/// empty when anything else is in it or the digits are not whole groups of 8.
+inline std::string normalCode(const std::string& typed)
+{
+	std::string digits;
+	for (const char ch : typed)
+	{
+		const unsigned char c = (unsigned char)ch;
+		if ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))
+			digits += (char)(c >= 'a' ? c - 'a' + 'A' : c);
+		else if (c != ' ' && c != '\t' && c != '\r' && c != '\n' && c != '-' && c != ':')
+			return "";
+	}
+	if (digits.empty() || digits.size() % 8 != 0)
+		return "";
+	std::string out;
+	for (size_t i = 0; i < digits.size(); i += 8)
+		out += (i == 0 ? "" : " ") + digits.substr(i, 8);
+	return out;
+}
+
 }	// namespace ps5::cheatrows
