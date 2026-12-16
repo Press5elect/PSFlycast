@@ -35,6 +35,7 @@
 #include "bigpicture.h"
 #include "ps5_pad.h"
 #include "ps5_texdump.h"
+#include "ps5_textfit.h"
 #include "ps5_build.h"
 #include "ps5_rewind.h"
 #include "ps5_vmu.h"
@@ -206,8 +207,10 @@ std::string fit(ImFont *font, float size, const std::string& s, float width)
 {
 	if (textSize(font, size, s.c_str()).x <= width)
 		return s;
-	std::string out = s;
-	while (!out.empty() && textSize(font, size, (out + "...").c_str()).x > width)
+	// Walked through once (ps5_textfit.h); measured again per character only when it cannot be.
+	const long fits = ps5::textfit::fittingBytes(font, size * S, S, s, width);
+	std::string out = fits >= 0 ? s.substr(0, (size_t)fits) : s;
+	while (fits < 0 && !out.empty() && textSize(font, size, (out + "...").c_str()).x > width)
 		popCharacter(out);
 	while (!out.empty() && out.back() == ' ')
 		out.pop_back();

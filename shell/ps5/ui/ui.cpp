@@ -13,6 +13,8 @@
 #include "ui/IconsFontAwesome6.h"
 #include "imgui_internal.h"
 
+#include "ps5_textfit.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -144,6 +146,10 @@ std::string fit(ImFont *f, float size, const std::string& s, float w)
 {
 	if (measure(f, size, s).x <= w)
 		return s;
+	// Walked through once (ps5_textfit.h); measured again per character only when it cannot be.
+	const long fits = ps5::textfit::fittingBytes(f, size * S, S, s, w);
+	if (fits >= 0)
+		return s.substr(0, (size_t)fits) + "...";
 	std::string cut = s;
 	while (!cut.empty() && measure(f, size, cut + "...").x > w)
 	{
