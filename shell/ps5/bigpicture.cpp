@@ -4279,6 +4279,19 @@ void detailsPanel(ImDrawList *dl, Game& g, float t, bool selectDisk)
 		p.facts.push_back({ "Played", time });
 		p.facts.push_back({ "Last played", det.lastPlayed != 0 ? dayText(det.lastPlayed) : det.startedBefore ? "Before it was kept" : "Never" });
 		p.facts.push_back({ "Save states", det.states.empty() ? "None" : std::to_string(det.states.size()) });
+		// As the quick menu's Cheats entry says it: a code of several parts counted once.
+		if (!det.gameId.empty())
+		{
+			int on = 0;
+			for (const ps5::cheatrows::Row& r : det.cheatRows)
+			{
+				bool any = false;
+				for (size_t i : r.parts)
+					any = any || (i < det.cheatOn.size() && det.cheatOn[i]);
+				on += any ? 1 : 0;
+			}
+			p.facts.push_back({ "Cheats", det.cheatRows.empty() ? "None" : on == 0 ? "Off" : std::to_string(on) + " on" });
+		}
 		if (!id.empty())
 			p.facts.push_back({ "ID", id });
 	}
