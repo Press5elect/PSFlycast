@@ -95,6 +95,16 @@ Changed:
   are ranked once while the cheats folder is unchanged, and a picture that cannot be read is tried
   again after 5 seconds, not every frame.
 - **Cheats**: an update of a game's chosen cheat file keeps the cheats that were on.
+- **Game options** is one name everywhere (the game's page, the quick menu, its Settings screen).
+  On the game's page they also list the controller's options, show the focused one's description,
+  page with L2 and R2, and **All back to the Settings** asks for Cross twice.
+- **Cheats pages** in game details and the quick menu have the same hints, rows and texts; game
+  details list the codes that are not cheats and say how many cheats are on.
+- **Home** names the game page Details, as the library does.
+- **Interface**: texts are cut to their width in one pass (the same cut, about 3.5 times faster on
+  a PC; after Crux2).
+- **Texture DMA** releases the pages of the textures it overwrites at once, not by a fault each
+  (after Deadcast).
 
 Fixed:
 
