@@ -13,6 +13,7 @@ Builds 94 to 101 (v1.3.5 to v1.3.9) have not been run on a console. What each ne
 | 95, v1.3.6 | the elevation helper's counted root references (protocol 2); the boot log ring; finding servers |
 | 96, v1.3.7 | 4 MiB network buffers (a share's speed); driver patches 0003 and 0004; payload SDK `e105cf6` |
 | 97, v1.3.8 | the log settings; fewer writes (library file, pipeline cache, states, configs) |
+| 131 | v1.4.5: build 130's code, the version and its notes |
 | 130 | Action Replay / GameShark codes typed in: normalCode (cheat_rows), a list per game in data/cheats/<id>.codes made into a .cht by addGameSharkCheat and appended after any load (CheatManager::appendCheatFile, USE_PS5); listed in details |
 | 129 | the front end's names, hints and rows made one (Game options, Details, the Cheats pages); details' Game options with the controller's options, descriptions, L2/R2 and Cross twice for all back; fit() in one pass (Crux2); texture DMA pages released before the copy (Deadcast 9cda9c4) |
 | 128 | a game's details list downloaded cheats (Flycast's own INI reader); the ID read by a download kept in data/game-ids.txt; T0000 discs without an ID; the download's key kept per game path (<FNV-1a>.key); an update of the chosen file keeps the cheats on |

@@ -3,6 +3,15 @@
 The console test record of every version, as the README's Status had it up to v1.3.8, newest
 first. Each later version adds its own paragraph at the top. Say plainly what was not run.
 
+## v1.4.5
+
+Test builds 123 to 130 were handed out. The owner's reports on them show the GameHacking.org
+download working on a console (and found its cheats missing from a game's details, fixed in 128);
+nothing else was recorded as tried, so these still count as not run: the typed Action Replay and
+GameShark codes, the Cheats pages' new rows, Game options on the game's page, the faster library,
+libsmb2 of 14 December, Flycast of 13 December and the texture DMA change. The release is build 131,
+the same code as build 130.
+
 ## v1.4.4
 
 v1.4.4's test build 121 ran on a console (13 December 2026), confirmed by the owner as working.

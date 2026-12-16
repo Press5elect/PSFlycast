@@ -4,6 +4,63 @@ The README's notes of v1.3.8 and earlier, as they were released. The newest vers
 in the README (shell/ps5/README.md), which the title's folder carries; move a version here when it
 is no longer one of the last five.
 
+## New in v1.3.9
+
+Added:
+
+- **HDR** (Settings > Video, off; from OGBox): the picture goes to an HDR TV as
+  HDR10 (BT.2020 colours, the PQ curve), the game's brightest parts raised
+  toward **HDR highlights** (1000 nits by default) and white at the **HDR
+  white level** (203 nits); the menus stay at the white level. **Adjust HDR
+  brightness** is a test screen for the TV's peak and the white level. It
+  needs the console's own HDR setting on and a TV that takes HDR; PSFlyCast
+  now declares HDR to the console, so an HDR TV is in HDR mode while PSFlyCast
+  runs, with HDR on or off.
+- **Memory cards kept in sync with the network share, both ways** (Crux2's
+  sync): when PSFlyCast starts and when a game is quit, a card changed on one
+  side goes to the other; one changed on both keeps the newer, and the other
+  is put in an "older" folder on its side. In place of the one-way backup, in
+  the same folder.
+- **SSAA and SMAA** (Settings > Video, from OGBox): Down-sampling (Bilinear,
+  Soft or Sharp with Lanczos) for an internal resolution above the screen's,
+  and SMAA over the picture.
+- **PlayStation Move and Navigation controllers** (Settings > Controls,
+  off; experimental), through Move Management, a separate payload by
+  REXCRAFT88: each player's are a controller of their own, and in a
+  light-gun game the Move aims by turning it.
+- **Delete a save state** (Game details > Load state): Triangle twice.
+- **Vibration in the menus** and **Circle confirms** (Settings > Controls,
+  from OGBox).
+- **The quick menu in your own order** (Triangle in it): entries moved and
+  hidden.
+- **Internal resolution 4.5x (2160p)**, a 4K screen's own lines: a 4:3
+  picture is shown there without being scaled up or down.
+- **Save logs to the drive: Kept in memory**: no boot log is written until
+  something goes wrong (a crash, a game that does not start) or **Write the
+  log now** (Settings > System > Logs) is chosen.
+
+Changed:
+
+- **Flycast** is its `dev` branch at 63e7d91 (14 November 2026): fixes to the
+  Vulkan renderer's synchronisation, the sound chip's DMA rate and reset, and
+  arcade fixes.
+- **The graphics driver** has two more PS5 Mesa fixes: a cached pipeline that
+  lost a stage is compiled again instead of used broken, and the mesh shaders'
+  scratch memory is 128 MiB, not 320.
+- **The payload SDK** is at `3345cde` (the SDK's v0.45 release): memory a
+  burst of allocations left behind is given back to the console every 10
+  seconds.
+- **libsmb2** is at `3284118`.
+- **The crash report** names the thread it happened on, and reports the
+  console's processor time limit; the console ending PSFlyCast is one line in
+  the log, not a crash.
+
+Fixed:
+
+- **The picture out of shape with FSR** when Beside the picture is on and the
+  picture is already the size of its place (4.5x on a 4K screen): it was drawn
+  with the bars' settings. FSR there now also keeps Film grain and the colours.
+
 ## New in v1.3.8
 
 Added:

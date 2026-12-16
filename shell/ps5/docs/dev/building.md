@@ -5,9 +5,9 @@ which a release's source notice points to; this page is what a developer needs b
 
 ## The pins
 
-| Part | Where | Revision (v1.4.4) | Moved by |
+| Part | Where | Revision (v1.4.5) | Moved by |
 | --- | --- | --- | --- |
-| Flycast | `upstream` = github.com/flyinghead/flycast, branch `dev` | `b99fcad`; next: `2790586` | a merge commit (`Merge Flycast dev <rev> (<date>)`) |
+| Flycast | `upstream` = github.com/flyinghead/flycast, branch `dev` | `2790586` | a merge commit (`Merge Flycast dev <rev> (<date>)`) |
 | PS5_Vulkan | `../PS5_Vulkan`, unmodified | `7f492b4` | README's checkout line |
 | PS5_Mesa | `../PS5_Mesa`, branch `psflycast-radv-27` made by the script | base `75238ae4db32` (PS5_Mesa main of 2026-11-17), gives tree `cb09c3343ae2` (revision `c9a92597421d` with signed commits, `d2051d9f5571` without) | `shell/ps5/mesa/BASE`; `build-radv-psflycast.sh` (`EXPECTED_TREE=`) |
 | The driver patches | `shell/ps5/mesa/0001` to `0020`: PSSwanStation's `ps5/patches/PS5_Mesa` as they are | in this repository | the script requires the revision they give, and what the title relies on by subject and by commit |
@@ -69,6 +69,8 @@ stops at its own sample's link; the host tool and `libc.prx` are made before tha
 
 ## What each version was built with
 
+v1.4.5 is made with Flycast `dev` at `2790586` (13 December) and libsmb2 `6923153` (14 December);
+the driver, PS5_Vulkan and the payload SDK fork as v1.4.4.
 The build after 118 is made with PS5_Mesa `75238ae4db32` and `shell/ps5/mesa` 0001-0020, the
 revision `c9a92597421d` (tree `cb09c3343ae2`) PSSwanStation builds, in place of PS5_Mesa `1ba9874`
 with Crux2's patches at `08c3507` and `shell/ps5/mesa` 0001-0008 (`7ae71744c6d`, tree
