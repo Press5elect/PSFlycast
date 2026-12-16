@@ -100,7 +100,7 @@ are kept: **All**, **Console** (the `games/` folder and the folders you added), 
 **Share**; L1 and R1 step through them too. PSFlyCast opens on Home unless Settings > Library >
 **Open on** says Library.
 
-**Home** shows the game you played last, with **Resume** and **Game Page**; what is true now (the
+**Home** shows the game you played last, with **Resume** and **Details**; what is true now (the
 network share, a USB drive, covers being downloaded; a card appears only when there is something to
 say); and the games played lately. Cross on one starts it, Triangle opens its page.
 
@@ -138,9 +138,9 @@ The library is the games themselves.
   downloading off. A game's details can also give it another picture: see
   [Favourites, hidden games and covers](#5-favourites-hidden-games-and-covers).
 - **Game details** (Triangle) shows the description and five actions: **Play**,
-  **Load state** (start from a saved state), **Options** (settings for this
-  game only), **Cheats** and **Manage** (favourite, hide, cover, time
-  played). Under the cover it says how long you have played the game and
+  **Load state** (start from a saved state; Triangle twice on a slot deletes
+  it), **Game options** (settings for this game only), **Cheats** and
+  **Manage** (favourite, hide, cover, time played). Under the cover it says how long you have played the game and
   when you last did. Circle goes back.
 
 While a game loads, Circle cancels.
@@ -281,7 +281,10 @@ Circle or the touch pad again resumes.
 | Rewind | Goes back to a moment of the last minutes (see [Rewind](#9-rewind)). Only there when Settings > System > Rewind is on |
 | Fast forward | Lets the game run faster than its own pace, without sound |
 | Open disc lid / Insert disc | Changes the disc (see [Games on several discs](#11-games-on-several-discs)). Dreamcast games only |
+| Swap memory card | Puts another memory card in the first controller's first slot (see [Memory cards](#10-memory-cards)) |
 | Cheats | Switches cheats on and off |
+| Speedrun timer | A timer at the top right of the picture (see [Cheats and patches](#13-cheats-and-patches)) |
+| Find in memory | The classic cheat search over the game's memory (see [Cheats and patches](#13-cheats-and-patches)) |
 | Achievements | Lists the game's achievements (see [Achievements](#17-achievements)). Only there when they are turned on |
 | Game options | Settings for this game only |
 | Controls | The controller for this game: its profile, the right stick, turbo, the slots, the light gun, and which button does what, beside a picture of the Dreamcast controller |
@@ -321,7 +324,8 @@ There are two kinds of save, and they are separate.
   they carry the same ID, as most do.
 - **Save states.** A snapshot of the whole console, made from the quick menu.
   There are 10 slots for each game. Load one from the quick menu, or start
-  the game straight from one with Triangle > Load state in the library.
+  the game straight from one with Triangle > Load state in the library; there,
+  Triangle on a slot and Triangle again deletes that state.
 
 Settings > System has **Auto save state** (save when you quit a game) and
 **Auto load state** (resume from that state when the game starts).
@@ -487,15 +491,16 @@ Settings > Library > Group the discs of a game turns the grouping off.
 Every setting can be different for one game. What you change this way is
 kept for that game and leaves the Settings as they are.
 
-- **Before the game starts:** Triangle on the game, then **Its Options**.
+- **Before the game starts:** Triangle on the game, then **Game options**.
 - **While it runs:** touch pad, then **Game options**. This opens the
-  Settings for this game only: the same areas as the Settings (Picture, Sound,
-  Controls, Emulation; its patches under Picture > Game Patches), with only
-  what a game can have of its own.
+  Settings for this game only, in the areas This game (its patches and what
+  only a game has), Video, Audio, Controls and System, with only what a game
+  can have of its own.
 
 A dot marks an option the game has a value of its own for; "As in Settings"
-one that follows the Settings. On a game's page, **Back to the Settings for
-all of these** puts every one back. In the quick menu's Game options, **R3**
+one that follows the Settings. On a game's page the same options are listed, the controller's among them, with the
+focused one's description below; **All back to the Settings**, Cross twice, puts
+every one back. In the quick menu's Game options, **R3**
 puts the focused one back to the Settings' value and **Square** twice on
 their first screen puts all of them back. Most changes take effect when the
 game resumes; the few that wait for the next start say so.
@@ -533,7 +538,7 @@ the others are listed below the row: choose one, or none. Its Action Replay code
 them, saved as `cheats/GameHacking - <title>.cht` (a RetroArch cheat file, as
 the others in that folder) and chosen for the game. The codes that could not
 be made cheats (a value to fill in, master codes, kinds Flycast does not
-know) are counted on the last row: choose it to list them, with why. It takes a few seconds a
+know) are counted on the last row, on both Cheats pages: choose it to list them, with why. It takes a few seconds a
 step (the site is asked a few seconds apart) and says what it is doing.
 
 Once downloaded, the row is **Update cheats from GameHacking.org**: it reads
@@ -572,7 +577,7 @@ has to be loaded after that for it to show.
 **Mods.** A mod changes a game a feature at a time, without changing its disc
 image. It is a text file: a folder with a `mod.txt` in it, or a `<name>.mod`
 file, in `mods/` (or `PSFlyCast/mods` on a USB drive, with USB drives on).
-The mod's features are among the game's options (a game's page > Its Options, or the
+The mod's features are among the game's options (a game's page > Game options, or the
 quick menu's Game options), each switched on and off by itself, off to begin
 with; what is on is kept for that game. The format:
 
@@ -626,7 +631,8 @@ split Boss
 ## 14. Changing the controls
 
 While a game runs: touch pad, then **Controls**. Everything about the
-controller for that game is here, not in Game options: the **Controller
+controller for that game is here (its options are also under Controls in Game
+options, and on a game's page > Game options before it runs): the **Controller
 profile**, **Controller profiles** (to look at or change them), the right
 stick's settings, turbo, what is in the controller's slots (memory card,
 rumble pack, microphone), the light gun, and below them which DualSense button
