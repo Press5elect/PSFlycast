@@ -3767,6 +3767,47 @@ enum DetailsPage { PageActions, PageStates, PageOptions, PageCheats, PageManage 
 // The rows of Manage.
 enum { ManageFavourite, ManageHide, ManageCover, ManageTime, ManageLast, ManageRows };
 
+// The rows of a Cheats page (game details, the quick menu): the same hints on both.
+enum class CheatRow { File, Download, Page, Cheat, NotUsableCount, NotUsable };
+
+pui::HintList cheatHints(CheatRow row, bool downloaded, bool notUsableShown)
+{
+	pui::HintList hints = { { { "circle" }, "Back" } };
+	switch (row)
+	{
+	case CheatRow::File:
+		hints.push_back({ { "dpad" }, "File" });
+		hints.push_back({ { "cross" }, "Next file" });
+		break;
+	case CheatRow::Download:
+		hints.push_back({ { "cross" }, downloaded ? "Update" : "Download" });
+		break;
+	case CheatRow::Page:
+		hints.push_back({ { "cross" }, "Use this page" });
+		break;
+	case CheatRow::Cheat:
+		hints.push_back({ { "cross" }, "On / off" });
+		break;
+	case CheatRow::NotUsableCount:
+		hints.push_back({ { "cross" }, notUsableShown ? "Hide" : "Show" });
+		break;
+	case CheatRow::NotUsable:
+		break;
+	}
+	return hints;
+}
+
+// What a Cheats page with no cheats listed says (no file, a file with none Flycast can use).
+const char *cheatsEmptyText(bool noFiles, bool fileChosen, bool canDownload)
+{
+	if (noFiles)
+		return canDownload ? "No cheat files in the cheats folder. Download this game's from GameHacking.org above."
+				: "No cheat files in the cheats folder.";
+	if (fileChosen)
+		return "This file has no cheats Flycast can use. Left and right go through the files: the closest names come first.";
+	return "No file chosen. Left and right go through the files: the closest names come first.";
+}
+
 struct DetailsState
 {
 	int page = PageActions;
@@ -3796,6 +3837,7 @@ struct DetailsState
 	std::vector<std::string> cheatNames;
 	std::vector<bool> cheatOn;
 	std::vector<ps5::cheatrows::Row> cheatRows;	// a code's parts as one row, in name order
+	bool cheatNotUsable = false;			// the codes that are not cheats listed (else one row says how many)
 } det;
 
 void loadCheatList()
@@ -4089,7 +4131,10 @@ void detailsInput(Game& g, bool selectDisk)
 		const int choicesAt = ghAt + (gh ? 1 : 0);
 		const size_t choiceCount = gh && !working ? ps5::gamehacking::choices(gg).size() : 0;
 		const int cheatsAt = choicesAt + (int)choiceCount;
-		const int n = cheatsAt + (hasId ? (int)det.cheatRows.size() : 0);
+		const size_t notCheats = gh ? ps5::gamehacking::notUsable(gg).size() : 0;
+		const int notUsableAt = cheatsAt + (hasId ? (int)det.cheatRows.size() : 0);
+		const int n = notUsableAt + (notCheats == 0 ? 0 : 1 + (det.cheatNotUsable ? (int)notCheats : 0));
+		det.row = std::clamp(det.row, 0, std::max(0, n - 1));	// rows gone (a download's pages)
 		if (in.up && det.row > 0) det.row--;
 		if (in.down && det.row < n - 1) det.row++;
 		if (in.l2) det.row = std::max(0, det.row - 8);
@@ -4127,6 +4172,11 @@ void detailsInput(Game& g, bool selectDisk)
 				det.cheatFileKept = true;
 				loadCheatList();
 			}
+		}
+		else if (notCheats > 0 && det.row == notUsableAt)
+		{
+			if (in.accept || in.left || in.right)
+				det.cheatNotUsable = !det.cheatNotUsable;
 		}
 		else if (hasId && (in.accept || in.left || in.right) && det.row >= cheatsAt
 				&& det.row - cheatsAt < (int)det.cheatRows.size())
@@ -4327,6 +4377,7 @@ void detailsPanel(ImDrawList *dl, Game& g, float t, bool selectDisk)
 					p.lines.push_back(r);
 				}
 		}
+		const int cheatsAt = (int)p.lines.size();
 		if (hasId)
 			for (const ps5::cheatrows::Row& r : det.cheatRows)
 			{
@@ -4337,25 +4388,39 @@ void detailsPanel(ImDrawList *dl, Game& g, float t, bool selectDisk)
 					l.on = l.on || (i < det.cheatOn.size() && det.cheatOn[i]);
 				p.lines.push_back(l);
 			}
+		// The codes that are not cheats: one row that lists them when chosen, as in the quick menu.
+		const int notUsableAt = (int)p.lines.size();
+		const std::vector<std::string> notUsable = gh ? ps5::gamehacking::notUsable(gg) : std::vector<std::string>();
+		if (!notUsable.empty())
+		{
+			Line l;
+			l.icon = ICON_FA_CIRCLE_INFO;
+			l.label = std::to_string(notUsable.size()) + (notUsable.size() == 1 ? " code is not a cheat Flycast can use"
+					: " codes are not cheats Flycast can use");
+			l.value = det.cheatNotUsable ? "Hide" : "Show";
+			p.lines.push_back(l);
+			if (det.cheatNotUsable)
+				for (const std::string& why : notUsable)
+				{
+					Line w;
+					w.icon = ICON_FA_CIRCLE_INFO;
+					w.label = "Not a cheat: " + why;
+					p.lines.push_back(w);
+				}
+		}
 		std::string note = gh ? ps5::gamehacking::note(gg) : std::string();
-		const size_t notCheats = gh ? ps5::gamehacking::notUsable(gg).size() : 0;
-		if (notCheats > 0)
-			note += (note.empty() ? "" : "\n") + std::to_string(notCheats) + (notCheats == 1 ? " code is not a cheat" : " codes are not cheats")
-					+ " Flycast can use: the Cheats page of the running game lists them.";
 		if (!note.empty())
 			p.note = note;
 		else if (!hasId)
 			p.note = "Download this game's cheats from GameHacking.org above. Its own cheat file and which cheats are on are "
 					"kept under the ID read from the disc.";
 		else if (det.cheatRows.empty())
-			p.note = det.cheatFiles.empty() ? (gh ? "No cheat files in the cheats folder. Download this game's from GameHacking.org above."
-					: "No cheat files in the cheats folder.")
-					: "No file chosen. Left and right go through the files: the closest names come first.";
-		const bool onFile = hasId && det.row == 0;
-		const bool onDownload = gh && det.row >= ghAt && det.row < (int)p.lines.size() - (hasId ? (int)det.cheatRows.size() : 0);
-		p.hints = { { { "circle" }, "Back" }, { { "dpad" }, "Change" },
-				{ { "cross" }, onFile ? "Next file" : onDownload ? "Download" : "On / off" } };
-		(void)choicesAt;
+			p.note = cheatsEmptyText(det.cheatFiles.empty(), det.cheatFile >= 0, gh);
+		const CheatRow kind = !hasId || det.row != 0 ? (gh && det.row == ghAt ? CheatRow::Download
+				: det.row < cheatsAt ? (det.row >= choicesAt ? CheatRow::Page : CheatRow::File)
+				: det.row < notUsableAt ? CheatRow::Cheat : det.row == notUsableAt ? CheatRow::NotUsableCount : CheatRow::NotUsable)
+				: CheatRow::File;
+		p.hints = cheatHints(kind, gh && ps5::gamehacking::downloaded(gg), det.cheatNotUsable);
 	}
 	else
 	{
@@ -9804,6 +9869,8 @@ struct QuickState
 	std::vector<std::string> cheatFiles;	// best match first
 	int cheatFile = -1;				// index in cheatFiles, -1 for none
 	bool cheatNotUsable = false;		// the codes that are not cheats listed (else one row says how many)
+	CheatRow cheatRow = CheatRow::File;	// the focused row's kind (the hints)
+	bool cheatDownloaded = false;		// the download row says Update
 	// "Game options" opens the Settings for the running game: the row the
 	// menu comes back to when they are left (the menu opens again then).
 	int backTo = 0;
@@ -9852,11 +9919,15 @@ struct QuickState
 	std::string trophiesDetail;
 } qm;
 
+bool cheatDownloadRow();
+
 void openCheats()
 {
 	qm.cheats = true;
-	// The first cheat, after the file's row and the download's (Dreamcast discs).
-	qm.cheatFocus = cheatManager.cheatCount() != 0 ? (::settings.platform.isConsole() && !::settings.content.gameId.empty() ? 2 : 1) : 0;
+	// The first cheat, after the file's row, the download's (Dreamcast discs) and the pages offered.
+	const bool gh = cheatDownloadRow();
+	const size_t pages = gh && !ps5::gamehacking::busy() ? ps5::gamehacking::choices(ps5::gamehacking::running()).size() : 0;
+	qm.cheatFocus = cheatManager.cheatCount() != 0 ? (gh ? 2 : 1) + (int)pages : 0;
 	qm.cheatScroll = 0;
 	qm.cheatNotUsable = false;
 	qm.cheatFiles = ps5::cheats::candidates(::settings.content.fileName);
@@ -10019,6 +10090,12 @@ void cheatsPage(ImDrawList *dl, float px, float pw, float top)
 	list = cheatRows();
 	rows = rowCount();
 	qm.cheatFocus = std::clamp(qm.cheatFocus, 0, rows - 1);
+	{
+		const int f = qm.cheatFocus, listEnd = cheatsAt + (int)list.size();
+		qm.cheatRow = f == 0 ? CheatRow::File : f < first ? CheatRow::Download : f < cheatsAt ? CheatRow::Page
+				: f < listEnd ? CheatRow::Cheat : f == listEnd ? CheatRow::NotUsableCount : CheatRow::NotUsable;
+		qm.cheatDownloaded = gh && ps5::gamehacking::downloaded(ghGame);
+	}
 
 	pageName(px, top, ICON_FA_BOLT, "Cheats");
 	const float rowH = 66;
@@ -10078,9 +10155,7 @@ void cheatsPage(ImDrawList *dl, float px, float pw, float top)
 	if (cheatManager.cheatCount() == 0 && choices.empty() && notUsable.empty())
 		text(dl, regular(), 22, px + 56, top + first * rowH + 24, col::faint,
 				!download.empty() ? download.c_str()
-				: qm.cheatFiles.empty() ? (gh ? "No cheat files in the cheats folder. Download this game's from GameHacking.org above."
-						: "No cheat files in the cheats folder.")
-				: "No cheats loaded. Choose this game's file above:\nthe closest names come first.", pw - 112);
+				: cheatsEmptyText(qm.cheatFiles.empty(), qm.cheatFile >= 0, gh), pw - 112);
 	else if (!download.empty())
 		text(dl, regular(), 20, px + 56, top + viewH + 8, col::faint, download.c_str(), pw - 112);
 }
@@ -12323,10 +12398,7 @@ void quickMenu()
 	// The hints: the page's, else the list's.
 	if (onCheats)
 	{
-		q.hints.push_back({ { "circle" }, "Back" });
-		if (qm.cheatFocus == 0)
-			q.hints.push_back({ { "dpad" }, "File" });
-		q.hints.push_back({ { "cross" }, qm.cheatFocus == 0 ? "Next file" : "On / off" });
+		q.hints = cheatHints(qm.cheatRow, qm.cheatDownloaded, qm.cheatNotUsable);
 	}
 	else if (onRewind)
 	{
