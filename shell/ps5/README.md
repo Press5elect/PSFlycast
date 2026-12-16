@@ -79,6 +79,10 @@ Added:
   disc's version, regions and product number (a choice when two fit), makes its Action Replay codes
   cheats and saves them as a cheat file chosen for the game; Update reads it again, and a file you
   changed is kept. The codes that are not cheats are counted on one row that lists them with why.
+- **Your own Action Replay and GameShark codes**: Add an Action Replay or GameShark code on the
+  quick menu's Cheats page takes a code typed on the console's keyboard (encrypted ones too) and a
+  name. The codes are kept for the game and come after whichever cheat file it uses, so another file
+  or an update from GameHacking.org keeps them; game details list them too.
 
 Changed:
 
