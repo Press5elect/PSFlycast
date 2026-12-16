@@ -3591,9 +3591,9 @@ const std::vector<GameOption>& gameOptions()
 
 // The options offered for a game file: without the patches it has none of,
 // and for Details > Options (saved) without what is not kept per game.
-// The options of the Controls page: the controller's own settings of the game
-// (the profile, the right stick, turbo, the slots, the light gun), which the
-// Game options page leaves to this one.
+// The controller's own settings of a game (the profile, the right stick, turbo, the slots, the
+// light gun): the quick menu's Controls page, and the Controls area of Game options (in game
+// and in game details).
 bool isControlOption(const GameOption& option)
 {
 	if (option.category == GameOption::Controls)
@@ -3830,6 +3830,7 @@ struct DetailsState
 	unsigned coverGeneration = 0;
 	std::vector<std::pair<int, time_t>> states;		// slot, when saved
 	int deleteArmed = -1;	// the states page's row whose Triangle asked to delete it (from OGBox)
+	bool resetArmed = false;	// the options page: Cross on "All back to the Settings" asked once
 	// The cheats page.
 	std::vector<std::string> cheatFiles;	// closest names first
 	int cheatFile = -1;						// index in cheatFiles; -1 for none
@@ -4094,10 +4095,14 @@ void detailsInput(Game& g, bool selectDisk)
 	}
 	case PageOptions:
 	{
-		const std::vector<GameOption> options = optionsFor(g.media.fileName, true, false);
-		const int n = hasId ? (int)options.size() + 1 : 0;	// and "Same as the Settings for all"
+		const std::vector<GameOption> options = optionsFor(g.media.fileName, true, true);
+		const int n = hasId ? (int)options.size() + 1 : 0;	// and "All back to the Settings"
 		if (in.up && det.row > 0) det.row--;
 		if (in.down && det.row < n - 1) det.row++;
+		if (in.l2) det.row = std::max(0, det.row - 8);
+		if (in.r2) det.row = std::min(std::max(0, n - 1), det.row + 8);
+		if (in.up || in.down || in.l2 || in.r2 || in.back)
+			det.resetArmed = false;
 		if (in.back)
 			det.page = PageActions;
 		else if (hasId && det.row < (int)options.size())
@@ -4114,8 +4119,15 @@ void detailsInput(Game& g, bool selectDisk)
 		}
 		else if (hasId && in.accept)
 		{
-			for (const GameOption& option : options)
-				clearGameOption(det.gameId, option);
+			// Cross once asks, Cross again puts them all back (as Square twice in the quick menu's).
+			if (!det.resetArmed)
+				det.resetArmed = true;
+			else
+			{
+				for (const GameOption& option : options)
+					clearGameOption(det.gameId, option);
+				det.resetArmed = false;
+			}
 		}
 		break;
 	}
@@ -4248,7 +4260,7 @@ void detailsPanel(ImDrawList *dl, Game& g, float t, bool selectDisk)
 		pui::drawPage(kitHost(), p, dl);
 		return;
 	}
-	p.actions = { { ICON_FA_PLAY, "Play" }, { ICON_FA_CLOCK_ROTATE_LEFT, "Load State" }, { ICON_FA_SLIDERS, "Its Options" },
+	p.actions = { { ICON_FA_PLAY, "Play" }, { ICON_FA_CLOCK_ROTATE_LEFT, "Load state" }, { ICON_FA_SLIDERS, "Game options" },
 			{ ICON_FA_BOLT, "Cheats" }, { ICON_FA_GEAR, "Manage" } };
 	p.enabled = { true, !det.states.empty(), true, true, true };
 	p.action = det.action;
@@ -4282,7 +4294,7 @@ void detailsPanel(ImDrawList *dl, Game& g, float t, bool selectDisk)
 		return;
 	}
 
-	const char *names[] = { "", "Start from a saved state", "Options for this game", "Cheats", "Manage" };
+	const char *names[] = { "", "Start from a saved state", "Game options", "Cheats", "Manage" };
 	p.listTitle = names[det.page];
 	if ((det.page == PageOptions || (det.page == PageCheats && !detailsDownload(g))) && det.gameId.empty())
 	{
@@ -4324,7 +4336,7 @@ void detailsPanel(ImDrawList *dl, Game& g, float t, bool selectDisk)
 	}
 	else if (det.page == PageOptions)
 	{
-		const std::vector<GameOption> options = optionsFor(g.media.fileName, true, false);
+		const std::vector<GameOption> options = optionsFor(g.media.fileName, true, true);
 		for (const GameOption& option : options)
 		{
 			const int choice = gameOptionChoice(det.gameId, option);
@@ -4337,10 +4349,30 @@ void detailsPanel(ImDrawList *dl, Game& g, float t, bool selectDisk)
 		}
 		Line all;
 		all.icon = ICON_FA_ROTATE_LEFT;
-		all.label = "Back to the Settings for all of these";
+		all.label = "All back to the Settings";
+		if (det.resetArmed)
+		{
+			all.value = "Cross again to put all back";
+			all.valueColour = col::warm;
+		}
 		p.lines.push_back(all);
-		p.hints = { { { "circle" }, "Back" }, { { "dpad" }, "Change" } };
-		p.note = "A dot: this game's own value. \"As in Settings\": the Settings for every game decide.";
+		const bool onAll = det.row >= (int)options.size();
+		if (onAll)
+			p.hints = { { { "circle" }, "Back" }, { { "cross" }, "Put all back" } };
+		else
+			p.hints = { { { "circle" }, "Back" }, { { "dpad" }, "Change" }, { { "cross" }, "Next" } };
+		// The focused option's description, as the Settings show it.
+		std::string note;
+		if (!onAll && det.row >= 0 && det.row < (int)options.size())
+		{
+			const GameOption& o = options[(size_t)det.row];
+			if (o.desc != nullptr && *o.desc != 0)
+				note = o.desc;
+			if (o.nextStart)
+				note += std::string(note.empty() ? "" : " ") + "Takes effect the next time this game starts.";
+		}
+		p.note = (note.empty() ? "" : note + "\n")
+				+ "A dot: this game's own value. \"As in Settings\": the Settings for every game decide.";
 	}
 	else if (det.page == PageCheats)
 	{

@@ -1214,7 +1214,7 @@ void gamePage(const Input& in)
 	const Game& g = H->games[(size_t)st.game];
 	PageView p;
 	p.game = g;
-	p.actions = { { ICON_FA_PLAY, "Play" }, { ICON_FA_CLOCK_ROTATE_LEFT, "Load State" }, { ICON_FA_SLIDERS, "Its Settings" },
+	p.actions = { { ICON_FA_PLAY, "Play" }, { ICON_FA_CLOCK_ROTATE_LEFT, "Load state" }, { ICON_FA_SLIDERS, "Game options" },
 			{ ICON_FA_BOLT, "Cheats" }, { ICON_FA_GEAR, "Manage" } };
 	p.action = st.page;
 	p.facts = { { "Played", g.played }, { "Last played", g.lastPlayed }, { "Save states", std::to_string(g.states) },
@@ -1360,9 +1360,9 @@ void settingsHeader(const std::string& place)
 {
 	const std::string note = forGame() ? "For " + H->forGame + " only" : H->running >= 0 ? "For every game" : "For every game";
 	if (place.empty())
-		header(forGame() ? "Its Settings" : "Settings", "", note);
+		header(forGame() ? "Game options" : "Settings", "", note);
 	else
-		header(place, forGame() ? "Its Settings" : "Settings", note);
+		header(place, forGame() ? "Game options" : "Settings", note);
 	levelSwitch(W - M, 48);
 }
 
@@ -1535,7 +1535,7 @@ void settingsHome(const Input& in)
 		}
 	}
 	if (forGame())
-		hints({ { { "circle" }, "Close" }, { { "square" }, "All Back to the Settings for Every Game" }, { { "triangle" }, "Search" },
+		hints({ { { "circle" }, "Close" }, { { "square" }, "All back to the Settings" }, { { "triangle" }, "Search" },
 				{ { "cross" }, "Open" } });
 	else
 		hints({ { { "circle" }, "Close" }, { { "L1", "R1" }, "Level" }, { { "triangle" }, "Search" }, { { "cross" }, "Open" } });
@@ -1663,7 +1663,7 @@ void settingsArea(const Input& in)
 	if (focused)
 		detail(*focused, W - M - dw, top, dw);
 	if (forGame())
-		hints({ { { "circle" }, "Back" }, { { "R3" }, "Back to the Settings for Every Game" }, { { "triangle" }, "Search" },
+		hints({ { { "circle" }, "Back" }, { { "R3" }, "Back to the Settings" }, { { "triangle" }, "Search" },
 				{ { "cross" }, focused && kindOf(*focused) == Kind::Action ? "Open" : "Change" } });
 	else
 		hints({ { { "circle" }, "Back" }, { { "L1", "R1" }, "Level" }, { { "R3" }, "Reset to Default" },
