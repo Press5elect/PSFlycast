@@ -95,15 +95,21 @@ bool GamepadDevice::handleButtonInput(int port, DreamcastKey key, bool pressed)
 		{
 		case EMU_BTN_MENU:
 			if (pressed)
-				gui_open_settings();
+				gui_runOnUiThread([]() {
+					gui_open_settings();
+				});
 			break;
 		case EMU_BTN_ESCAPE:
 			if (pressed)
-				dc_exit();
+				gui_runOnUiThread([]() {
+					dc_exit();
+				});
 			break;
 		case EMU_BTN_PAUSE:
 			if (pressed)
-				gui_togglePause();
+				gui_runOnUiThread([]() {
+					gui_togglePause();
+				});
 			break;
 		case EMU_BTN_FFORWARD:
 			if (pressed && !gui_is_open())
@@ -111,11 +117,15 @@ bool GamepadDevice::handleButtonInput(int port, DreamcastKey key, bool pressed)
 			break;
 		case EMU_BTN_LOADSTATE:
 			if (pressed)
-				gui_loadState();
+				gui_runOnUiThread([]() {
+					gui_loadState();
+				});
 			break;
 		case EMU_BTN_SAVESTATE:
 			if (pressed)
-				gui_saveState();
+				gui_runOnUiThread([]() {
+					gui_saveState();
+				});
 			break;
 		case EMU_BTN_NEXTSLOT:
 			if (pressed)
@@ -127,11 +137,15 @@ bool GamepadDevice::handleButtonInput(int port, DreamcastKey key, bool pressed)
 			break;
 		case EMU_BTN_LOADSTATE_RAM:
 			if (pressed)
-				gui_loadState(true);
+				gui_runOnUiThread([]() {
+					gui_loadState(true);
+				});
 			break;
 		case EMU_BTN_SAVESTATE_RAM:
 			if (pressed)
-				gui_saveState(true, true);
+				gui_runOnUiThread([]() {
+					gui_saveState(true, true);
+				});
 			break;
 		case EMU_BTN_SCREENSHOT:
 #ifndef USE_PS5

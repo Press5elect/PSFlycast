@@ -104,10 +104,9 @@ static void gd_process_ata_cmd();
 
 void DmaBuffer::fill(read_params_t& params)
 {
-	if (!isEmpty())
+	if (!isEmpty() || params.remaining_sectors == 0)
 		return;
 	index = 0;
-	verify(params.remaining_sectors > 0);
 	u32 count = std::min(params.remaining_sectors, NSECT);
 	size = count * params.sector_type;
 
@@ -118,7 +117,7 @@ void DmaBuffer::fill(read_params_t& params)
 
 const u8 *DmaBuffer::read(u32 len)
 {
-	verify(len <= size);
+	assert(len <= size);
 	const u8 *p = &cache[index];
 	index += len;
 	size -= len;
@@ -188,25 +187,24 @@ static void cddaCancelTransition() {
 
 static void gd_set_state(gd_states state)
 {
-	gd_states prev=gd_state;
-	gd_state=state;
-	switch(state)
+	gd_states prev = gd_state;
+	(void)prev;
+	gd_state = state;
+	switch (state)
 	{
 		case gds_waitcmd:
-			GDStatus.DRDY=1;   // Can accept ATA command :)
+			GDStatus.DRDY=1;   // Can accept ATA command
 			GDStatus.BSY=0;    // Does not access command block
 			break;
 
 		case gds_procata:
-			//verify(prev==gds_waitcmd);    // Validate the previous command ;)
-
 			GDStatus.DRDY=0;   // Can't accept ATA command
 			GDStatus.BSY=1;    // Accessing command block to process command
 			gd_process_ata_cmd();
 			break;
 
 		case gds_waitpacket:
-			verify(prev==gds_procata); // Validate the previous command ;)
+			assert(prev == gds_procata); // Validate the previous command
 
 			// Prepare for packet command
 			packet_cmd.index=0;
@@ -224,7 +222,7 @@ static void gd_set_state(gd_states state)
 			break;
 
 		case gds_procpacket:
-			verify(prev==gds_waitpacket); // Validate the previous state ;)
+			assert(prev == gds_waitpacket); // Validate the previous state
 
 			GDStatus.DRQ=0;     // Can't accept ATA command
 			GDStatus.BSY=1;     // Accessing command block to process command
@@ -395,7 +393,7 @@ static void gd_disc_change()
 static void gd_spi_pio_end(const u8* buffer, u32 len, gd_states next_state)
 {
 	if (buffer != nullptr) {
-		verify(len < 0xFFFF);	// TODO shouldn't this be <= 0xFFFF ?
+		assert(len <= PioBuffer::Capacity);
 		memcpy(pio_buff.fill(len), buffer, len);
 	}
 	pio_buff.next_state = next_state;
@@ -423,7 +421,7 @@ static void gd_spi_illegal_request(int asc)
 
 static void gd_spi_pio_read_end(u32 len, gd_states next_state)
 {
-	verify(len < 0xFFFF);		// TODO see above
+	assert(len <= PioBuffer::Capacity);
 	pio_buff.resetSize(len);
 	pio_buff.next_state = next_state;
 
@@ -846,9 +844,6 @@ static void gd_process_spi_cmd()
 		{
 #define readcmd packet_cmd.GDReadBlock
 
-			SecNumber.Status = GD_PLAY;
-			cdda.status = cdda_t::NoInfo;
-			cddaCancelTransition();
 			u32 sector_type = 2048;
 			if (readcmd.head == 1 && readcmd.subh == 1 && readcmd.data == 1 && readcmd.expdtype == 3 && readcmd.other == 0)
 				sector_type = 2340;
@@ -866,6 +861,14 @@ static void gd_process_spi_cmd()
 			read_params.sector_type = sector_type;//yeah i know , not really many types supported...
 
 			printf_spicmd("SPI_CD_READ - Sector=%d Size=%d/%d DMA=%d",read_params.start_sector,read_params.remaining_sectors,read_params.sector_type,Features.CDRead.DMA);
+			if (read_params.remaining_sectors == 0)
+			{
+				gd_spi_illegal_request(0x26);	// Invalid parameter was detected
+				break;
+			}
+			SecNumber.Status = GD_PLAY;
+			cdda.status = cdda_t::NoInfo;
+			cddaCancelTransition();
 			if (Features.CDRead.DMA == 1) {
 				pio_buff.clear();
 				gd_set_state(gds_readsector_dma);
@@ -1157,8 +1160,8 @@ u32 ReadMem_gdrom(u32 Addr, u32 sz)
 				ByteCount.full -= sizeof(u16);
 				if (pio_buff.atEnd())
 				{
-					verify(pio_buff.next_state != gds_pio_send_data);
-					//end of pio transfer !
+					assert(pio_buff.next_state != gds_pio_send_data);
+					//end of pio transfer
 					gd_set_state(pio_buff.next_state);
 				}
 				return rv;
@@ -1226,7 +1229,7 @@ void WriteMem_gdrom(u32 Addr, u32 data, u32 sz)
 				pio_buff.write((u16)data);
 				if (pio_buff.atEnd())
 				{
-					verify(pio_buff.next_state != gds_pio_get_data);
+					assert(pio_buff.next_state != gds_pio_get_data);
 					gd_set_state(pio_buff.next_state);
 				}
 			}
@@ -1272,7 +1275,7 @@ void WriteMem_gdrom(u32 Addr, u32 data, u32 sz)
 		else if ((DriveSel & 0x10) == 0)
 		{
 			if (data != ATA_NOP && data != ATA_SOFT_RESET)
-				verify(gd_state == gds_waitcmd);
+				assert(gd_state == gds_waitcmd);
 			ata_command = (u8)data;
 			gd_set_state(gds_procata);
 		}
@@ -1305,20 +1308,16 @@ static int getGDROMTicks()
 		return 0;
 }
 
-//is this needed ?
 static int GDRomschd(int tag, int cycles, int jitter, void *arg)
 {
 	if (!(SB_GDST & 1) || !(SB_GDEN & 1) || (dma_buff.isEmpty() && read_params.remaining_sectors == 0))
 		return 0;
 
 	u32 src = SB_GDSTARD;
-	u32 len = (SB_GDLEN == 0 ? 0x02000000 : SB_GDLEN) - SB_GDLEND;
+	u32 len = (SB_GDLEN == 0 ? 0x02000000 : (SB_GDLEN & ~0x1f)) - SB_GDLEND;
 	
-	if(SB_GDLEN & 0x1F) 
-	{
-		die("\n!\tGDROM: SB_GDLEN has invalid size !\n");
-		return 0;
-	}
+	if ((SB_GDLEN & 0x1F) != 0 && SB_GDLEND == 0)
+		WARN_LOG(GDROM, "SB_GDLEN has invalid size: %x", SB_GDLEN);
 
 	//if we don't have any more sectors to read
 	if (read_params.remaining_sectors == 0)
@@ -1328,15 +1327,10 @@ static int GDRomschd(int tag, int cycles, int jitter, void *arg)
 	len = std::min(len, (u32)10240);
 	// do we need to do this for GDROM DMA?
 	if (0x8201 != (DMAC_DMAOR.full & DMAOR_MASK))
-	{
 		INFO_LOG(GDROM, "GDROM: DMAOR has invalid settings (%X)", DMAC_DMAOR.full);
-		//return;
-	}
 
-	if(len == 0)
-	{
+	if (len == 0)
 		INFO_LOG(GDROM, "GDROM: Len: %X, Abnormal Termination !", len);
-	}
 
 	u32 len_backup = len;
 	if(1 == SB_GDDIR) 

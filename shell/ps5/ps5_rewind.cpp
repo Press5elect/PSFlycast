@@ -691,7 +691,7 @@ bool lastFrame(std::vector<uint8_t>& rgb, int& width, int& height)
 	return renderer != nullptr && renderer->GetLastFrame(rgb, width, height);
 }
 
-// How a screenshot gets to the render thread: with the next frame's overlay.
+// How a screenshot gets to the render thread: before its next frame.
 void onRenderThread(std::function<void()> task)
 {
 	gui_runOnUiThread(std::move(task));

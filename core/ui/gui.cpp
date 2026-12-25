@@ -101,7 +101,7 @@ static std::recursive_mutex guiMutex;
 using LockGuard = std::lock_guard<std::recursive_mutex>;
 
 static Toast toast;
-static ThreadRunner uiThreadRunner;
+DeferredRunner uiRunner;
 static void resetNotification();
 
 #ifdef FLYCAST_BIGPICTURE
@@ -224,7 +224,6 @@ void gui_updateStyle()
 	static float uiScale;
 
 	verify(inited);
-	uiThreadRunner.init();
 
 #if !defined(TARGET_UWP) && !defined(__SWITCH__)
 	const float dpiScale = std::max(1.f, settings.display.dpi / 100.f * 0.75f);
@@ -493,7 +492,7 @@ void gui_open_settings()
 		GamepadDevice::load_system_mappings();
 #ifdef USE_PS5
 		// PSFlyCast: the touch pad or OPTIONS that closed the menu is let go in the game before
-		// it runs again (this runs from within the pad's feed).
+		// it runs again.
 		if (resumeNow)
 			ps5::pad::watchMenu();
 #endif
@@ -1599,7 +1598,6 @@ void gui_display_ui()
 	error_popup();
     ImGui::Render();
 	gui_endFrame(gui_open);
-	uiThreadRunner.execTasks();
 	ImguiFileTexture::resetLoadCount();
 
 #ifdef USE_PS5
@@ -1683,7 +1681,6 @@ void gui_draw_osd()
 		lua::overlay();
 	vgamepad::draw();
     ImGui::Render();
-	uiThreadRunner.execTasks();
 }
 
 void gui_display_osd() {
@@ -1882,7 +1879,7 @@ std::string gui_getCurGameBoxartUrl()
 }
 
 void gui_runOnUiThread(std::function<void()> function) {
-	uiThreadRunner.runOnThread(function);
+	uiRunner.runLater(function);
 }
 
 void gui_takeScreenshot()

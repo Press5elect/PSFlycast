@@ -7,7 +7,7 @@ which a release's source notice points to; this page is what a developer needs b
 
 | Part | Where | Revision (build 132) | Moved by |
 | --- | --- | --- | --- |
-| Flycast | `upstream` = github.com/flyinghead/flycast, branch `dev` | `7cff2a08d` | a merge commit (`Merge Flycast dev <rev> (<date>)`) |
+| Flycast | `upstream` = github.com/flyinghead/flycast, branch `dev` | `5676821ea` | a merge commit (`Merge Flycast dev <rev> (<date>)`) |
 | PS5_Vulkan | `../PS5_Vulkan`, unmodified | `7f492b4` | README's checkout line |
 | PS5_Mesa | `../PS5_Mesa`, branch `psflycast-radv-27` made by the script | base `75238ae4db32` (PS5_Mesa main of 2026-11-17), gives tree `e9a88ad3468a` (revision `3b4757e8c1e9` with signed commits, another without) | `shell/ps5/mesa/BASE`; `build-radv-psflycast.sh` (`EXPECTED_TREE=`) |
 | The driver patches | `shell/ps5/mesa/0001` to `0023`: PSSwanStation's `ps5/patches/PS5_Mesa` as they are | in this repository | the script requires the revision they give, and what the title relies on by subject and by commit |
@@ -70,7 +70,7 @@ stops at its own sample's link; the host tool and `libc.prx` are made before tha
 
 ## What each version was built with
 
-The build after 131 is made with Flycast `dev` at `7cff2a08d` (22 December), the driver with
+Build 133 is made with Flycast `dev` at `5676821ea` (25 December; build 132 with `7cff2a08d`), the driver with
 `shell/ps5/mesa` 0021-0023 (`3b4757e8c1e9`, tree `e9a88ad3468a`), the payload SDK fork at `88d6e41`,
 libsmb2 `994bc15` (23 December) and FFmpeg n9.1; PS5_Vulkan `7f492b4`, the driver's SDK `b83202b` and
 mbedTLS v3.6.8 as before.

@@ -31,6 +31,7 @@
 #include "imgui_driver.h"
 #include "profiler/fc_profiler.h"
 #include "oslib/i18n.h"
+#include "gui_util.h"
 #ifdef USE_PS5
 #include "ps5_pad.h"
 #include "ps5_priority.h"
@@ -43,6 +44,7 @@
 static bool mainui_enabled;
 u32 MainFrameCount;
 static bool forceReinit;
+extern DeferredRunner uiRunner;
 
 // Graphics API used by a renderer type. Switching between renderers of the same API
 // doesn't require the graphics context to be recreated.
@@ -69,6 +71,7 @@ bool mainui_rend_frame()
 	// Users who signed in or out since the last frame: their pads (ps5_pad.cpp).
 	ps5::pad::hotplug();
 #endif
+	uiRunner.execTasks();
 #ifdef USE_SDL
 	// Not when quitting: the load would race with shutdown
 	if (mainui_enabled)

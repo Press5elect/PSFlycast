@@ -1806,7 +1806,8 @@ void poll()
 	pollMove();
 	// The Sinden Lightgun's aim and buttons (ps5_sinden_aim.cpp): nothing while its setting is off.
 	ps5::sinden::aimFrame();
-	// The touch pad's press closes the menu from within feed (EMU_BTN_MENU).
+	// The menu may have closed since the last poll. When the touch pad or OPTIONS closes it, that
+	// is after this poll (EMU_BTN_MENU, mainui_rend_frame), and gui_open_settings calls this.
 	watchMenu();
 }
 
