@@ -433,6 +433,9 @@ struct Share
 			smb2_set_user(c, login.user.c_str());
 			if (attempt.password)
 				smb2_set_password(c, login.password.c_str());
+			else
+				// Without it libsmb2 sends the user with an empty password (since 23 December 2026).
+				smb2_set_authentication(c, SMB2_SEC_NONE);
 			if (!login.domain.empty())
 				smb2_set_domain(c, login.domain.c_str());
 			const time_t started = time(nullptr);
