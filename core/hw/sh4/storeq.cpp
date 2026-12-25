@@ -32,10 +32,8 @@ static void DYNACALL sqWrite(u32 dest, Sh4Context *ctx)
 	}
 	else
 	{
-		//sanity/optimisation check
-		//verify(CCN_QACR_TR[0]==CCN_QACR_TR[1]);
-
-		u32 QACR = CCN_QACR_TR[0];
+		// Each store queue has its own area register
+		u32 QACR = CCN_QACR_TR[(dest >> 5) & 1];
 		//QACR has already 0xE000_0000
 		address = QACR + (dest & ~0x1f);
 	}
@@ -86,8 +84,12 @@ void setSqwHandler()
 		u32 area = CCN_QACR0.Area;
 
 		CCN_QACR_TR[0] = (area << 26) - 0xE0000000; //-0xE0000000 because 0xE0000000 is added on the translation again ...
+		CCN_QACR_TR[1] = (CCN_QACR1.Area << 26) - 0xE0000000;
 
-		switch (area)
+		if (CCN_QACR1.Area != area)
+			// The fast paths need both queues to use the same area
+			ctx.doSqWrite = &sqWrite<false>;
+		else switch (area)
 		{
 		case 3:
 			if (addrspace::virtmemEnabled())
