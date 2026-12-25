@@ -11679,6 +11679,13 @@ void achievementsPage(ImDrawList *dl, float px, float pw, float top)
 	}
 	// Each achievement is a row; where the site's group changes, its name is a
 	// line above the row.
+	const auto newGroup = [&](int i) {
+		return i == 0 || qm.trophyList[i].bucketType != qm.trophyList[i - 1].bucketType
+				|| qm.trophyList[i].subset != qm.trophyList[i - 1].subset;
+	};
+	// The set's name is only said when the game has more than one.
+	const bool subsets = std::any_of(qm.trophyList.begin(), qm.trophyList.end(),
+			[&](const achievements::Achievement& a) { return a.subset != qm.trophyList.front().subset; });
 	const float rowH = 92, headH = 46;
 	const float noteH = 92;
 	const float viewH = H - 96 - noteH - top;
@@ -11686,7 +11693,7 @@ void achievementsPage(ImDrawList *dl, float px, float pw, float top)
 	float total = 0;
 	for (int i = 0; i < count; i++)
 	{
-		if (i == 0 || qm.trophyList[i].category != qm.trophyList[i - 1].category)
+		if (newGroup(i))
 			total += headH;
 		at[i] = total;
 		total += rowH;
@@ -11701,10 +11708,15 @@ void achievementsPage(ImDrawList *dl, float px, float pw, float top)
 		const float y = top + at[i] - qm.trophyScroll;
 		if (y > top + viewH || y + rowH < top - headH)
 			continue;
-		if (i == 0 || one.category != qm.trophyList[i - 1].category)
+		if (newGroup(i))
 		{
-			const bool open = one.category.find("Unlocked") != std::string::npos;
-			const std::string head = std::string(open ? ICON_FA_LOCK_OPEN : ICON_FA_LOCK) + "   " + one.category;
+			// The names rcheevos gives its groups (rc_client.h's RC_CLIENT_ACHIEVEMENT_BUCKET_*).
+			static const char * const groups[] = { "Achievements", "Locked", "Unlocked", "Unsupported", "Unofficial",
+					"Recently Unlocked", "Active Challenges", "Almost There", "Unlocks Not Synced to Server" };
+			const bool known = one.bucketType > 0 && one.bucketType < (int)std::size(groups);
+			const std::string group = groups[known ? one.bucketType : 0];
+			const bool open = group == "Unlocked" || group == "Recently Unlocked";
+			const std::string head = std::string(open ? ICON_FA_LOCK_OPEN : ICON_FA_LOCK) + "   " + group + (subsets ? one.subset : "");
 			text(dl, bold(), 20, px + 56, y - headH + 14, col::faint, head.c_str());
 		}
 		const bool on = i == qm.trophyFocus;
