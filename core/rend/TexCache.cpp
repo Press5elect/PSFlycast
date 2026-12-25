@@ -68,19 +68,29 @@ static void vramlock_list_add(vram_block* block)
 {
 	u32 base = block->start / PAGE_SIZE;
 	u32 end = block->end / PAGE_SIZE;
+	// The pages to protect, each run of them in one call: a game may do this for each frame
+	u32 run = 0;
+	auto protect = [&](u32 page) {
+		if (run != 0)
+			addrspace::protectVram((page - run) * PAGE_SIZE, run * PAGE_SIZE);
+		run = 0;
+	};
 
 	for (u32 i = base; i <= end; i++)
 	{
 		std::vector<vram_block*>& list = VramLocks[i];
 		// If the list is empty then we need to protect vram, otherwise it's already been done
-		if (list.empty() || std::all_of(list.begin(), list.end(), [](vram_block *block) { return block == nullptr; }))
-			addrspace::protectVram(i * PAGE_SIZE, PAGE_SIZE);
+		if (std::all_of(list.begin(), list.end(), [](vram_block *block) { return block == nullptr; }))
+			run++;
+		else
+			protect(i);
 		auto it = std::find(list.begin(), list.end(), nullptr);
 		if (it != list.end())
 			*it = block;
 		else
 			list.push_back(block);
 	}
+	protect(end + 1);
 }
  
 static std::mutex vramlist_lock;
@@ -90,16 +100,20 @@ bool VramLockedWriteOffset(size_t offset)
 	if (offset >= VRAM_SIZE || VramLocks == nullptr)
 		return false;
 
-	size_t addr_hash = offset / PAGE_SIZE;
-	std::vector<vram_block *>& list = VramLocks[addr_hash];
+	const u32 page = offset / PAGE_SIZE;
+	std::vector<vram_block *>& list = VramLocks[page];
 
 	{
 		std::lock_guard<std::mutex> lockguard(vramlist_lock);
 
+		u32 first = page;
+		u32 last = page;
 		for (auto& lock : list)
 		{
 			if (lock != nullptr)
 			{
+				first = std::min<u32>(first, lock->start / PAGE_SIZE);
+				last = std::max<u32>(last, lock->end / PAGE_SIZE);
 				lock->texture->invalidate();
 
 				if (lock != nullptr)
@@ -111,7 +125,30 @@ bool VramLockedWriteOffset(size_t offset)
 		}
 		list.clear();
 
-		addrspace::unprotectVram((u32)(offset & ~PAGE_MASK), PAGE_SIZE);
+		// The invalidated textures' other pages aren't watched for anything anymore, unless another texture
+		// uses them. They are likely written next, so spare them a fault each: unprotect them now, in one call
+		// with this one when they follow each other.
+		// Not with GGPO, which protects the pages for itself too.
+		if (config::GGPOEnable)
+			first = last = page;
+		const auto released = [](u32 page) {
+			const std::vector<vram_block *>& list = VramLocks[page];
+			return !list.empty() && std::all_of(list.begin(), list.end(), [](vram_block *block) { return block == nullptr; });
+		};
+		u32 run = 0;
+		for (u32 i = first; i <= last + 1; i++)
+		{
+			if (i <= last && (i == page || released(i)))
+			{
+				VramLocks[i].clear();
+				run++;
+			}
+			else if (run != 0)
+			{
+				addrspace::unprotectVram((i - run) * PAGE_SIZE, run * PAGE_SIZE);
+				run = 0;
+			}
+		}
 	}
 
 	return true;
