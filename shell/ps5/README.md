@@ -89,7 +89,7 @@ Changed:
   calls: about 80 times fewer in one game on a PC (build 133). With texture upscaling, one rewritten
   with the same picture isn't upscaled again (build 134), and when a few rows change only those are
   upscaled and sent to the graphics processor. A whole texture is upscaled by three threads instead
-  of one.
+  of one (build 136).
 - **The recompiler** goes from one block of code to the next without its main loop, and pictures
   with many polygons of one texture take less work to record.
 - **Flycast** of 25 December: texture uploads keep their memory between pictures, Naomi 2 games
