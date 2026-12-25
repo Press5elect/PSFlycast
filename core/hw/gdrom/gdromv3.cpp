@@ -25,6 +25,7 @@ int sns_ascq;
 int sns_key;
 
 static u32 set_mode_offset;
+constexpr u32 SET_MODE_WRITABLE = 10;
 static read_params_t read_params;
 static packet_cmd_t packet_cmd;
 static DmaBuffer dma_buff;
@@ -312,7 +313,10 @@ static void gd_set_state(gd_states state)
 			break;
 
 		case gds_process_set_mode:
-			memcpy((u8 *)&GD_HardwareInfo + set_mode_offset, pio_buff.data(), pio_buff.getSize());
+			// All the data requested has been received but only the first 10 bytes are writable
+			if (set_mode_offset < SET_MODE_WRITABLE)
+				memcpy((u8 *)&GD_HardwareInfo + set_mode_offset, pio_buff.data(),
+						std::min<u32>(pio_buff.getSize(), SET_MODE_WRITABLE - set_mode_offset));
 			//end pio transfer ;)
 			gd_set_state(gds_pio_end);
 			break;
@@ -400,13 +404,30 @@ static void gd_spi_pio_end(const u8* buffer, u32 len, gd_states next_state)
 	else
 		gd_set_state(gds_pio_send_data);
 }
+
+// Part of a fixed-size reply. The host can ask for more than the reply holds.
+static void gd_spi_pio_reply(const void *reply, u32 replySize, u32 offset, u32 len)
+{
+	offset = std::min(offset, replySize);
+	gd_spi_pio_end((const u8 *)reply + offset, std::min(len, replySize - offset));
+}
+
+static void gd_spi_illegal_request(int asc)
+{
+	GDStatus.CHECK = 1;
+	sns_key = 5;	// Illegal request
+	sns_asc = asc;
+	sns_ascq = 0;
+	gd_set_state(gds_procpacketdone);
+}
+
 static void gd_spi_pio_read_end(u32 len, gd_states next_state)
 {
 	verify(len < 0xFFFF);		// TODO see above
 	pio_buff.resetSize(len);
 	pio_buff.next_state = next_state;
 
-	if (len == 0)
+	if (pio_buff.getSize() == 0)
 		gd_set_state(next_state);
 	else
 		gd_set_state(gds_pio_get_data);
@@ -815,7 +836,7 @@ static void gd_process_spi_cmd()
 		GD_HardwareInfo._res2[1] = 0;
 		GD_HardwareInfo.read_flags &= 0x39;
 		printf_spicmd("SPI_REQ_MODE cd-rom speed %d flags %x retry %x", GD_HardwareInfo.speed, GD_HardwareInfo.read_flags, GD_HardwareInfo.read_retry);
-		gd_spi_pio_end((u8*)&GD_HardwareInfo + packet_cmd.data_8[2], packet_cmd.data_8[4]);
+		gd_spi_pio_reply(&GD_HardwareInfo, sizeof(GD_HardwareInfo), packet_cmd.data_8[2], packet_cmd.data_8[4]);
 		break;
 
 		/////////////////////////////////////////////////
@@ -904,10 +925,8 @@ static void gd_process_spi_cmd()
 	case SPI_SET_MODE:
 		{
 			printf_spicmd("SPI_SET_MODE");
-			u32 Offset = packet_cmd.data_8[2];
-			u32 Count = std::min((u32)packet_cmd.data_8[4], 10 - Offset);	// limit to writable area
-			set_mode_offset=Offset;
-			gd_spi_pio_read_end(Count,gds_process_set_mode);
+			set_mode_offset = packet_cmd.data_8[2];
+			gd_spi_pio_read_end(packet_cmd.data_8[4], gds_process_set_mode);
 		}
 
 		break;
@@ -943,9 +962,7 @@ static void gd_process_spi_cmd()
 			//9 0   0   0   0   0   0   0   0
 			stat[9] = 0;
 
-			
-			verify(packet_cmd.data_8[2] + packet_cmd.data_8[4] < 11);
-			gd_spi_pio_end(&stat[packet_cmd.data_8[2]], packet_cmd.data_8[4]);
+			gd_spi_pio_reply(stat, sizeof(stat), packet_cmd.data_8[2], packet_cmd.data_8[4]);
 		}
 		break;
 
@@ -961,7 +978,7 @@ static void gd_process_spi_cmd()
 			resp[8]=sns_asc;//Additional Sense Code
 			resp[9]=sns_ascq;//Additional Sense Code Qualifier
 
-			gd_spi_pio_end(resp,packet_cmd.data_8[4]);
+			gd_spi_pio_reply(resp, sizeof(resp), 0, packet_cmd.data_8[4]);
 			sns_key = 0;
 			sns_asc = 0;
 			sns_ascq = 0;
@@ -976,7 +993,7 @@ static void gd_process_spi_cmd()
 			u8 ses_inf[6];
 			libGDR_GetSessionInfo(ses_inf,packet_cmd.data_8[2]);
 			ses_inf[0]=SecNumber.Status;
-			gd_spi_pio_end((u8*)&ses_inf[0],packet_cmd.data_8[4]);
+			gd_spi_pio_reply(ses_inf, sizeof(ses_inf), 0, packet_cmd.data_8[4]);
 		}
 		break;
 
@@ -1019,8 +1036,11 @@ static void gd_process_spi_cmd()
 						cddaTransition(GD_PLAY);
 				}
 			}
-			else {
-				die("SPI_CD_PLAY: unknown parameter");
+			else
+			{
+				INFO_LOG(GDROM, "SPI_CD_PLAY: unknown parameter type %d", param_type);
+				gd_spi_illegal_request(0x24);	// Invalid field in command packet
+				break;
 			}
 
 			DEBUG_LOG(GDROM, "CDDA StartAddr=%d EndAddr=%d repeats=%d status=%d CurrAddr=%d",cdda.StartAddr.FAD,
@@ -1056,8 +1076,11 @@ static void gd_process_spi_cmd()
 				cdda.status = cdda_t::Paused;
 				cddaCancelTransition();
 			}
-			else {
-				die("SPI_CD_SEEK  : not known parameter..");
+			else
+			{
+				INFO_LOG(GDROM, "SPI_CD_SEEK: unknown parameter type %d", param_type);
+				gd_spi_illegal_request(0x24);	// Invalid field in command packet
+				break;
 			}
 
 			DEBUG_LOG(GDROM, "CDDA StartAddr=%d EndAddr=%d repeats=%d status=%d CurrAddr=%d",cdda.StartAddr.FAD,
@@ -1088,11 +1111,7 @@ static void gd_process_spi_cmd()
 
 	default:
 		INFO_LOG(GDROM, "GDROM: Unhandled Sega SPI frame: %X", packet_cmd.data_8[0]);
-		GDStatus.CHECK = 1;
-		sns_key = 5;	// Illegal request
-		sns_asc = 0x20;	// Unsupported command was received
-		sns_ascq = 0;
-		gd_set_state(gds_procpacketdone);
+		gd_spi_illegal_request(0x20);	// Unsupported command was received
 		break;
 	}
 }
