@@ -163,6 +163,36 @@ static void AicaInternalDMA()
 template<typename T>
 void writeTimerAndIntReg(u32 reg, T data)
 {
+	if constexpr (sizeof(T) == 1)
+	{
+		// Byte accesses have the same side effects as 16-bit ones
+		const u32 reg16 = reg & ~1;
+		const u32 shift = (reg & 1) * 8;
+		const u16 data16 = data << shift;
+		switch (reg16)
+		{
+		case SCIEB_addr:
+		case MCIEB_addr:
+		case TIMER_A:
+		case TIMER_B:
+		case TIMER_C:
+			{
+				// keep the other byte
+				const u16 cur = *(u16 *)&aica_reg[reg16];
+				writeTimerAndIntReg<u16>(reg16, (cur & ~(0xff << shift)) | data16);
+			}
+			return;
+		case SCIPD_addr:
+		case SCIRE_addr:
+		case MCIPD_addr:
+		case MCIRE_addr:
+			// only the bits that are set matter
+			writeTimerAndIntReg<u16>(reg16, data16);
+			return;
+		default:
+			break;
+		}
+	}
 	switch (reg)
 	{
 	case SCIEB_addr:
