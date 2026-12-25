@@ -536,6 +536,61 @@ TEST_F(AicaArmTest, Operand2RegShiftTest)
 	ASSERT_NZCV_EQ(0);
 }
 
+TEST_F(AicaArmTest, ShiftByRegAmountTest)
+{
+	struct {
+		u32 op;			// movs r0, r1, <shift> r2
+		u32 r1;
+		u32 r2;
+		u32 result;
+		u32 carry;		// 2: unchanged
+	} tests[] = {
+		// LSL
+		{ 0xe1b00211, 0x80000001, 0, 0x80000001, 2 },
+		{ 0xe1b00211, 0x80000001, 1, 2, 1 },
+		{ 0xe1b00211, 0x80000001, 32, 0, 1 },
+		{ 0xe1b00211, 0xffffffff, 33, 0, 0 },
+		{ 0xe1b00211, 0xffffffff, 255, 0, 0 },
+		{ 0xe1b00211, 0x80000001, 0x100, 0x80000001, 2 },
+		{ 0xe1b00211, 0x80000001, 0x101, 2, 1 },
+		// LSR
+		{ 0xe1b00231, 0x80000001, 0, 0x80000001, 2 },
+		{ 0xe1b00231, 0x80000001, 1, 0x40000000, 1 },
+		{ 0xe1b00231, 0x80000001, 32, 0, 1 },
+		{ 0xe1b00231, 0xffffffff, 33, 0, 0 },
+		{ 0xe1b00231, 0x80000001, 0x100, 0x80000001, 2 },
+		// ASR
+		{ 0xe1b00251, 0x80000001, 0, 0x80000001, 2 },
+		{ 0xe1b00251, 0x80000001, 1, 0xc0000000, 1 },
+		{ 0xe1b00251, 0x80000001, 32, 0xffffffff, 1 },
+		{ 0xe1b00251, 0x80000001, 200, 0xffffffff, 1 },
+		{ 0xe1b00251, 0x7fffffff, 200, 0, 0 },
+		{ 0xe1b00251, 0x80000001, 0x100, 0x80000001, 2 },
+		// ROR
+		{ 0xe1b00271, 0x80000001, 0, 0x80000001, 2 },
+		{ 0xe1b00271, 0x80000001, 1, 0xc0000000, 1 },
+		{ 0xe1b00271, 0x80000002, 1, 0x40000001, 0 },
+		{ 0xe1b00271, 0x80000001, 32, 0x80000001, 1 },
+		{ 0xe1b00271, 0x80000001, 0x100, 0x80000001, 2 },
+	};
+	for (const auto& test : tests)
+	{
+		PrepareOp(test.op);
+		for (u32 oldCarry = 0; oldCarry < 2; oldCarry++)
+		{
+			ResetNZCV();
+			arm_Reg[RN_PSR_FLAGS].I |= oldCarry * C_FLAG;
+			arm_Reg[0].I = 0;
+			arm_Reg[1].I = test.r1;
+			arm_Reg[2].I = test.r2;
+			RunOp();
+			ASSERT_EQ(arm_Reg[0].I, test.result) << std::hex << test.op << " by " << test.r2;
+			const u32 carry = test.carry == 2 ? oldCarry : test.carry;
+			ASSERT_EQ(!!(arm_Reg[RN_PSR_FLAGS].I & C_FLAG), carry) << std::hex << test.op << " by " << test.r2;
+		}
+	}
+}
+
 TEST_F(AicaArmTest, CarryTest)
 {
 	PrepareOp(0xe1910022); // orrs r0, r1, r2, LSR #32

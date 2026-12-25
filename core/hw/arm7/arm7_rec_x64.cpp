@@ -216,36 +216,71 @@ class Arm7Compiler : public Xbyak::CodeGenerator
 			}
 			else
 			{
-				// shift by register
+				// shift by register: only the low byte is used
+				// The operand is shifted in 64 bits so that the last bit shifted out can be recovered.
 				const Xbyak::Reg32 shift_reg = regalloc->map(arg.shift_reg.armreg);
-				switch (arg.shift_type)
+				const Xbyak::Reg64 r64 = r.cvt64();
+				mov(ecx, shift_reg);
+				movzx(ecx, cl);
+				if (arg.shift_type == ArmOp::ROR)
 				{
-				case ArmOp::LSL:
-				case ArmOp::LSR:
-					mov(ecx, shift_reg);
-					mov(eax, 0);
-					if (arg.shift_type == ArmOp::LSL)
-						shl(r, cl);
-					else
-						shr(r, cl);
-					cmp(shift_reg, 32);
-					cmovnb(r, eax);		// LSL and LSR by 32 or more gives 0
-					break;
-				case ArmOp::ASR:
-					mov(ecx, shift_reg);
-					mov(eax, r);
-					sar(eax, 31);
-					sar(r, cl);
-					cmp(shift_reg, 32);
-					cmovnb(r, eax);		// ASR by 32 or more gives 0 or -1 depending on operand sign
-					break;
-				case ArmOp::ROR:
-					mov(ecx, shift_reg);
 					ror(r, cl);
-					break;
-				default:
-					die("Invalid shift");
-					break;
+					if (logical_op_set_flags)
+					{
+						mov(r10d, r);				// r10d = r[31]
+						shr(r10d, 31);
+					}
+				}
+				else
+				{
+					// more than 32 has the same effect as 33
+					mov(eax, 33);
+					cmp(ecx, eax);
+					cmova(ecx, eax);
+					switch (arg.shift_type)
+					{
+					case ArmOp::LSL:
+						mov(r, r);					// clear bits 63-32
+						shl(r64, cl);
+						if (logical_op_set_flags)
+						{
+							mov(r10, r64);
+							shr(r10, 32);			// r10 = last bit out
+							and_(r10d, 1);
+						}
+						break;
+					case ArmOp::LSR:
+					case ArmOp::ASR:
+						if (arg.shift_type == ArmOp::LSR)
+							mov(r, r);				// clear bits 63-32
+						else
+							movsxd(r64, r);
+						add(r64, r64);
+						if (arg.shift_type == ArmOp::LSR)
+							shr(r64, cl);
+						else
+							sar(r64, cl);
+						if (logical_op_set_flags)
+						{
+							mov(r10d, r);			// r10d = last bit out
+							and_(r10d, 1);
+						}
+						shr(r64, 1);
+						break;
+					default:
+						die("Invalid shift");
+						break;
+					}
+				}
+				if (logical_op_set_flags)
+				{
+					// The carry flag is unchanged if the shift amount is 0
+					set_carry_bit = true;
+					mov(eax, dword[rip + &arm_Reg[RN_PSR_FLAGS].I]);
+					shr(eax, 29);
+					and_(eax, 1);
+					test(ecx, ecx);
+					cmovz(r10d, eax);
 				}
 			}
 		}
