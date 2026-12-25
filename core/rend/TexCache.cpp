@@ -538,6 +538,8 @@ bool BaseTextureCacheData::Update()
 	dirty = 0;
 	gpuPalette = false;
 	tex_type = tex->type;
+	const u64 lastUpscaledHash = upscaled_hash;
+	upscaled_hash = 0;
 
 	const u8 *vqCodebook = nullptr;
 	u32 paletteIndex = 0;
@@ -730,12 +732,26 @@ bool BaseTextureCacheData::Update()
 				// xBRZ only supports scale factors 2 to 6. Out of range, scale() returns
 				// without writing the destination buffer.
 				const int factor = std::clamp((int)config::TextureUpscale, 2, 6);
-				PixelBuffer<u32> tmp_buf;
-				tmp_buf.init(width * factor, height * factor);
-
 				if (tcw.PixelFmt == Pixel1555 || tcw.PixelFmt == Pixel4444)
 					// Alpha channel formats. Palettes with alpha are already handled
 					has_alpha = true;
+
+				if (!custom_texture.enabled() && !config::DumpTextures)
+				{
+					// Some games rewrite large textures all the time, often with the same picture.
+					// The decoded pixels are compared, not the vram, which may be written to meanwhile.
+					const u64 seed = factor | (has_alpha << 3) | (IsMipmapped() << 4);
+					upscaled_hash = XXH3_64bits_withSeed(pb32.data(), (size_t)width * height * sizeof(u32), seed);
+					if (upscaled_hash == lastUpscaledHash && upscaled_hash != 0)
+					{
+						protectVRam();
+						size = originalSize;
+						return true;
+					}
+				}
+				PixelBuffer<u32> tmp_buf;
+				tmp_buf.init(width * factor, height * factor);
+
 				UpscalexBRZ(factor, pb32.data(), tmp_buf.data(), width, height, has_alpha);
 				pb32.steal_data(tmp_buf);
 				upscaled_w *= factor;

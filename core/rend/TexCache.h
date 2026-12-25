@@ -74,6 +74,7 @@ public:
 		texture_hash = other.texture_hash;
 		old_vqtexture_hash = other.old_vqtexture_hash;
 		old_texture_hash = other.old_texture_hash;
+		upscaled_hash = other.upscaled_hash;
 		std::swap(customPayload, other.customPayload);
 		std::swap(gpuPreloadedTexture, other.gpuPreloadedTexture);
 		customRequestId = other.customRequestId;
@@ -111,6 +112,7 @@ public:
 	u32 texture_hash;			// xxhash of texture data, used for custom textures
 	u32 old_vqtexture_hash;		// legacy hash for vq textures
 	u32 old_texture_hash;		// legacy hash
+	u64 upscaled_hash = 0;		// hash of the picture whose upscaled version is on the GPU, or 0
 	PreparedCustomTexture::Ptr customPayload;
 	GpuPreloadedTexture::Ptr gpuPreloadedTexture;
 	CustomTextureRequestId customRequestId;

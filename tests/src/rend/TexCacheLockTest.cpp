@@ -22,6 +22,7 @@
 #include "hw/mem/addrspace.h"
 #include "hw/pvr/pvr_mem.h"
 #include "oslib/oslib.h"
+#include "cfg/option.h"
 #include "rend/TexCache.h"
 #include <memory>
 #include <random>
@@ -129,4 +130,100 @@ TEST_F(TexCacheLockTest, RandomWrites)
 	}
 	for (auto& t : textures)
 		t->unprotectVRam();
+}
+
+// A rewritten texture is only upscaled again if its picture has changed
+class TexUpscaleTest : public TexCacheLockTest
+{
+protected:
+	struct TestTexture : BaseTextureCacheData
+	{
+		TestTexture(TSP tsp, TCW tcw) : BaseTextureCacheData(tsp, tcw, 0) {}
+		std::string GetId() override { return "test"; }
+		void UploadToGPU(int w, int h, const u8 *data, bool, bool) override {
+			uploads++;
+			uploaded.assign((const u32 *)data, (const u32 *)data + (tex_type == TextureType::_8888 ? w * h : 0));
+		}
+		int uploads = 0;
+		std::vector<u32> uploaded;
+	};
+
+	void SetUp() override {
+		TexCacheLockTest::SetUp();
+		config::TextureUpscale.override(2);
+		config::MaxFilteredTextureSize.override(256);
+	}
+	void TearDown() override {
+		config::TextureUpscale.reset();
+		config::MaxFilteredTextureSize.reset();
+		TexCacheLockTest::TearDown();
+	}
+
+	static TCW makeTcw(u32 fmt)
+	{
+		TCW tcw{};
+		tcw.PixelFmt = fmt;
+		tcw.TexAddr = 0x100000 >> 3;
+		return tcw;
+	}
+	static void fill(u8 seed) {
+		for (u32 i = 0; i < 64 * 64 * 2; i++)
+			vram[0x100000 + i] = (u8)(i * 7 + seed);
+	}
+	// what a new texture would show
+	static std::vector<u32> freshPicture(TSP tsp, TCW tcw)
+	{
+		TestTexture t(tsp, tcw);
+		EXPECT_TRUE(t.Update());
+		std::vector<u32> pixels = t.uploaded;
+		t.unprotectVRam();
+		return pixels;
+	}
+};
+
+TEST_F(TexUpscaleTest, SkipUnchanged)
+{
+	if (!addrspace::virtmemEnabled())
+		GTEST_SKIP();
+	TSP tsp{};
+	tsp.TexU = tsp.TexV = 3;	// 64x64
+	const TCW tcw = makeTcw(Pixel1555);
+	fill(1);
+	TestTexture t(tsp, tcw);
+	ASSERT_TRUE(t.Update());
+	ASSERT_EQ(1, t.uploads);
+	ASSERT_EQ(128u * 128u, t.uploaded.size());
+	// same picture
+	t.invalidate();
+	ASSERT_TRUE(t.Update());
+	ASSERT_EQ(1, t.uploads);
+	ASSERT_EQ(0u, t.dirty);
+	ASSERT_NE(nullptr, t.lock_block);	// still watched
+	ASSERT_EQ(TextureType::_8888, t.tex_type);
+	// one pixel changes, then changes back
+	const u8 old = vram[0x100000 + 1234];
+	for (int i = 0; i < 2; i++)
+	{
+		t.invalidate();
+		vram[0x100000 + 1234] = i == 0 ? old ^ 0xff : old;
+		ASSERT_TRUE(t.Update());
+		ASSERT_EQ(2 + i, t.uploads);
+		ASSERT_EQ(freshPicture(tsp, tcw), t.uploaded);
+	}
+	// another scale
+	config::TextureUpscale.override(3);
+	t.invalidate();
+	ASSERT_TRUE(t.Update());
+	ASSERT_EQ(4, t.uploads);
+	ASSERT_EQ(192u * 192u, t.uploaded.size());
+	// not upscaled, then upscaled again
+	config::TextureUpscale.override(1);
+	t.invalidate();
+	ASSERT_TRUE(t.Update());
+	ASSERT_EQ(5, t.uploads);
+	config::TextureUpscale.override(3);
+	t.invalidate();
+	ASSERT_TRUE(t.Update());
+	ASSERT_EQ(6, t.uploads);
+	t.unprotectVRam();
 }
