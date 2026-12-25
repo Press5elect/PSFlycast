@@ -57,11 +57,11 @@ TEST_F(TimerTest, precision)
 	 // underflow flag
 	ASSERT_EQ(0x0100, tmu.read<u16>(TMU_TCR0_addr));
 	// counter reloaded with TCOR
-	ASSERT_EQ(999, tmu.read<u32>(TMU_TCNT0_addr));
+	ASSERT_EQ(1000, tmu.read<u32>(TMU_TCNT0_addr));
 
 	Sh4cntx.cycle_counter -= 1 << 4;
 	// current cycle counter taken into account for increased precision
-	ASSERT_EQ(998, tmu.read<u32>(TMU_TCNT0_addr));
+	ASSERT_EQ(999, tmu.read<u32>(TMU_TCNT0_addr));
 }
 
 TEST_F(TimerTest, smallTCOR)
@@ -81,7 +81,7 @@ TEST_F(TimerTest, smallTCOR)
 	tick(1 << 4);
 	 // underflow flag
 	ASSERT_EQ(0x0100, tmu.read<u16>(TMU_TCR0_addr));
-	ASSERT_EQ(1, tmu.read<u32>(TMU_TCNT0_addr));
+	ASSERT_EQ(2, tmu.read<u32>(TMU_TCNT0_addr));
 }
 
 TEST_F(TimerTest, underflow)
@@ -99,7 +99,7 @@ TEST_F(TimerTest, underflow)
 	// this shouldn't affect the timer
 	tmu.write<u8>(TMU_TSTR_addr, tmu.read<u8>(TMU_TSTR_addr));
 	// now read to reload the timer
-	ASSERT_EQ(99, tmu.read<u32>(TMU_TCNT0_addr));
+	ASSERT_EQ(100, tmu.read<u32>(TMU_TCNT0_addr));
 	// underflow set
 	ASSERT_EQ(0x100, tmu.read<u16>(TMU_TCR0_addr));
 }

@@ -56,7 +56,8 @@ static u32 reloadCounter(int ch, s64 curValue)
 	// schedule next trigger by writing the TCNT register
 	u32 tcor = TMU_TCOR(ch);
 	// Don't miss an underflow if tcor is less than -curValue
-	curValue = std::max<s64>((s64)tcor + curValue, 0);
+	// The counter underflows past 0: a period is TCOR + 1 ticks and -1 becomes TCOR
+	curValue = std::max<s64>((s64)tcor + 1 + curValue, 0);
 	write_TMU_TCNTch(ch, curValue);
 	return curValue;
 }
