@@ -13,6 +13,7 @@ Builds 94 to 101 (v1.3.5 to v1.3.9) have not been run on a console. What each ne
 | 95, v1.3.6 | the elevation helper's counted root references (protocol 2); the boot log ring; finding servers |
 | 96, v1.3.7 | 4 MiB network buffers (a share's speed); driver patches 0003 and 0004; payload SDK `e105cf6` |
 | 97, v1.3.8 | the log settings; fewer writes (library file, pipeline cache, states, configs) |
+| 132 | Windows CE games at 200 and at 400 MHz: the speed, and that they do not stop (the memory timing is Flycast's again; blocks found through the MMU's page table; a 32 MB code cache, which `ps5_exec_allocate` has to find near the title); blocks linked without the main loop; code compiled per floating-point mode; Flycast of 22 December; the driver at `3b4757e8c1e9`; the payload SDK at `88d6e41`; a guest's share with libsmb2's `SMB2_SEC_NONE`; a game video with FFmpeg 9.1 |
 | 131 | v1.4.5: build 130's code, the version and its notes |
 | 130 | Action Replay / GameShark codes typed in: normalCode (cheat_rows), a list per game in data/cheats/<id>.codes made into a .cht by addGameSharkCheat and appended after any load (CheatManager::appendCheatFile, USE_PS5); listed in details |
 | 129 | the front end's names, hints and rows made one (Game options, Details, the Cheats pages); details' Game options with the controller's options, descriptions, L2/R2 and Cross twice for all back; fit() in one pass (Crux2); texture DMA pages released before the copy (Deadcast 9cda9c4) |
@@ -220,6 +221,10 @@ Move Management does not receive it yet (its PROTOCOL.md).
   squared into the menus' layer, so their translucent edges are a little light in HDR.
 - **Data on a USB drive** (OGBox's measured slowdown of a title's writes to internal storage after
   a few GB): only logs can go there yet.
+
+- **A Windows CE game stops drawing** when a new game is started for the second time from the pause
+  menu: v1.4.5's code does it too, and the interpreter; it depends on the timing (seen on a PC). The
+  cause is not found.
 
 ## Decisions on record
 
