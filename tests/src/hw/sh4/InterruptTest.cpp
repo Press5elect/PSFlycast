@@ -71,3 +71,22 @@ TEST_F(InterruptTest, RteDelaySlotUsesTheRestoredBank)
 	ASSERT_EQ(0x55u, Sh4cntx.r[0]);
 	ASSERT_EQ(1u, Sh4cntx.r_bank[0]);
 }
+
+#if HOST_CPU == CPU_X64
+TEST_F(InterruptTest, DenormalOperandsAreZero)
+{
+	volatile float denormal, scale = 1e30f;
+	u32 bits = 0x00400000;
+	memcpy((void *)&denormal, &bits, 4);
+	Sh4cntx.fpscr.full = 0x00040001;
+	Sh4Context::UpdateFPSCR(&Sh4cntx);
+	float flushed = denormal * scale;
+	Sh4cntx.fpscr.full = 0x00000001;
+	Sh4Context::UpdateFPSCR(&Sh4cntx);
+	float kept = denormal * scale;
+	Sh4cntx.fpscr.full = 0x00040001;
+	Sh4Context::UpdateFPSCR(&Sh4cntx);
+	ASSERT_EQ(0.f, flushed);
+	ASSERT_NE(0.f, kept);
+}
+#endif
