@@ -1,7 +1,9 @@
 #include "gtest/gtest.h"
 #include "types.h"
 #include "emulator.h"
+#include "hw/holly/sb.h"
 #include "hw/mem/addrspace.h"
+#include "hw/sh4/modules/dmac.h"
 #include "hw/sh4/modules/modules.h"
 #include "hw/sh4/sh4_if.h"
 #include "hw/sh4/sh4_interrupts.h"
@@ -63,4 +65,26 @@ TEST_F(DmacTest, TECannotBeSet)
 	dmac.write<u32>(DMAC_CHCR1_addr, 6);
 	ASSERT_EQ(0u, dmac.read<u32>(DMAC_CHCR1_addr) & 2);
 	ASSERT_EQ(0u, Sh4cntx.interrupt_pend);
+}
+
+TEST_F(DmacTest, Ch2AddressesAfterATextureTransfer)
+{
+	SB_LMMODE0 = 0;
+	dmac.write<u32>(DMAC_DMAOR_addr, 0x8201);
+	dmac.write<u32>(DMAC_SAR2_addr, 0x8c001000);
+	SB_C2DSTAT = 0x11002000;
+	for (int i = 0; i < 2; i++)
+	{
+		addrspace::write32(0x8c001000 + i * 64, 0x1234 + i);
+		addrspace::write32(0xa4002000 + i * 64, 0);
+	}
+	// The second transfer goes on from the first one
+	for (int i = 0; i < 2; i++)
+	{
+		SB_C2DLEN = 64;
+		DMAC_Ch2St();
+		ASSERT_EQ(0x11002040u + i * 64, SB_C2DSTAT);
+		ASSERT_EQ(0x8c001040u + i * 64, dmac.read<u32>(DMAC_SAR2_addr));
+		ASSERT_EQ(0x1234u + i, addrspace::read32(0xa4002000 + i * 64));
+	}
 }

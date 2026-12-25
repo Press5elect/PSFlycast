@@ -21,6 +21,7 @@ void DMAC_Ch2St()
 {
 	u32 dmaor = DMAC_DMAOR.full;
 
+	const u32 dmaLen = SB_C2DLEN;
 	u32 src = DMAC_SAR(2) & 0x1fffffe0;
 	u32 dst = SB_C2DSTAT & 0x01ffffe0;
 	u32 len = SB_C2DLEN;
@@ -100,13 +101,15 @@ void DMAC_Ch2St()
 				dst += 4;
 			}
 		}
-		SB_C2DSTAT = dst;
+		// Next address, still in the same area
+		SB_C2DSTAT = (SB_C2DSTAT & ~0x00ffffff) | (dst & 0x00ffffff);
 	}
 
 	// Setup some of the regs so it thinks we've finished DMA
 
 	DMAC_CHCR(2).TE = 1;
 	DMAC_DMATCR(2) = 0;
+	DMAC_SAR(2) += dmaLen;
 
 	SB_C2DST = 0;
 	SB_C2DLEN = 0;
