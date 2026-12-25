@@ -35,6 +35,7 @@ target_sources(${PROJECT_NAME} PRIVATE
         src/hw/gdrom/GdromCommandTest.cpp
         src/hw/aica/AicaRegisterTest.cpp
         src/hw/aica/DspTest.cpp
+        src/hw/pvr/YuvConverterTest.cpp
         src/hw/sh4/InterruptTest.cpp
         src/hw/sh4/StoreQueueTest.cpp
         src/hw/sh4/modules/DmacTest.cpp

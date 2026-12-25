@@ -112,12 +112,45 @@ static void YUV_Block384(const u8 *in, u8 *out)
 	YUV_Block8x8(inuv+36,iny+192,p_out+lineTexels*8*2+8*2); //(8,8)
 }
 
+// 4:2:2: the upper and lower halves of the macroblock follow each other, each with
+// 8x8 U, 8x8 V and two 8x8 Y blocks
+static void YUV_Block512(const u8 *in, u8 *out)
+{
+	const u32 lineBytes = YUV_lineTexels() * 2;
+
+	for (int half = 0; half < 2; half++)
+	{
+		const u8 *u = in;
+		const u8 *v = in + 64;
+		const u8 *y = in + 128;
+		for (int line = 0; line < 8; line++)
+		{
+			for (int x = 0; x < 8; x++)
+			{
+				const u8 *y2 = &y[(x & 4) * 16 + (x & 3) * 2];
+				out[x * 4 + 0] = u[x];
+				out[x * 4 + 1] = y2[0];
+				out[x * 4 + 2] = v[x];
+				out[x * 4 + 3] = y2[1];
+			}
+			u += 8;
+			v += 8;
+			y += 8;
+			out += lineBytes;
+		}
+		in += 256;
+	}
+}
+
 static void YUV_ConvertMacroBlock(const u8 *datap)
 {
 	//do shit
 	TA_YUV_TEX_CNT++;
 
-	YUV_Block384(datap, &vram[YUV_dest]);
+	if (TA_YUV_TEX_CTRL.yuv_form == 0)
+		YUV_Block384(datap, &vram[YUV_dest]);
+	else
+		YUV_Block512(datap, &vram[YUV_dest]);
 
 	if (TA_YUV_TEX_CTRL.yuv_tex == 1)
 	{
@@ -158,12 +191,6 @@ static void YUV_data(const SQBuffer *data, u32 count)
 		YUV_start();
 
 	u32 block_size = TA_YUV_TEX_CTRL.yuv_form == 0 ? 384 : 512;
-	if (block_size != 384)
-	{
-		// no support for 512
-		WARN_LOG(PVR, "YUV_data: block size 512 not supported");
-		return;
-	}
 	block_size /= sizeof(SQBuffer);
 
 	while (count != 0)
