@@ -847,11 +847,29 @@ private:
 	// The table entry is that of the current block at this address, or ngen_FailedToFindBlock.
 	void genNextBlockJump(u32 addr = NullAddress)
 	{
-		if (mmu::enabled())
+		if (mmu::enabled() && !settings.content.windowsCE)
 			return;
 		Xbyak::Label endOfSlice;
 		cmp(dword[rax + ((u8 *)&sh4ctx.cycle_counter - (u8 *)&sh4ctx.pc)], 0);
 		jle(endOfSlice);
+		if (mmu::enabled())
+		{
+			// Windows CE: get the physical address from the page table.
+			// The main loop does it if the page isn't there, and for odd addresses (system calls)
+			if (addr != NullAddress)
+				mov(edx, addr);
+			test(edx, 1);
+			jne(endOfSlice);
+			mov(ecx, edx);
+			shr(ecx, 12);
+			mov(rax, (uintptr_t)mmu::addressLUT);
+			mov(ecx, dword[rax + rcx * 4]);
+			test(ecx, ecx);
+			je(endOfSlice);
+			and_(edx, 0xFFF);
+			or_(edx, ecx);
+			addr = NullAddress;
+		}
 		add(rsp, STACK_ALIGN);
 		if (addr != NullAddress)
 		{

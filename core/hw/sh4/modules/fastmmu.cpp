@@ -124,6 +124,11 @@ void WinCEMMU::UTLBSync(u32 entry)
 	lru_address = tlb_entry.Address.VPN << 10;
 
 	cache_entry(tlb_entry);
+#ifdef FAST_MMU
+	// These pages may have been mapped elsewhere
+	if ((lru_address >> 31) == 0)
+		memset(&addressLUT[lru_address >> 12], 0, ((~lru_mask >> 12) + 1) * sizeof(u32));
+#endif
 
 	MMU::UTLBSync(entry);
 }

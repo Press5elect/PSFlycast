@@ -19,9 +19,11 @@
 #include "gtest/gtest.h"
 #include "types.h"
 #include "emulator.h"
+#include "hw/sh4/dyna/blockmanager.h"
 #include "hw/sh4/modules/mmu.h"
 #include "hw/sh4/sh4_core.h"
 #include "hw/sh4/sh4_mem.h"
+#include "oslib/oslib.h"
 
 class WinCEMmuTest : public ::testing::Test {
 protected:
@@ -155,3 +157,40 @@ TEST_F(WinCEMmuTest, TestErrors)
 	// unaligned address
 	EXPECT_THROW(IReadMem16(0xFF00008B), SH4ThrownException);
 }
+
+#ifdef FAST_MMU
+// The table used by the compiled code must follow the TLB
+TEST_F(WinCEMmuTest, PageTableFollowsTlb)
+{
+	os_InstallFaultHandler();	// the block table is allocated on demand
+	UTLB[0].Address.VPN = 0x02000000 >> 10;
+	UTLB[0].Data.SZ0 = 1;
+	UTLB[0].Data.V = 1;
+	UTLB[0].Data.PPN = 0x0C010000 >> 10;
+	mmu::UTLBSync(0);
+	ASSERT_EQ(0u, mmu::addressLUT[0x02000]);
+	bm_GetCodeByVAddr(0x02000040);
+	ASSERT_EQ(0x0C010000u, mmu::addressLUT[0x02000]);
+	mmu::addressLUT[0x02001] = 0x0C030000;
+
+	UTLB[1] = UTLB[0];
+	UTLB[1].Data.PPN = 0x0C020000 >> 10;
+	mmu::UTLBSync(1);
+	ASSERT_EQ(0u, mmu::addressLUT[0x02000]);
+	ASSERT_EQ(0x0C030000u, mmu::addressLUT[0x02001]);
+	bm_GetCodeByVAddr(0x02000040);
+	ASSERT_EQ(0x0C020000u, mmu::addressLUT[0x02000]);
+
+	// 64 KB page
+	UTLB[2] = UTLB[1];
+	UTLB[2].Data.SZ0 = 0;
+	UTLB[2].Data.SZ1 = 1;
+	mmu::UTLBSync(2);
+	ASSERT_EQ(0u, mmu::addressLUT[0x02000]);
+	ASSERT_EQ(0u, mmu::addressLUT[0x02001]);
+
+	// kernel memory isn't translated
+	ASSERT_EQ(0x8C010000u, mmu::addressLUT[0x8C010]);
+	os_UninstallFaultHandler();
+}
+#endif

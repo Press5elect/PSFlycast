@@ -154,6 +154,11 @@ DynarecCodeEntryPtr DYNACALL bm_GetCodeByVAddr(u32 addr)
 		mmu::doException(addr, rv, MMU_TT_IREAD);
 		mmu::translateInstruction(Sh4cntx.pc, paddr);
 	}
+#ifdef FAST_MMU
+	else if (settings.content.windowsCE && (addr >> 31) == 0 && IsOnRam(paddr))
+		// The compiled code gets the next blocks of this page itself
+		mmu::addressLUT[addr >> 12] = paddr & ~0xfff;
+#endif
 
 	return bm_GetCode(paddr);
 }
