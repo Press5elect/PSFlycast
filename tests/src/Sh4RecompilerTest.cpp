@@ -257,4 +257,69 @@ TEST_F(Sh4RecompilerTest, fpuModes)
 	}
 }
 
+// With the console's memory mapped: accesses that aren't to plain memory fault and are replaced
+class Sh4RecompilerMemoryTest : public Sh4RecompilerTest
+{
+protected:
+	void SetUp() override
+	{
+		if (!addrspace::reserve())
+			die("addrspace::reserve failed");
+		Sh4RecompilerTest::SetUp();
+	}
+};
+
+TEST_F(Sh4RecompilerMemoryTest, accesses)
+{
+	if (!addrspace::virtmemEnabled())
+		GTEST_SKIP();
+	// main ram (cached, uncached, mirror), video ram (64 and 32 bits), sound ram, store queue, timer constant
+	const u32 addresses[] { 0x8c100040, 0xac100040, 0x0d100040, 0xa4000040, 0xa5000040, 0xa0800040, 0xe0000008, 0xffd80008 };
+	for (u32 address : addresses)
+		for (u32 value : { 0x12345678u, 0x89abcdefu })
+		{
+			const std::array<u32, 16> regs { 0, 1, 2, 3, value, address, 6, 7, 8, 9, 10, 11, 12, 13, 14, 0x8c0fff00 };
+			// mov.l r4,@r5; mov.l @r5,r1; add r1,r2; mov.l r4,@r5; mov.l @r5,r3
+			compare({ 0x2542, 0x6152, 0x321C, 0x2542, 0x6352 }, regs);
+			if (address == 0xffd80008)
+				// 32-bit register
+				continue;
+			compare({ 0x2541, 0x6151, 0x321C, 0x6352 }, regs);	// mov.w
+			if ((address & 0x1c000000) != 0x04000000)
+				compare({ 0x2540, 0x6150, 0x321C, 0x6352 }, regs);	// mov.b (not to video ram)
+		}
+}
+
+TEST_F(Sh4RecompilerMemoryTest, accesses64)
+{
+	if (!addrspace::virtmemEnabled())
+		GTEST_SKIP();
+	sz = true;
+	const Program program { 0xF50A, 0xF258 };	// fmov.d dr0,@r5; fmov.d @r5,dr2
+	for (u32 address : { 0x8c100040u, 0xa4000040u, 0xa5000040u, 0xa0800040u })
+	{
+		std::array<u32, 16> regs {};
+		regs[5] = address;
+		u32 results[2][4];
+		for (int i = 0; i < 2; i++)
+		{
+			addrspace::write32(address, 0);
+			addrspace::write32(address + 4, 0);
+			*(u32 *)&ctx->fr[0] = 0x11223344;
+			*(u32 *)&ctx->fr[1] = 0x55667788;
+			if (i == 0)
+				interpret(program, regs);
+			else
+				recompile(program, regs);
+			results[i][0] = addrspace::read32(address);
+			results[i][1] = addrspace::read32(address + 4);
+			memcpy(&results[i][2], &ctx->fr[2], 8);
+		}
+		EXPECT_EQ(0x11223344u, results[1][0]) << std::hex << address;
+		EXPECT_EQ(0x55667788u, results[1][1]) << std::hex << address;
+		for (int i = 0; i < 4; i++)
+			EXPECT_EQ(results[0][i], results[1][i]) << std::hex << address << " " << i;
+	}
+}
+
 #endif

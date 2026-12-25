@@ -247,7 +247,7 @@ public:
 					genMmuLookup(block, op, 0);
 
 					int size = op.size == 1 ? MemSize::S8 : op.size == 2 ? MemSize::S16 : op.size == 4 ? MemSize::S32 : MemSize::S64;
-					GenCall((void (*)())MemHandlers[optimise ? MemType::Fast : MemType::Slow][size][MemOp::R], mmu::enabled());
+					genMemAccess(size, MemOp::R, optimise);
 
 #if ALLOC_F64 == false
 					if (size == MemSize::S64)
@@ -294,7 +294,7 @@ public:
 						shil_param_to_host_reg(op.rs2, call_regs64[1]);
 
 					int size = op.size == 1 ? MemSize::S8 : op.size == 2 ? MemSize::S16 : op.size == 4 ? MemSize::S32 : MemSize::S64;
-					GenCall((void (*)())MemHandlers[optimise ? MemType::Fast : MemType::Slow][size][MemOp::W], mmu::enabled());
+					genMemAccess(size, MemOp::W, optimise);
 				}
 			}
 			break;
@@ -793,6 +793,56 @@ public:
 		codeBuffer.advance(getSize());
 	}
 
+#ifndef _WIN32
+	// Size of the code before the memory access itself: mov r9, rdi; and edi, 1FFFFFFFh; mov rax, ram_base
+	static constexpr size_t InlineAccessOffset = 3 + 6 + 10;
+
+	// The start of the inline access whose load or store is at pc, or null
+	static u8 *findInlineAccess(u8 *pc, int& size, int& op, u32& length)
+	{
+		static const u8 prologue[] { 0x49, 0x89, 0xF9, 0x81, 0xE7, 0xFF, 0xFF, 0xFF, 0x1F, 0x48, 0xB8 };
+		static_assert(sizeof(prologue) + 8 == InlineAccessOffset);
+		static constexpr struct {
+			u8 length;
+			u8 code[4];
+		} accesses[MemSize::Count][MemOp::Count] {
+			{ { 4, { 0x0F, 0xBE, 0x04, 0x38 } }, { 4, { 0x40, 0x88, 0x34, 0x38 } } },	// movsx eax, byte[rax+rdi]	mov [rax+rdi], sil
+			{ { 4, { 0x0F, 0xBF, 0x04, 0x38 } }, { 4, { 0x66, 0x89, 0x34, 0x38 } } },	// movsx eax, word[rax+rdi]	mov [rax+rdi], si
+			{ { 3, { 0x8B, 0x04, 0x38 } }, { 3, { 0x89, 0x34, 0x38 } } },				// mov eax, [rax+rdi]		mov [rax+rdi], esi
+			{ { 4, { 0x48, 0x8B, 0x04, 0x38 } }, { 4, { 0x48, 0x89, 0x34, 0x38 } } },	// mov rax, [rax+rdi]		mov [rax+rdi], rsi
+		};
+		u8 *start = pc - InlineAccessOffset;
+		if (memcmp(start, prologue, sizeof(prologue)) != 0
+				|| memcmp(start + sizeof(prologue), &addrspace::ram_base, sizeof(addrspace::ram_base)) != 0)
+			return nullptr;
+		for (size = 0; size < MemSize::Count; size++)
+			for (op = 0; op < MemOp::Count; op++)
+				if (memcmp(pc, accesses[size][op].code, accesses[size][op].length) == 0)
+				{
+					length = InlineAccessOffset + accesses[size][op].length;
+					return start;
+				}
+		return nullptr;
+	}
+
+	// Replaces an inline access that faulted with a call to the handler for this address
+	bool rewriteInlineAccess(host_context_t &context, int size, int op, u32 length)
+	{
+		u8 * const start = (u8 *)getCurr();
+		const u32 memAddress = context.r9;
+		if (op == MemOp::W && size >= MemSize::S32 && (memAddress >> 26) == 0x38)
+			call(MemHandlers[MemType::StoreQueue][size][MemOp::W]);
+		else
+			call(MemHandlers[MemType::Slow][size][op]);
+		verify(getCurr() - start == 5);
+		jmp(start + length, T_SHORT);
+		ready();
+		context.pc = (uintptr_t)start;
+		context.rdi = memAddress;
+		return true;
+	}
+#endif
+
 	bool rewriteMemAccess(host_context_t &context)
 	{
 		if (!addrspace::virtmemEnabled())
@@ -842,6 +892,57 @@ public:
 	}
 
 private:
+	// Address in call_regs[0], data to write in call_regs[1], data read in rax
+	void genMemAccess(int size, int op, bool optimise)
+	{
+#ifndef _WIN32
+		if (optimise && addrspace::virtmemEnabled())
+		{
+			// In the block itself. If it faults, it is replaced with a call to a memory handler
+			if (!mmu::enabled())
+				saveXmmRegisters();
+			const u8 *start = getCurr();
+			mov(r9, rdi);
+			and_(edi, 0x1FFFFFFF);
+			db(0x48);	// mov rax, ram_base: always in its long form
+			db(0xB8);
+			dq((uintptr_t)addrspace::ram_base);
+			verify(getCurr() - start == InlineAccessOffset);
+			switch (size)
+			{
+			case MemSize::S8:
+				if (op == MemOp::R)
+					movsx(eax, byte[rax + rdi]);
+				else
+					mov(byte[rax + rdi], sil);
+				break;
+			case MemSize::S16:
+				if (op == MemOp::R)
+					movsx(eax, word[rax + rdi]);
+				else
+					mov(word[rax + rdi], si);
+				break;
+			case MemSize::S32:
+				if (op == MemOp::R)
+					mov(eax, dword[rax + rdi]);
+				else
+					mov(dword[rax + rdi], esi);
+				break;
+			case MemSize::S64:
+				if (op == MemOp::R)
+					mov(rax, qword[rax + rdi]);
+				else
+					mov(qword[rax + rdi], rsi);
+				break;
+			}
+			if (!mmu::enabled())
+				restoreXmmRegisters();
+			return;
+		}
+#endif
+		GenCall((void (*)())MemHandlers[optimise ? MemType::Fast : MemType::Slow][size][op], mmu::enabled());
+	}
+
 	// End of block: go straight to the next one, through the block table, unless the time slice is over.
 	// The address is known or in edx. rax: &sh4ctx.pc, which is already set.
 	// The table entry is that of the current block at this address, or ngen_FailedToFindBlock.
@@ -1473,6 +1574,29 @@ public:
 		if (codeBuffer == nullptr)
 			// init() not called yet
 			return false;
+#ifndef _WIN32
+		u8 * const base = (u8 *)codeBuffer->getBase();
+		u8 * const pc = (u8 *)context.pc;
+		if (pc >= base + BlockCompiler::InlineAccessOffset && pc < base + codeBuffer->getSize())
+		{
+			int size, op;
+			u32 length;
+			u8 *start = BlockCompiler::findInlineAccess(pc, size, op, length);
+			if (start != nullptr)
+			{
+				virtmem::jit_set_exec(start, 16, false);
+				BlockCompiler compiler(*sh4ctx, *codeBuffer, start);
+				bool rc = false;
+				try {
+					rc = compiler.rewriteInlineAccess(context, size, op, length);
+				} catch (const Xbyak::Error& e) {
+					ERROR_LOG(DYNAREC, "Fatal xbyak error: %s", e.what());
+				}
+				virtmem::jit_set_exec(start, 16, true);
+				return rc;
+			}
+		}
+#endif
 		u8 *retAddr = *(u8**)context.rsp - 5;
 		if (retAddr < (u8*)codeBuffer->getBase() || retAddr >= (u8*)codeBuffer->getBase() + codeBuffer->getSize())
 			return false;
