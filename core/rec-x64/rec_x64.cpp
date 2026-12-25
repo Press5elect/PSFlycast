@@ -494,7 +494,7 @@ public:
 		case BET_StaticCall:
 			//next_pc = block->BranchBlock;
 			mov(dword[rax], block->BranchBlock);
-			genNextBlockJump(block->BranchBlock);
+			genNextBlockJump(block, block->BranchBlock);
 			break;
 
 		case BET_Cond_0:
@@ -516,9 +516,9 @@ public:
 
 				jne(branch_not_taken, T_NEAR);
 				mov(dword[rax], block->BranchBlock);
-				genNextBlockJump(block->BranchBlock);
+				genNextBlockJump(block, block->BranchBlock);
 				L(branch_not_taken);
-				genNextBlockJump(block->NextBlock);
+				genNextBlockJump(block, block->NextBlock);
 			}
 			break;
 
@@ -529,7 +529,7 @@ public:
 			mov(rdx, (size_t)&sh4ctx.jdyn);
 			mov(edx, dword[rdx]);
 			mov(dword[rax], edx);
-			genNextBlockJump();
+			genNextBlockJump(block);
 			break;
 
 		case BET_DynamicIntr:
@@ -845,14 +845,17 @@ private:
 	// End of block: go straight to the next one, through the block table, unless the time slice is over.
 	// The address is known or in edx. rax: &sh4ctx.pc, which is already set.
 	// The table entry is that of the current block at this address, or ngen_FailedToFindBlock.
-	void genNextBlockJump(u32 addr = NullAddress)
+	void genNextBlockJump(const RuntimeBlockInfo *block, u32 addr = NullAddress)
 	{
 		if (mmu::enabled() && !settings.content.windowsCE)
 			return;
 		Xbyak::Label endOfSlice;
 		cmp(dword[rax + ((u8 *)&sh4ctx.cycle_counter - (u8 *)&sh4ctx.pc)], 0);
 		jle(endOfSlice);
-		if (mmu::enabled())
+		if (mmu::enabled() && addr != NullAddress && (addr >> 31) == 0 && ((addr ^ block->vaddr) >> 12) == 0)
+			// Same page as this block, whose physical address is known
+			addr = (block->addr & ~0xfff) | (addr & 0xfff);
+		else if (mmu::enabled() && (addr == NullAddress || (addr >> 31) == 0))
 		{
 			// Windows CE: get the physical address from the page table.
 			// The main loop does it if the page isn't there, and for odd addresses (system calls)
