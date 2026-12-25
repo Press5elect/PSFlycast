@@ -225,6 +225,12 @@ public:
 					//SHIFTED = ACC;
 					mov(edx, ACC);
 				}
+				if (op.SHIFT >= 2)
+				{
+					// no saturation: only the low 24 bits are kept
+					shl(edx, 8);
+					sar(edx, 8);
+				}
 				// edx contains SHIFTED
 			}
 
@@ -276,19 +282,40 @@ public:
 					//MEMVAL[(step + 2) & 3] = UNPACK(*(u16 *)&aica_ram[ADDR & ARAM_MASK]);
 					CalculateADDR(ADDR, op, ADRS_REG, MDEC_CT);
 					mov(rcx, (uintptr_t)&aica_ram[0]);
-					movzx(call_arg0, word[rcx + ADDR.cvt64()]);
-					GenCall(UNPACK);
+					if (op.NOFL)
+					{
+						// 16-bit linear sample
+						movsx(eax, word[rcx + ADDR.cvt64()]);
+						shl(eax, 8);
+					}
+					else
+					{
+						movzx(call_arg0, word[rcx + ADDR.cvt64()]);
+						GenCall(UNPACK);
+					}
 					mov(dword[rbx + dsp_operand(&DSP->MEMVAL[(step + 2) & 3])], eax);
 				}
 				if (op.MWT)
 				{
 					// *(u16 *)&aica_ram[ADDR & ARAM_MASK] = PACK(SHIFTED);
-					mov(call_arg0, edx);	// SHIFTED
-					GenCall(PACK);
+					if (op.NOFL)
+					{
+						// *(s16 *)&aica_ram[ADDR & ARAM_MASK] = SHIFTED >> 8;
+						CalculateADDR(ADDR, op, ADRS_REG, MDEC_CT);
+						mov(rcx, (uintptr_t)&aica_ram[0]);
+						mov(eax, edx);
+						sar(eax, 8);
+						mov(word[rcx + ADDR.cvt64()], ax);
+					}
+					else
+					{
+						mov(call_arg0, edx);	// SHIFTED
+						GenCall(PACK);
 
-					CalculateADDR(ADDR, op, ADRS_REG, MDEC_CT);
-					mov(rcx, (uintptr_t)&aica_ram[0]);
-					mov(word[rcx + ADDR.cvt64()], ax);
+						CalculateADDR(ADDR, op, ADRS_REG, MDEC_CT);
+						mov(rcx, (uintptr_t)&aica_ram[0]);
+						mov(word[rcx + ADDR.cvt64()], ax);
+					}
 				}
 				if (op.MRD || op.MWT)
 				{

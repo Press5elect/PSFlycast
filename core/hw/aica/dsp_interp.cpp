@@ -131,6 +131,9 @@ void runStep()
 
 		if (SHIFT < 2)
 			SHIFTED = std::min(std::max(SHIFTED, -0x00800000), 0x007FFFFF);
+		else
+			// no saturation: only the low 24 bits are kept
+			SHIFTED = (s32)((u32)SHIFTED << 8) >> 8;
 
 		// ACCUM
 		ACC = (((s64)X * (s64)Y) >> 12) + B;
@@ -158,8 +161,7 @@ void runStep()
 			{
 				bool TABLE = IPtr[2] & 0x8000;
 
-				//bool NOFL = IPtr[3] & 0x8000;
-				//verify(!NOFL);
+				bool NOFL = IPtr[3] & 0x8000;	// 16-bit linear samples
 				u32 MASA = (IPtr[3] >> 9) & 0x3f;
 				bool ADREB = IPtr[3] & 0x100;
 				bool NXADR = IPtr[3] & 0x80;
@@ -181,17 +183,17 @@ void runStep()
 				ADDR += state.RBP;			// RBP is already a byte address
 				if (MRD)			// memory only allowed on odd. DoA inserts NOPs on even
 				{
-					//if (NOFL)
-					//	MEMVAL[(step + 2) & 3] = (*(s16 *)&aica_ram[ADDR]) << 8;
-					//else
+					if (NOFL)
+						MEMVAL[(step + 2) & 3] = *(s16 *)&aica_ram[ADDR & ARAM_MASK] * 256;
+					else
 						MEMVAL[(step + 2) & 3] = UNPACK(*(u16 *)&aica_ram[ADDR & ARAM_MASK]);
 				}
 				if (MWT)
 				{
 					// FIXME We should wait for the next step to copy stuff to SRAM (same as read)
-					//if (NOFL)
-					//	*(s16 *)&aica_ram[ADDR] = SHIFTED >> 8;
-					//else
+					if (NOFL)
+						*(s16 *)&aica_ram[ADDR & ARAM_MASK] = SHIFTED >> 8;
+					else
 						*(u16 *)&aica_ram[ADDR & ARAM_MASK] = PACK(SHIFTED);
 				}
 			}
