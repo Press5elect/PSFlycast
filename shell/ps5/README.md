@@ -64,7 +64,7 @@ dialogs, the bars); the new cover matching; and from v1.3.9 PlayStation Move, SS
 down-sampling, the HDR brightness screen, a memory card actually copied by the sync, Kept in
 memory logs, Circle confirms and deleting a save state.
 The test builds after it (132 first) have not run on a console: the faster Windows CE games, the
-processor, sound, video and disc drive fixes, Flycast of 22 December and the new driver.
+processor, sound, video and disc drive fixes, Flycast of 25 December and the new driver.
 `classic_ui = 1` in `data/frontend.cfg` brings the Settings of v1.3.9 back.
 What was run on a console, version by version, and what was not, is in
 [docs/history/console-testing.md](https://github.com/Press5elect/PSFlycast/blob/main/shell/ps5/docs/history/console-testing.md).
@@ -83,9 +83,13 @@ Changed:
 - **Windows CE games** have more done for each picture: Flycast's own memory timing again (a third
   more pictures in one game tried on a PC), 33 to 40% less work for the emulator in the three games
   measured there, and compiled code kept in 32 MB instead of 10, so that it is compiled again less.
+  From build 133 memory is accessed without a call (12 and 13% less work again in the two games
+  measured at 400 MHz).
+- **Large textures a game rewrites all the time** are watched for changes with far fewer system
+  calls: about 80 times fewer in one game on a PC (build 133).
 - **The recompiler** goes from one block of code to the next without its main loop, and pictures
   with many polygons of one texture take less work to record.
-- **Flycast** of 22 December: texture uploads keep their memory between pictures, Naomi 2 games
+- **Flycast** of 25 December: texture uploads keep their memory between pictures, Naomi 2 games
   sort by strip, achievement sets with more than one part, a lost piece of network data sent again.
 - **The graphics driver** has PS5_Mesa's fixes of 18 December (geometry shader faults; a shader that
   failed to load is not kept) and Mesa of 22 December. The first start of a game makes its shaders
@@ -103,7 +107,8 @@ Fixed:
 - **Video**: 4:2:2 macroblocks were dropped, the current line was only right at some moments, a
   texture transfer could go on to the wrong place, and with framebuffer emulation the dithering made
   each layer brighter.
-- **Disc drive**: play from the position a seek left, and requests with unusual sizes.
+- **Disc drive**: play from the position a seek left, requests with unusual sizes, and reads of no
+  sectors.
 
 ## New in v1.4.5
 

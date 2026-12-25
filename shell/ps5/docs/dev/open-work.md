@@ -13,6 +13,7 @@ Builds 94 to 101 (v1.3.5 to v1.3.9) have not been run on a console. What each ne
 | 95, v1.3.6 | the elevation helper's counted root references (protocol 2); the boot log ring; finding servers |
 | 96, v1.3.7 | 4 MiB network buffers (a share's speed); driver patches 0003 and 0004; payload SDK `e105cf6` |
 | 97, v1.3.8 | the log settings; fewer writes (library file, pipeline cache, states, configs) |
+| 133 | the speed of a Windows CE game that rewrites large textures, at 200 and at 400 MHz (their pages protected and released together); memory accesses in the compiled blocks, which are rewritten when they fault; Flycast of 25 December: the touch pad and OPTIONS open and close the menu after the pads are read, and the rewind's pictures are taken before a frame |
 | 132 | Windows CE games at 200 and at 400 MHz: the speed, and that they do not stop (the memory timing is Flycast's again; blocks found through the MMU's page table; a 32 MB code cache, which `ps5_exec_allocate` has to find near the title); blocks linked without the main loop; code compiled per floating-point mode; Flycast of 22 December; the driver at `3b4757e8c1e9`; the payload SDK at `88d6e41`; a guest's share with libsmb2's `SMB2_SEC_NONE`; a game video with FFmpeg 9.1 |
 | 131 | v1.4.5: build 130's code, the version and its notes |
 | 130 | Action Replay / GameShark codes typed in: normalCode (cheat_rows), a list per game in data/cheats/<id>.codes made into a .cht by addGameSharkCheat and appended after any load (CheatManager::appendCheatFile, USE_PS5); listed in details |
