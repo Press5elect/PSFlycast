@@ -1043,10 +1043,28 @@ private:
 		else
 		{
 			// Not RAM: the returned pointer is a memory handler
-			mov(call_regs[0], addr);
-			shil_param_to_host_reg(op.rs2, call_regs[1]);
+			if (op.size == 8)
+			{
+				// Need to call the handler twice
+				for (int i = 0; i < 2; i++)
+				{
+					mov(call_regs[0], addr + i * 4);
+#if ALLOC_F64 == false
+					mov(rax, (uintptr_t)op.rs2.reg_ptr(sh4ctx) + i * 4);
+					mov(call_regs[1], dword[rax]);
+#else
+					movd(call_regs[1], regalloc.MapXRegister(op.rs2, i));
+#endif
+					GenCall((void (*)())ptr);
+				}
+			}
+			else
+			{
+				mov(call_regs[0], addr);
+				shil_param_to_host_reg(op.rs2, call_regs[1]);
 
-			GenCall((void (*)())ptr);
+				GenCall((void (*)())ptr);
+			}
 		}
 
 		return true;
