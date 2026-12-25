@@ -52,3 +52,22 @@ TEST_F(InterruptTest, LevelBeforeOrder)
 	InterruptPend(sh4_TMU2_TUNI2, true);
 	ASSERT_EQ(Sh4Ex_TMU2, accept());
 }
+
+TEST_F(InterruptTest, RteDelaySlotUsesTheRestoredBank)
+{
+	Sh4Executor *sh4 = Get_Sh4Interpreter();
+	sh4->Init();
+	addrspace::write16(0x8c010000, 0x002B);	// rte
+	addrspace::write16(0x8c010002, 0xE055);	// mov #0x55,r0
+	Sh4cntx.sr.setFull(0x60000000);			// MD, RB
+	UpdateSR();
+	Sh4cntx.r[0] = 1;						// bank 1
+	Sh4cntx.r_bank[0] = 0;
+	Sh4cntx.ssr = 0x40000000;				// MD
+	Sh4cntx.spc = 0x8c020000;
+	Sh4cntx.pc = 0x8c010000;
+	sh4->Step();
+	ASSERT_EQ(0x8c020000, Sh4cntx.pc);
+	ASSERT_EQ(0x55u, Sh4cntx.r[0]);
+	ASSERT_EQ(1u, Sh4cntx.r_bank[0]);
+}
