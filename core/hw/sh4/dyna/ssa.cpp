@@ -246,10 +246,11 @@ bool SSAOptimizer::ExecuteConstOp(shil_opcode* op)
 			{
 				u64 res =  op->op == shop_div32u ? shil_opcl_div32u::f1::impl(rs1, rs2, rs3) : shil_opcl_div32s::f1::impl(rs1, rs2, rs3);
 				rd = (u32)res;
-				constprop_values[RegValue(op->rd, 1)] = res >> 32;
+				constprop_values[RegValue(op->rd2)] = res >> 32;
 
-				shil_param op2_rd =  shil_param((Sh4RegType)(op->rd._reg + 1));
-				op2_rd.version[0] = op->rd.version[1];
+				// ReplaceByMov32() below needs an op with a single result
+				const shil_param op2_rd = op->rd2;
+				op->rd2 = shil_param();
 				InsertMov32Op(op2_rd, shil_param(res >> 32));
 
 				// the previous insert might have invalidated our reference
@@ -551,7 +552,12 @@ void SSAOptimizer::ConstPropPass()
 			u32 r2 = op.rs2.imm_value();
 			if (r2 != 0)	// r2 == 0 is nop, handled in SimplifyExpressionPass()
 			{
-				if ((r2 & 0x1F) == 0)
+				if ((r2 & 0x8000001F) == 0)
+				{
+					// positive multiple of 32: rd = r1
+					ReplaceByMov32(op);
+				}
+				else if ((r2 & 0x1F) == 0)
 				{
 					if (op.op == shop_shld) {
 						// rd = 0
@@ -744,9 +750,22 @@ void SSAOptimizer::SimplifyExpressionPass()
 					ReplaceByMov32(op);
 				}
 			}
+			// (s16)a * 1 == (s16)a
+			else if (op.rs2.imm_value() == 1 && op.op == shop_mul_s16)
+			{
+				op.op = shop_ext_s16;
+				op.rs2.type = FMT_NULL;
+				continue;
+			}
+			// (u16)a * 1 == a & 0xffff
+			else if (op.rs2.imm_value() == 1 && op.op == shop_mul_u16)
+			{
+				op.op = shop_and;
+				op.rs2 = shil_param(0xffff);
+				continue;
+			}
 			// a * 1 == a
-			else if (op.rs2.imm_value() == 1
-					&& (op.op == shop_mul_i32 || op.op == shop_mul_s16 || op.op == shop_mul_u16))
+			else if (op.rs2.imm_value() == 1 && op.op == shop_mul_i32)
 			{
 				//printf("%08x IDEN %s\n", block->vaddr + op.guest_offs, op.dissasm().c_str());
 				ReplaceByMov32(op);
