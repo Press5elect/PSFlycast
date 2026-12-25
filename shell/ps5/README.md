@@ -110,6 +110,8 @@ Fixed:
   each layer brighter.
 - **Disc drive**: play from the position a seek left, requests with unusual sizes, and reads of no
   sectors.
+- **A Windows CE game froze on its loading picture** when a new game was started after leaving a
+  level during its intro. The fault is the game's own; its code is corrected when it is compiled.
 
 ## New in v1.4.5
 

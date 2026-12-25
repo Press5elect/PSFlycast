@@ -20,6 +20,7 @@
 #include "types.h"
 #include "emulator.h"
 #include "hw/sh4/dyna/blockmanager.h"
+#include "hw/sh4/dyna/gamefix.h"
 #include "hw/sh4/modules/mmu.h"
 #include "hw/sh4/sh4_core.h"
 #include "hw/sh4/sh4_mem.h"
@@ -194,3 +195,45 @@ TEST_F(WinCEMmuTest, PageTableFollowsTlb)
 	os_UninstallFaultHandler();
 }
 #endif
+
+TEST_F(WinCEMmuTest, GameCodeFix)
+{
+	static const u16 original[] = { 0xe30d, 0x3b30, 0x8b07, 0xd028, 0x400b, 0x0009, 0x8801, 0x8b02, 0xd025, 0x400b, 0x0009 };
+	static const u16 fixed[] = { 0xe30d, 0x3b30, 0x8b07, 0xd028, 0x008c, 0x2008, 0x8903, 0x0009, 0xd025, 0x400b, 0x0009 };
+	constexpr u32 PAGE = 0x0c345000;
+	const std::string gameId = settings.content.gameId;
+	auto load = [&]() {
+		for (u32 i = 0; i < std::size(original); i++)
+			WriteMem16_nommu(PAGE + 0xade + i * 2, original[i]);
+		WriteMem32_nommu(PAGE + 0xb84, 0x01bdaac0);
+		WriteMem32_nommu(PAGE + 0xb88, 0x01bdaaac);
+		WriteMem32_nommu(PAGE + 0xb8c, 0x01c43bec);
+	};
+	// other games are left alone
+	load();
+	settings.content.gameId = "T0000N";
+	ASSERT_FALSE(fixGameCode(PAGE + 0x100));
+	settings.content.gameId = "T41901N";
+	settings.content.windowsCE = false;
+	ASSERT_FALSE(fixGameCode(PAGE + 0x100));
+	settings.content.windowsCE = true;
+	// other pages and other code too
+	ASSERT_FALSE(fixGameCode(PAGE + 0x1000));
+	ASSERT_FALSE(fixGameCode(0x00000100));
+	WriteMem16_nommu(PAGE + 0xaf2, 0x000b);
+	ASSERT_FALSE(fixGameCode(PAGE + 0x100));
+	ASSERT_EQ(0x01bdaaacu, ReadMem32_nommu(PAGE + 0xb88));
+
+	for (int i = 0; i < 2; i++)	// again when the page is loaded again
+	{
+		load();
+		ASSERT_TRUE(fixGameCode(PAGE + 0xffe));
+		for (u32 i = 0; i < std::size(fixed); i++)
+			ASSERT_EQ(fixed[i], ReadMem16_nommu(PAGE + 0xade + i * 2));
+		ASSERT_EQ(0x01bdaac0u, ReadMem32_nommu(PAGE + 0xb84));
+		ASSERT_EQ(0x17b4u, ReadMem32_nommu(PAGE + 0xb88));
+		ASSERT_EQ(0x01c43becu, ReadMem32_nommu(PAGE + 0xb8c));
+		ASSERT_FALSE(fixGameCode(PAGE + 0xffe));
+	}
+	settings.content.gameId = gameId;
+}

@@ -224,9 +224,12 @@ Move Management does not receive it yet (its PROTOCOL.md).
 - **Data on a USB drive** (OGBox's measured slowdown of a title's writes to internal storage after
   a few GB): only logs can go there yet.
 
-- **A Windows CE game stops drawing** when a new game is started for the second time from the pause
-  menu: v1.4.5's code does it too, and the interpreter; it depends on the timing (seen on a PC). The
-  cause is not found.
+- **A Windows CE game froze** when a new game was started after leaving a level during its intro
+  (T41901N). The fault is the game's: the button that started the new game is handled on the first frame
+  after loading as "skip the intro", with the old intro's name, and removes the new level's start-up
+  script before it has run. Another emulator freezes at the same steps. `core/hw/sh4/dyna/gamefix.h`
+  corrects the game's code when it is compiled (tested on a PC, not on a console, and not the
+  interpreter, which still freezes).
 
 ## Decisions on record
 

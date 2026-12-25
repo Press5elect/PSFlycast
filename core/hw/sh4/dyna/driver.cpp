@@ -11,6 +11,7 @@
 #include "blockmanager.h"
 #include "ngen.h"
 #include "decoder.h"
+#include "gamefix.h"
 #include "oslib/virtmem.h"
 
 #if FEAT_SHREC != DYNAREC_NONE
@@ -131,6 +132,8 @@ bool RuntimeBlockInfo::Setup(u32 rpc,fpscr_t rfpu_cfg)
 			mmu::doException(vaddr, rv, MMU_TT_IREAD);
 			return false;
 		}
+		if (fixGameCode(addr))
+			NOTICE_LOG(DYNAREC, "Game code corrected at %08x", vaddr & ~0xfff);
 	}
 	else
 	{
