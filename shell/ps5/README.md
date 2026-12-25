@@ -87,7 +87,8 @@ Changed:
   measured at 400 MHz).
 - **Large textures a game rewrites all the time** are watched for changes with far fewer system
   calls: about 80 times fewer in one game on a PC (build 133). With texture upscaling, one rewritten
-  with the same picture isn't upscaled again (build 134).
+  with the same picture isn't upscaled again (build 134), and when a few rows change only those are
+  upscaled and sent to the graphics processor.
 - **The recompiler** goes from one block of code to the next without its main loop, and pictures
   with many polygons of one texture take less work to record.
 - **Flycast** of 25 December: texture uploads keep their memory between pictures, Naomi 2 games

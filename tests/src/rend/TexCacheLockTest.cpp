@@ -144,7 +144,19 @@ protected:
 			uploads++;
 			uploaded.assign((const u32 *)data, (const u32 *)data + (tex_type == TextureType::_8888 ? w * h : 0));
 		}
+		bool canUploadRows(int w, int h) const override {
+			return rowUploads >= 0 && uploaded.size() == (size_t)w * h;
+		}
+		void UploadRowsToGPU(int first, int count, const u8 *data) override {
+			rowUploads++;
+			rows = count;
+			const int w = width * config::TextureUpscale;
+			ASSERT_LE((size_t)(first + count) * w, uploaded.size());
+			memcpy(&uploaded[first * w], data, count * w * 4);
+		}
 		int uploads = 0;
+		int rowUploads = -1;	// not supported
+		int rows = 0;
 		std::vector<u32> uploaded;
 	};
 
@@ -226,4 +238,102 @@ TEST_F(TexUpscaleTest, SkipUnchanged)
 	ASSERT_TRUE(t.Update());
 	ASSERT_EQ(6, t.uploads);
 	t.unprotectVRam();
+}
+
+// Only the rows that change are upscaled, and the picture is the one of a whole upscale
+TEST_F(TexUpscaleTest, ChangedRows)
+{
+	if (!addrspace::virtmemEnabled())
+		GTEST_SKIP();
+	TSP tsp{};
+	tsp.TexU = 4;	// 128x64
+	tsp.TexV = 3;
+	std::mt19937 rnd(1);
+	for (u32 fmt : { Pixel1555, Pixel565, Pixel4444 })
+		for (int factor = 2; factor <= 6; factor++)
+		{
+			config::TextureUpscale.override(factor);
+			TCW tcw = makeTcw(fmt);
+			tcw.ScanOrder = 1;	// row after row
+			const auto pixel = [](int x, int y) -> u16& { return *(u16 *)&vram[0x100000 + (y * 128 + x) * 2]; };
+			// large areas of a few colours, for xBRZ to find edges
+			for (int y = 0; y < 64; y++)
+				for (int x = 0; x < 128; x++)
+					pixel(x, y) = (u16)(((x / 5 + y / 3) % 4) * 0x2b57 + 0x8000);
+			TestTexture t(tsp, tcw);
+			t.rowUploads = 0;
+			ASSERT_TRUE(t.Update());
+			ASSERT_EQ(1, t.uploads);
+			t.invalidate();
+			pixel(0, 0) ^= 0x1234;
+			ASSERT_TRUE(t.Update());	// rewritten: its pixels are kept from now on
+			ASSERT_EQ(2, t.uploads);
+			ASSERT_EQ(0, t.rowUploads);
+			for (int i = 0; i < 40; i++)
+			{
+				t.invalidate();
+				// the first row, the last one, then anywhere
+				const int first = i == 0 ? 0 : i == 1 ? 63 : rnd() % 64;
+				const int count = std::min<int>(64 - first, 1 + rnd() % 6);
+				for (int y = first; y < first + count; y++)
+					for (int n = 0; n < 9; n++)
+						pixel(rnd() % 128, y) = (u16)((rnd() % 4) * 0x2b57 + 0x8000);
+				pixel(5, first) ^= 0x0421;
+				pixel(9, first + count - 1) ^= 0x0842;
+				ASSERT_TRUE(t.Update());
+				ASSERT_EQ(2, t.uploads);
+				ASSERT_EQ(i + 1, t.rowUploads);
+				ASSERT_LE(t.rows, (count + 4) * factor);
+				ASSERT_EQ(0u, t.dirty);
+				ASSERT_EQ(freshPicture(tsp, tcw), t.uploaded) << "format " << fmt << " factor " << factor << " rows " << first << "+" << count;
+			}
+			// unchanged, then changed again
+			t.invalidate();
+			ASSERT_TRUE(t.Update());
+			ASSERT_EQ(40, t.rowUploads);
+			t.invalidate();
+			pixel(64, 32) ^= 0x0421;
+			ASSERT_TRUE(t.Update());
+			ASSERT_EQ(41, t.rowUploads);
+			ASSERT_EQ(freshPicture(tsp, tcw), t.uploaded);
+			// most of it, then a few rows again
+			t.invalidate();
+			pixel(3, 2) ^= 0x0421;
+			pixel(3, 60) ^= 0x0421;
+			ASSERT_TRUE(t.Update());
+			ASSERT_EQ(3, t.uploads);
+			ASSERT_EQ(freshPicture(tsp, tcw), t.uploaded);
+			t.invalidate();
+			pixel(3, 40) ^= 0x0421;
+			ASSERT_TRUE(t.Update());
+			ASSERT_EQ(3, t.uploads);
+			ASSERT_EQ(42, t.rowUploads);
+			ASSERT_EQ(freshPicture(tsp, tcw), t.uploaded);
+			t.unprotectVRam();
+		}
+}
+
+// A texture drawn over by the game is upscaled again when its old picture is written back
+TEST_F(TexUpscaleTest, RenderedOver)
+{
+	if (!addrspace::virtmemEnabled())
+		GTEST_SKIP();
+	struct CachedTexture final : TestTexture {
+		CachedTexture(TSP tsp, TCW tcw, int area) : TestTexture(tsp, tcw) {}
+	};
+	BaseTextureCache<CachedTexture> cache;
+	fill(1);
+	CachedTexture *t = cache.getRTTexture(0x100000, 0, 64, 64);
+	t->rowUploads = 0;
+	ASSERT_TRUE(t->Update());
+	t->invalidate();
+	vram[0x100000] ^= 1;
+	ASSERT_TRUE(t->Update());
+	ASSERT_EQ(2, t->uploads);
+	ASSERT_EQ(t, cache.getRTTexture(0x100000, 0, 64, 64));
+	t->invalidate();
+	ASSERT_TRUE(t->Update());
+	ASSERT_EQ(3, t->uploads);
+	ASSERT_EQ(0, t->rowUploads);
+	t->unprotectVRam();
 }

@@ -46,6 +46,9 @@ bool VramLockedWrite(u8* address);
 void VramLockedWriteRange(size_t offset, size_t size);
 
 void UpscalexBRZ(int factor, u32* source, u32* dest, int width, int height, bool has_alpha);
+// Upscales some rows of a picture as when all of it is upscaled. The result starts at the returned pointer into buffer.
+const u32 *UpscalexBRZRows(int factor, u32* source, PixelBuffer<u32>& buffer, int width, int height, bool has_alpha,
+		int firstRow, int lastRow);
 
 class BaseTextureCacheData
 {
@@ -75,6 +78,7 @@ public:
 		old_vqtexture_hash = other.old_vqtexture_hash;
 		old_texture_hash = other.old_texture_hash;
 		upscaled_hash = other.upscaled_hash;
+		upscaled_source = std::move(other.upscaled_source);
 		std::swap(customPayload, other.customPayload);
 		std::swap(gpuPreloadedTexture, other.gpuPreloadedTexture);
 		customRequestId = other.customRequestId;
@@ -113,6 +117,7 @@ public:
 	u32 old_vqtexture_hash;		// legacy hash for vq textures
 	u32 old_texture_hash;		// legacy hash
 	u64 upscaled_hash = 0;		// hash of the picture whose upscaled version is on the GPU, or 0
+	std::vector<u32> upscaled_source;	// its pixels before the upscale, once the texture has been rewritten
 	PreparedCustomTexture::Ptr customPayload;
 	GpuPreloadedTexture::Ptr gpuPreloadedTexture;
 	CustomTextureRequestId customRequestId;
@@ -162,6 +167,9 @@ public:
 	void ComputeHash();
 	bool Update();
 	virtual void UploadToGPU(int width, int height, const u8 *temp_tex_buffer, bool mipmapped, bool mipmapsIncluded = false) = 0;
+	// Whether some rows of an upscaled texture of this size can be replaced on the GPU and the others kept
+	virtual bool canUploadRows(int width, int height) const { return false; }
+	virtual void UploadRowsToGPU(int firstRow, int rowCount, const u8 *data) {}
 	virtual bool uploadCustomTexture(const PreparedCustomTexture& texture, bool mipmapped);
 	virtual bool useGpuPreloadedTexture(const GpuPreloadedTexture::Ptr& texture) { return false; }
 	virtual bool Force32BitTexture(TextureType type) const { return false; }
@@ -252,7 +260,11 @@ public:
 		for (tsp.TexU = 0; tsp.TexU <= 7 && (8u << tsp.TexU) < width; tsp.TexU++);
 		for (tsp.TexV = 0; tsp.TexV <= 7 && (8u << tsp.TexV) < height; tsp.TexV++);
 
-		return getTextureCacheData(tsp, tcw, 0);
+		Texture *texture = getTextureCacheData(tsp, tcw, 0);
+		// The picture on the GPU is about to be drawn over
+		texture->upscaled_hash = 0;
+		texture->upscaled_source.clear();
+		return texture;
 	}
 
 	void CollectCleanup()

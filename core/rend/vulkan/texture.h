@@ -62,6 +62,8 @@ public:
 	}
 
 	void UploadToGPU(int width, int height, const u8 *data, bool mipmapped, bool mipmapsIncluded = false) override;
+	bool canUploadRows(int width, int height) const override;
+	void UploadRowsToGPU(int firstRow, int rowCount, const u8 *data) override;
 	bool uploadCustomTexture(const PreparedCustomTexture& texture, bool mipmapped) override;
 	bool useGpuPreloadedTexture(const GpuPreloadedTexture::Ptr& texture) override;
 	bool Delete() override;

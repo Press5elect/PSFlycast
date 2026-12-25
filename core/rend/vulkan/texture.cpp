@@ -222,6 +222,32 @@ void Texture::UploadToGPU(int width, int height, const u8 *data, bool mipmapped,
 	SetImage(dataSize, data, isNew, mipmapped && !mipmapsIncluded);
 }
 
+bool Texture::canUploadRows(int width, int height) const
+{
+	return image && needsStaging && stagingBufferData && mipmapLevels == 1
+			&& format == vk::Format::eR8G8B8A8Unorm
+			&& (int)extent.width == width && (int)extent.height == height
+			&& stagingBufferData->bufferSize >= (vk::DeviceSize)width * height * 4
+			&& !customTextureResource && vulkanGpuPreloadedTexture == nullptr;
+}
+
+void Texture::UploadRowsToGPU(int firstRow, int rowCount, const u8 *data)
+{
+	verify((bool)commandBuffer);
+	// Each row has its own place in the buffer: a copy of a previous frame may still be reading the others
+	const u32 rowSize = extent.width * 4;
+	const u32 offset = firstRow * rowSize;
+	stagingBufferData->upload(rowCount * rowSize, data, offset);
+	setImageLayout(commandBuffer, image.get(), format, mipmapLevels, vk::ImageLayout::eShaderReadOnlyOptimal,
+			vk::ImageLayout::eTransferDstOptimal);
+	vk::BufferImageCopy copyRegion(offset, extent.width, extent.height,
+			vk::ImageSubresourceLayers(vk::ImageAspectFlagBits::eColor, 0, 0, 1),
+			vk::Offset3D(0, firstRow, 0), vk::Extent3D(extent.width, rowCount, 1));
+	commandBuffer.copyBufferToImage(stagingBufferData->buffer.get(), image.get(), vk::ImageLayout::eTransferDstOptimal, copyRegion);
+	setImageLayout(commandBuffer, image.get(), format, mipmapLevels, vk::ImageLayout::eTransferDstOptimal,
+			vk::ImageLayout::eShaderReadOnlyOptimal);
+}
+
 namespace
 {
 vk::Format customVkFormat(NativeTextureFormat format)

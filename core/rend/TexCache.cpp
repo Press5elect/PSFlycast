@@ -259,6 +259,23 @@ void UpscalexBRZ(int factor, u32* source, u32* dest, int width, int height, bool
 #endif
 }
 
+const u32 *UpscalexBRZRows(int factor, u32* source, PixelBuffer<u32>& buffer, int width, int height, bool has_alpha,
+		int firstRow, int lastRow)
+{
+	// Rows further away than xBRZ looks (2) are left out of the picture it is given
+	constexpr int CONTEXT = 4;
+	const int top = std::max(0, firstRow - CONTEXT);
+	const int bottom = std::min(height, lastRow + CONTEXT);
+	const int start = firstRow - top;
+	const int end = lastRow - top;
+	buffer.init(width * factor, end * factor);
+	source += top * width;
+	u32 *dest = buffer.data();
+	xbrz::scale(factor, source, dest, width, bottom - top, has_alpha ? xbrz::ColorFormat::ARGB : xbrz::ColorFormat::RGB,
+			xbrz_cfg, start, end);
+	return dest + start * factor * width * factor;
+}
+
 extern const u32 VQMipPoint[11] =
 {
 	VQ_CODEBOOK_SIZE + 0x00000, // 1
@@ -540,6 +557,8 @@ bool BaseTextureCacheData::Update()
 	tex_type = tex->type;
 	const u64 lastUpscaledHash = upscaled_hash;
 	upscaled_hash = 0;
+	std::vector<u32> lastUpscaledSource;
+	std::swap(lastUpscaledSource, upscaled_source);
 
 	const u8 *vqCodebook = nullptr;
 	u32 paletteIndex = 0;
@@ -744,9 +763,51 @@ bool BaseTextureCacheData::Update()
 					upscaled_hash = XXH3_64bits_withSeed(pb32.data(), (size_t)width * height * sizeof(u32), seed);
 					if (upscaled_hash == lastUpscaledHash && upscaled_hash != 0)
 					{
+						upscaled_source = std::move(lastUpscaledSource);
 						protectVRam();
 						size = originalSize;
 						return true;
+					}
+					if (lastUpscaledHash != 0 && !IsMipmapped() && canUploadRows(width * factor, height * factor))
+					{
+						// Often only a few rows change: the others are kept on the GPU
+						const u32 *pixels = pb32.data();
+						if (lastUpscaledSource.size() == (size_t)width * height + 1
+								&& lastUpscaledSource.back() == (u32)seed)
+						{
+							const auto changed = [&](int row) {
+								return memcmp(&lastUpscaledSource[row * width], pixels + row * width, width * sizeof(u32)) != 0;
+							};
+							int first = 0;
+							while (first < height - 1 && !changed(first))
+								first++;
+							int last = height;
+							while (last > first + 1 && !changed(last - 1))
+								last--;
+							memcpy(&lastUpscaledSource[first * width], pixels + first * width,
+									(size_t)(last - first) * width * sizeof(u32));
+							upscaled_source = std::move(lastUpscaledSource);
+							// A pixel is part of the upscaled picture up to 2 rows away
+							first = std::max(0, first - 2);
+							last = std::min((int)height, last + 2);
+							// The whole texture can be shared between threads, a few rows aren't
+							if (last - first <= height / 2)
+							{
+								PixelBuffer<u32> rows;
+								const u32 *data = UpscalexBRZRows(factor, pb32.data(), rows, width, height, has_alpha, first, last);
+								protectVRam();
+								UploadRowsToGPU(first * factor, (last - first) * factor, (const u8 *)data);
+								PrintTextureName();
+								size = originalSize;
+								return true;
+							}
+						}
+						else
+						{
+							upscaled_source.reserve((size_t)width * height + 1);
+							upscaled_source.assign(pixels, pixels + (size_t)width * height);
+							upscaled_source.push_back((u32)seed);
+						}
 					}
 				}
 				PixelBuffer<u32> tmp_buf;
