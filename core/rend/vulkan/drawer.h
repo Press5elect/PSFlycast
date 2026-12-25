@@ -221,7 +221,6 @@ protected:
 	TransformMatrix matrices;
 	CommandPool *commandPool = nullptr;
 	std::vector<std::unique_ptr<BufferData>> mainBuffers;
-	std::unique_ptr<FramebufferAttachment> scaledFB;	// scaleAndWriteFramebuffer
 	rend_context *rendContext = nullptr;
 	// What the PowerVR2 does to this frame as it writes it out (quad.h); made when the frame's
 	// rendering ends (rendContext is this frame's) and given to the context when it is presented.

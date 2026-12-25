@@ -136,18 +136,16 @@ void BaseDrawer::scaleAndWriteFramebuffer(vk::CommandBuffer commandBuffer, Frame
 	Rect finalClip;
 	getWriteFBToVramParams(*rendContext, scaledSize, finalClip);
 
+	FramebufferAttachment *scaledFB = nullptr;
+
 	if (scaledSize.x != (int)width || scaledSize.y != (int)height)
 	{
 		const u32 scaledW = scaledSize.x;
 		const u32 scaledH = scaledSize.y;
 
-		// Kept for the next frame: the GPU is done with it when this function returns
-		if (scaledFB == nullptr || scaledFB->getExtent() != vk::Extent2D(scaledW, scaledH))
-		{
-			scaledFB = std::make_unique<FramebufferAttachment>(GetContext()->GetPhysicalDevice(), GetContext()->GetDevice());
-			scaledFB->Init(scaledW, scaledH, vk::Format::eR8G8B8A8Unorm, vk::ImageUsageFlagBits::eTransferSrc | vk::ImageUsageFlagBits::eTransferDst,
-					"SCALED FRAMEBUFFER");
-		}
+		scaledFB = new FramebufferAttachment(GetContext()->GetPhysicalDevice(), GetContext()->GetDevice());
+		scaledFB->Init(scaledW, scaledH, vk::Format::eR8G8B8A8Unorm, vk::ImageUsageFlagBits::eTransferSrc | vk::ImageUsageFlagBits::eTransferDst,
+				"SCALED FRAMEBUFFER");
 
 		setImageLayout(commandBuffer, scaledFB->GetImage(), vk::Format::eR8G8B8A8Unorm, 1, vk::ImageLayout::eUndefined,
 				vk::ImageLayout::eTransferDstOptimal);
@@ -163,7 +161,7 @@ void BaseDrawer::scaleAndWriteFramebuffer(vk::CommandBuffer commandBuffer, Frame
 		setImageLayout(commandBuffer, scaledFB->GetImage(), vk::Format::eR8G8B8A8Unorm, 1, vk::ImageLayout::eTransferDstOptimal,
 				vk::ImageLayout::eTransferSrcOptimal);
 
-		finalFB = scaledFB.get();
+		finalFB = scaledFB;
 		width = scaledW;
 		height = scaledH;
 	}
@@ -195,6 +193,8 @@ void BaseDrawer::scaleAndWriteFramebuffer(vk::CommandBuffer commandBuffer, Frame
 	DitherFramebuffer(width, height, (u8 *)tmpBuf.data(), rendContext->fb_W_CTRL);
 	WriteFramebuffer(width, height, (u8 *)tmpBuf.data(), rendContext->fb_W_SOF1 & VRAM_MASK,
 			rendContext->fb_W_CTRL, rendContext->fb_W_LINESTRIDE * 8, finalClip);
+
+	delete scaledFB;
 }
 
 void Drawer::Init(SamplerManager *samplerManager, ShaderManager *shaderManager)
@@ -215,7 +215,6 @@ void Drawer::Term()
 	depthAttachment.reset();
 	descriptorSets.term();
 	mainBuffers.clear();
-	scaledFB.reset();
 	pipelineManager.reset();
 }
 

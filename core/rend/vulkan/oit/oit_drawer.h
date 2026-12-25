@@ -67,7 +67,6 @@ protected:
 		depthAttachments[0].reset();
 		depthAttachments[1].reset();
 		mainBuffers.clear();
-		scaledFB.reset();
 		descriptorSets.term();
 		maxWidth = 0;
 		maxHeight = 0;
