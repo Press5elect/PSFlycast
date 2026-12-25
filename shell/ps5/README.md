@@ -1102,12 +1102,12 @@ git clone https://github.com/mihawk-99/PS5_PayloadSDK
 git clone https://github.com/sahlberg/libsmb2
 git clone https://github.com/libretro/libretro-database      # optional: the cheat files
 mkdir deps-src
-git clone --depth 1 --branch n9.0.3 https://github.com/FFmpeg/FFmpeg deps-src/ffmpeg-n9.0.3
+git clone --depth 1 --branch n9.1 https://github.com/FFmpeg/FFmpeg deps-src/ffmpeg-n9.1
 git clone --depth 1 --branch v3.6.8 https://github.com/Mbed-TLS/mbedtls deps-src/mbedtls-3.6.8
 
 # The revisions this version is built with.
 git -C PS5_Vulkan checkout 7f492b4c6f67a4e8c8c67a4272cfeef22abea9cc
-git -C libsmb2 checkout 6923153c5ee8feb054649b1dbd02d5d70c24e33b
+git -C libsmb2 checkout 994bc153788935882a3079ca2dfc355312d37aba
 
 # PS5_Vulkan's own payload SDK (b83202b, which the driver is compiled with),
 # its host tool and libc.prx.
@@ -1116,15 +1116,15 @@ make -C PS5_Vulkan        # it may stop at its own sample afterwards; the tool a
 
 # The graphics driver: PS5_Mesa at 75238ae (shell/ps5/mesa/BASE) with the patches in
 # shell/ps5/mesa, PSSwanStation's driver series (Crux2's driver patches, the display
-# patches, OGBox's HDR10 framebuffers and its merge of Mesa main of 2026-11-20), giving
-# c9a9259; built by PS5_Vulkan's build-radv.sh into PS5_Vulkan/.deps/native/radv-psflycast.
+# patches, OGBox's HDR10 framebuffers and its merge of Mesa main of 2026-11-20, Mesa main of 2026-12-22), giving
+# 3b4757e; built by PS5_Vulkan's build-radv.sh into PS5_Vulkan/.deps/native/radv-psflycast.
 # A long build.
 PSFlyCast/shell/ps5/build-radv-psflycast.sh
 
-# The title is compiled with the payload SDK fork at 3345cde (over the SDK's
+# The title is compiled with the payload SDK fork at 88d6e41 (over the SDK's
 # v0.45 release), installed the way the fork's own script does it, in a folder
 # that PS5_PAYLOAD_SDK names.
-sdk=3345cde7441f2d5f5432dd6d4f494cacbc974e28
+sdk=88d6e41ec7ee7e76d871ff14cd78b5cc4c8e5989
 mkdir -p sdk-psflycast sdk-tree
 git -C PS5_PayloadSDK archive $sdk | tar -x -C sdk-tree
 bash sdk-tree/platform/tools/setup-sdk.sh "$PWD/sdk-psflycast/ps5-payload-sdk" $sdk "$PWD/sdk-psflycast"
@@ -1163,7 +1163,7 @@ What is in this build, and whose it is:
 | The title's start-up, link layout and `libc.prx`; the platform layer (heap, guest memory, the libc functions a title lacks) | Mihawk-99's fork of the payload SDK; [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk) by John Törnblom and contributors | GPL-3.0-or-later |
 | USB drive access (`sandbox-elevator.elf` and its client) | The sandbox-elevation example of ps5-native-app-boilerplate, by BlackBearReloaded | GPL-3.0 |
 | Network shares | [libsmb2](https://github.com/sahlberg/libsmb2), by Ronnie Sahlberg | LGPL-2.1 |
-| Game videos, the Sinden Lightgun's camera | [FFmpeg](https://ffmpeg.org) n9.0.3 (libavformat, libavcodec, libavutil; H.264, AAC, MP3 and MJPEG decoding only), built from its source by `shell/ps5/tools/build-ffmpeg.sh` | LGPL-2.1-or-later |
+| Game videos, the Sinden Lightgun's camera | [FFmpeg](https://ffmpeg.org) n9.1 (libavformat, libavcodec, libavutil; H.264, AAC, MP3 and MJPEG decoding only), built from its source by `shell/ps5/tools/build-ffmpeg.sh` | LGPL-2.1-or-later |
 | RAR archives (`shell/ps5/third_party/unarr`) | [libunarr](https://github.com/selmf/unarr), by the unarr project, unmodified (RAR reader only) | LGPL-3.0 |
 | Frame generation, second way: AMD FSR3's optical flow (`shell/ps5/third_party/ps5-framegen`) | [ps5-framegen](https://github.com/Swordpdf/ps5-framegen) by swordpdf, unmodified, with AMD's FidelityFX SDK 2.3.0 shaders | GPL-3.0-or-later; AMD's shaders MIT |
 | Frame generation, third way: MihawkGen (`shell/ps5/third_party/mihawkgen`) | [PS5_MihawkGen](https://github.com/mihawk-99/PS5_MihawkGen) by Mihawk, unmodified, with its trained network | GPL-3.0-or-later |

@@ -8,7 +8,7 @@
 #   3. the MJPEG decoder (ps5_sinden_mjpeg.cpp) with FFmpeg built for the PC by
 #      shell/ps5/tools/build-ffmpeg.sh (the title's configuration, MJPEG included) into the work
 #      folder, once, against pictures the PC's ffmpeg makes. Without FFmpeg's source (FFMPEG_DIR,
-#      or ../deps-src/ffmpeg-n9.0.3 beside the repository) or the PC's ffmpeg it says NOT RUN.
+#      or ../deps-src/ffmpeg-n9.1 beside the repository) or the PC's ffmpeg it says NOT RUN.
 #
 #   shell/ps5/tests/sinden-usb/run.sh <work folder>
 #
@@ -37,9 +37,9 @@ for sanitizer in address,undefined thread; do
     "$work/console_test"
 done
 
-ffmpeg_src=${FFMPEG_DIR:-$repo/../deps-src/ffmpeg-n9.0.3}
+ffmpeg_src=${FFMPEG_DIR:-$repo/../deps-src/ffmpeg-n9.1}
 if [[ ! -f $ffmpeg_src/configure ]]; then
-    echo "sinden-usb MJPEG: NOT RUN (no FFmpeg source: set FFMPEG_DIR to FFmpeg n9.0.3)"
+    echo "sinden-usb MJPEG: NOT RUN (no FFmpeg source: set FFMPEG_DIR to FFmpeg n9.1)"
     exit 0
 fi
 if ! command -v ffmpeg > /dev/null || ! command -v python3 > /dev/null; then

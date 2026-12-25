@@ -30,9 +30,9 @@ jobs:
       - name: mbedTLS, libsmb2 and FFmpeg, as the title is built with them (docs/dev/building.md)
         run: |
           git clone -q --depth 1 --branch v3.6.8 https://github.com/Mbed-TLS/mbedtls "$RUNNER_TEMP/mbedtls"
-          git clone -q --depth 1 --branch n9.0.3 https://github.com/FFmpeg/FFmpeg "$RUNNER_TEMP/ffmpeg"
+          git clone -q --depth 1 --branch n9.1 https://github.com/FFmpeg/FFmpeg "$RUNNER_TEMP/ffmpeg"
           git clone -q https://github.com/sahlberg/libsmb2 "$RUNNER_TEMP/libsmb2"
-          git -C "$RUNNER_TEMP/libsmb2" checkout -q 6923153
+          git -C "$RUNNER_TEMP/libsmb2" checkout -q 994bc15
       - name: The tests
         env:
           CXX: ${{ matrix.cxx }}

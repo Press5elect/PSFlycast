@@ -221,7 +221,7 @@ def main():
             ffmpeg = parts["ffmpeg"]["source"]
             clean(names["FFMPEG"])
             add(f"ffmpeg-{ffmpeg['revision'][:12]}.tar.xz",
-                f"FFmpeg, {ffmpeg['url']} at {ffmpeg['revision']} (n9.0.3), unmodified; shell/ps5/tools/build-ffmpeg.sh in the title's source "
+                f"FFmpeg, {ffmpeg['url']} at {ffmpeg['revision']} (n9.1), unmodified; shell/ps5/tools/build-ffmpeg.sh in the title's source "
                 f"archive builds the three libraries from it.",
                 [archive_members(names["FFMPEG"], ffmpeg["revision"], f"ffmpeg-{ffmpeg['revision'][:12]}/")])
 

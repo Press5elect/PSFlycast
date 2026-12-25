@@ -5,15 +5,15 @@ which a release's source notice points to; this page is what a developer needs b
 
 ## The pins
 
-| Part | Where | Revision (v1.4.5) | Moved by |
+| Part | Where | Revision (build 132) | Moved by |
 | --- | --- | --- | --- |
-| Flycast | `upstream` = github.com/flyinghead/flycast, branch `dev` | `2790586` | a merge commit (`Merge Flycast dev <rev> (<date>)`) |
+| Flycast | `upstream` = github.com/flyinghead/flycast, branch `dev` | `7cff2a08d` | a merge commit (`Merge Flycast dev <rev> (<date>)`) |
 | PS5_Vulkan | `../PS5_Vulkan`, unmodified | `7f492b4` | README's checkout line |
-| PS5_Mesa | `../PS5_Mesa`, branch `psflycast-radv-27` made by the script | base `75238ae4db32` (PS5_Mesa main of 2026-11-17), gives tree `cb09c3343ae2` (revision `c9a92597421d` with signed commits, `d2051d9f5571` without) | `shell/ps5/mesa/BASE`; `build-radv-psflycast.sh` (`EXPECTED_TREE=`) |
-| The driver patches | `shell/ps5/mesa/0001` to `0020`: PSSwanStation's `ps5/patches/PS5_Mesa` as they are | in this repository | the script requires the revision they give, and what the title relies on by subject and by commit |
-| Payload SDK fork | github.com/mihawk-99/PS5_PayloadSDK, its `platform/tools/setup-sdk.sh` | `3345cde` (SDK v0.45) | README's `sdk=` line |
-| libsmb2 | `../libsmb2` | `6923153` (master, 14 December 2026; the console's arc4random as its random source, `shell/ps5/smb/config.h`) | README's checkout line; `shell/ps5/ps5.cmake` lists its files by name |
-| FFmpeg, mbedTLS | `../deps-src/ffmpeg-n9.0.3`, `../deps-src/mbedtls-3.6.8` | n9.0.3, v3.6.8 | README's clone lines |
+| PS5_Mesa | `../PS5_Mesa`, branch `psflycast-radv-27` made by the script | base `75238ae4db32` (PS5_Mesa main of 2026-11-17), gives tree `e9a88ad3468a` (revision `3b4757e8c1e9` with signed commits, another without) | `shell/ps5/mesa/BASE`; `build-radv-psflycast.sh` (`EXPECTED_TREE=`) |
+| The driver patches | `shell/ps5/mesa/0001` to `0023`: PSSwanStation's `ps5/patches/PS5_Mesa` as they are | in this repository | the script requires the revision they give, and what the title relies on by subject and by commit |
+| Payload SDK fork | github.com/mihawk-99/PS5_PayloadSDK, its `platform/tools/setup-sdk.sh` | `88d6e41` (SDK v0.45) | README's `sdk=` line |
+| libsmb2 | `../libsmb2` | `994bc15` (master, 23 December 2026; a guest asks for an anonymous session itself, `SMB2_SEC_NONE`; the console's arc4random as its random source, `shell/ps5/smb/config.h`) | README's checkout line; `shell/ps5/ps5.cmake` lists its files by name |
+| FFmpeg, mbedTLS | `../deps-src/ffmpeg-n9.1`, `../deps-src/mbedtls-3.6.8` | n9.1, v3.6.8 | README's clone lines |
 | libretro-database | `../libretro-database` (the cheat files) | its master | none |
 
 Before a build: look for newer upstream Flycast `dev` and newer parts, and say what changed
@@ -27,14 +27,15 @@ moves in one commit with the README's Building lines and `release/components.jso
   0001-0004 and 0009-0017 and 0021-0024 fitted to PS5_Mesa main (Crux2 by Press5elect; two from
   PS5CEMU-HAR, GPL-3.0), PSFlyCast's 119.88 Hz and variable refresh (0011, 0012), OGBox's HDR10
   framebuffers (0014) and OGBox's 0025 and 0026 (Mesa main merged up to `05eb1dc97c0` with 20 later
-  upstream fixes; the video-out open timed in the log). Everything PSFlyCast's own 0001-0008 did is
+  upstream fixes; the video-out open timed in the log), PS5_Mesa main's two commits of 18 December
+  (0021, 0022) and Mesa main of 22 December (0023). Everything PSFlyCast's own 0001-0008 did is
   in it: 0001, 0002 and 0007 are 0011, 0012 and 0014 unchanged, 0003-0006 are PS5 Mesa commits in
   the base, and 0008 is 0018 plus PS5 Mesa `f5610fe2709` in the base.
 - `build-radv-psflycast.sh` makes branch `psflycast-radv-27` of `../PS5_Mesa` from `BASE` with
   `git -c user.name=Claude -c user.email=noreply@anthropic.com am --committer-date-is-author-date`,
-  checks the result is the base plus one commit per patch, with the tree `EXPECTED_TREE` (`cb09c3343ae2`;
-  the revision is PSSwanStation's `c9a92597421d` where `commit.gpgsign` signs the commits, as in
-  the agents' machines, and `d2051d9f5571` where it does not: the same source), the subjects and
+  checks the result is the base plus one commit per patch, with the tree `EXPECTED_TREE` (`e9a88ad3468a`;
+  the revision is PSSwanStation's `3b4757e8c1e9` where `commit.gpgsign` signs the commits, as in
+  the agents' machines, and another where it does not: the same source), the subjects and
   PS5 Mesa commits the title relies on, and builds it with PS5_Vulkan's `tools/build-radv.sh`.
   `PSFLYCAST_RADV_REMAKE=1` makes the branch again. A full build is 679 steps.
   `CRUX2_MESA_PATCHES` is not read any more.
@@ -54,7 +55,7 @@ moves in one commit with the README's Building lines and `release/components.jso
   many it wrote.
 - PS5_Vulkan stays unmodified: the script passes it the Mesa revision and, for Mesa 27, runs a copy
   of its `build-radv.sh` with `amd-options` for `amd-use-llvm`. The driver is still compiled with
-  PS5_Vulkan's own SDK, `b83202b`; between it and `3345cde` (which PSSwanStation's PS5_Vulkan patch
+  PS5_Vulkan's own SDK, `b83202b`; between it and `88d6e41` (which PSSwanStation's PS5_Vulkan patch
   pins, and the title uses) the headers the driver includes only gained declarations.
 - `release/components.json` records the driver's tree (`git -C ../PS5_Mesa rev-parse
   psflycast-radv-27^{tree}`) and the patches in its `where`.
@@ -69,6 +70,10 @@ stops at its own sample's link; the host tool and `libc.prx` are made before tha
 
 ## What each version was built with
 
+The build after 131 is made with Flycast `dev` at `7cff2a08d` (22 December), the driver with
+`shell/ps5/mesa` 0021-0023 (`3b4757e8c1e9`, tree `e9a88ad3468a`), the payload SDK fork at `88d6e41`,
+libsmb2 `994bc15` (23 December) and FFmpeg n9.1; PS5_Vulkan `7f492b4`, the driver's SDK `b83202b` and
+mbedTLS v3.6.8 as before.
 v1.4.5 is made with Flycast `dev` at `2790586` (13 December) and libsmb2 `6923153` (14 December);
 the driver, PS5_Vulkan and the payload SDK fork as v1.4.4.
 The build after 118 is made with PS5_Mesa `75238ae4db32` and `shell/ps5/mesa` 0001-0020, the

@@ -19,7 +19,7 @@
 #   crash     the crash report (ps5_diag.cpp): 8 threads at once, faults inside it, no allocation
 #   sinden-usb  the Sinden Lightgun's USB (ps5_sinden_usb.cpp, ps5_sinden.cpp against a simulated
 #             gun, ASan, UBSan and TSan); its MJPEG decoder needs FFmpeg's source (FFMPEG_DIR, or
-#             ../deps-src/ffmpeg-n9.0.3) and the PC's ffmpeg, else that part says NOT RUN
+#             ../deps-src/ffmpeg-n9.1) and the PC's ffmpeg, else that part says NOT RUN
 #   sinden    the Sinden Lightgun's tracker (ps5_sinden_track.cpp) on drawn camera frames, under
 #             ASan and UBSan, then optimised (about a minute and a half)
 #   sinden-aim  the Sinden Lightgun's aim (ps5_sinden_map.h): the border's room, the aim into the
