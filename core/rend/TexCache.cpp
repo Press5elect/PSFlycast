@@ -30,6 +30,8 @@
 
 #ifdef _OPENMP
 #include <omp.h>
+#else
+#include "util/worker_thread.h"
 #endif
 
 extern bool pal_needs_update;
@@ -255,7 +257,28 @@ void UpscalexBRZ(int factor, u32* source, u32* dest, int width, int height, bool
 				xbrz_cfg, start, end);
 	}, 0, height);
 #else
-	xbrz::scale(factor, source, dest, width, height, has_alpha ? xbrz::ColorFormat::ARGB : xbrz::ColorFormat::RGB, xbrz_cfg);
+	const auto scaleRows = [=](int start, int end) {
+		xbrz::scale(factor, source, dest, width, height, has_alpha ? xbrz::ColorFormat::ARGB : xbrz::ColorFormat::RGB,
+				xbrz_cfg, start, end);
+	};
+	// Without OpenMP (PS5): the caller and a few threads that stay
+	constexpr int WORKERS = 3;
+	static WorkerThread *workers = new WorkerThread[WORKERS] { "xBRZ 1", "xBRZ 2", "xBRZ 3" };	// never stopped
+	const int parts = std::min({ WORKERS + 1, std::max(1, (int)config::MaxThreads), height / 16 });
+	if (parts <= 1)
+	{
+		scaleRows(0, height);
+		return;
+	}
+	std::future<void> done[WORKERS];
+	for (int i = 1; i < parts; i++)
+	{
+		workers[i - 1].start();
+		done[i - 1] = workers[i - 1].runFuture(scaleRows, height * i / parts, height * (i + 1) / parts);
+	}
+	scaleRows(0, height / parts);
+	for (int i = 1; i < parts; i++)
+		done[i - 1].get();
 #endif
 }
 
@@ -790,7 +813,7 @@ bool BaseTextureCacheData::Update()
 							// A pixel is part of the upscaled picture up to 2 rows away
 							first = std::max(0, first - 2);
 							last = std::min((int)height, last + 2);
-							// The whole texture can be shared between threads, a few rows aren't
+							// The whole texture is shared between threads, a few rows aren't
 							if (last - first <= height / 2)
 							{
 								PixelBuffer<u32> rows;
