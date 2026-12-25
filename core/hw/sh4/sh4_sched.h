@@ -42,6 +42,11 @@ void sh4_sched_request(int id, int cycles);
 bool sh4_sched_is_scheduled(int id);
 
 /*
+	Return the number of cycles since the callback was requested, 0 if it isn't scheduled
+*/
+int sh4_sched_since_request(int id);
+
+/*
 	Tick for *cycles*
 */
 void sh4_sched_tick(int cycles);

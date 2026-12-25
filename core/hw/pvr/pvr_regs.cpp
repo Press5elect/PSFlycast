@@ -111,6 +111,8 @@ u32 pvr_ReadReg(u32 addr)
 		DEBUG_LOG(PVR, "read %s.%c == %x", regName(addr),
 				((addr >> 26) & 7) == 2 ? 'b' : (addr & 0x2000000) ? '1' : '0',
 						PvrReg(addr, u32));
+	else
+		SPG_STATUS.scanline = spg_GetScanline();
 	return PvrReg(addr,u32);
 }
 
@@ -208,6 +210,15 @@ void pvr_WriteReg(u32 paddr,u32 data)
 		data &= 0x03FF33FF;
 		if (data != SPG_HBLANK_INT.full) {
 			SPG_HBLANK_INT.full = data;
+			rescheduleSPG();
+		}
+		return;
+
+	case SPG_VBLANK_INT_addr:
+	case SPG_VBLANK_addr:
+		data &= 0x03FF03FF;
+		if (PvrReg(addr, u32) != data) {
+			PvrReg(addr, u32) = data;
 			rescheduleSPG();
 		}
 		return;

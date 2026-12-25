@@ -15,3 +15,5 @@ float spg_GetFieldRate();
 void read_lightgun_position(int x, int y);
 void scheduleRenderDone(TA_context *cntx);
 void rescheduleSPG();
+// Current line, computed from the time since the last scheduled one
+u32 spg_GetScanline();

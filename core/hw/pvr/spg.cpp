@@ -1,6 +1,7 @@
 #include "spg.h"
 #include "hw/holly/holly_intc.h"
 #include "hw/holly/sb.h"
+#include "hw/sh4/sh4_if.h"
 #include "hw/sh4/sh4_sched.h"
 #include "hw/maple/maple_if.h"
 #include "serialize.h"
@@ -110,7 +111,23 @@ static int getNextSpgInterrupt()
 
 void rescheduleSPG()
 {
-	sh4_sched_request(vblank_schid, getNextSpgInterrupt());
+	// Keep the time spent since the last update, in the current line and those that weren't of interest
+	clc_pvr_scanline += sh4_sched_since_request(vblank_schid);
+	while (clc_pvr_scanline >= Line_Cycles && prv_cur_scanline + 1 < pvr_numscanlines)
+	{
+		prv_cur_scanline++;
+		clc_pvr_scanline -= Line_Cycles;
+	}
+	sh4_sched_request(vblank_schid, std::max(getNextSpgInterrupt() - (int)clc_pvr_scanline, 0));
+}
+
+u32 spg_GetScanline()
+{
+	if (Line_Cycles == 0)
+		return prv_cur_scanline;
+	const u32 cycles = clc_pvr_scanline + sh4_sched_since_request(vblank_schid)
+			+ SH4_TIMESLICE - p_sh4rcb->cntx.cycle_counter;
+	return (prv_cur_scanline + cycles / Line_Cycles) % pvr_numscanlines;
 }
 
 static int spg_line_sched(int tag, int cycles, int jitter, void *arg)

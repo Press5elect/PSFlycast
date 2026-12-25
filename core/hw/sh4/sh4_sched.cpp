@@ -144,6 +144,12 @@ bool sh4_sched_is_scheduled(int id)
 	return sch_list[id].end != -1;
 }
 
+int sh4_sched_since_request(int id)
+{
+	const sched_list& sched = sch_list[id];
+	return sched.end == -1 ? 0 : (int)(sh4_sched_now() - sched.start);
+}
+
 /* Returns how much time has passed for this callback */
 static int sh4_sched_elapsed(sched_list& sched)
 {
