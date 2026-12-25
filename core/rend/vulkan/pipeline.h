@@ -68,14 +68,35 @@ public:
 
 	void bindPerFrameDescriptorSets(vk::CommandBuffer cmdBuffer) {
 		cmdBuffer.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, pipelineLayout, 0, perFrameDescSet, nullptr);
+		boundPerPolyDescSet = vk::DescriptorSet{};
 	}
 
 private:
+	struct TextureKey
+	{
+		VkSampler sampler;
+		VkImageView imageView;
+
+		bool operator==(const TextureKey& other) const {
+			return sampler == other.sampler && imageView == other.imageView;
+		}
+	};
+	struct TextureKeyHash
+	{
+		size_t operator()(const TextureKey& key) const {
+			return std::hash<VkSampler>()(key.sampler) * 31 + std::hash<VkImageView>()(key.imageView);
+		}
+	};
+	void bindPerPolyDescriptorSet(vk::CommandBuffer cmdBuffer, vk::DescriptorSet descSet);
+
 	vk::PipelineLayout pipelineLayout;
 	DynamicDescSetAlloc perFrameAlloc;
 	DynamicDescSetAlloc perPolyAlloc;
 	vk::DescriptorSet perFrameDescSet = {};
 	std::unordered_map<const void *, vk::DescriptorSet> perPolyDescSets;
+	// Polygons that aren't Naomi 2 only need a texture and share the sets of those with the same one
+	std::unordered_map<TextureKey, vk::DescriptorSet, TextureKeyHash> textureDescSets;
+	vk::DescriptorSet boundPerPolyDescSet = {};
 };
 
 class PipelineManager

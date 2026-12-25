@@ -77,6 +77,7 @@ void DescriptorSets::updateUniforms(vk::Buffer buffer, u32 vertexUniformOffset, 
 {
 	perFrameDescSet = perFrameAlloc.alloc();
 	perPolyDescSets.clear();
+	textureDescSets.clear();
 
 	std::vector<vk::DescriptorBufferInfo> bufferInfos;
 	bufferInfos.emplace_back(buffer, vertexUniformOffset, sizeof(VertexShaderUniforms));
@@ -130,14 +131,28 @@ void DescriptorSets::bindPerPolyDescriptorSets(vk::CommandBuffer cmdBuffer, cons
 	auto it = perPolyDescSets.find(&poly);
 	if (it == perPolyDescSets.end())
 	{
-		perPolyDescSet = perPolyAlloc.alloc();
-		std::vector<vk::WriteDescriptorSet> writeDescriptorSets;
-
 		vk::DescriptorImageInfo imageInfo;
 		if (poly.texture != nullptr)
 		{
 			imageInfo = vk::DescriptorImageInfo(samplerManager->GetSampler(poly, punchThrough),
 					((Texture *)poly.texture)->GetReadOnlyImageView(), vk::ImageLayout::eShaderReadOnlyOptimal);
+			if (!poly.isNaomi2())
+			{
+				vk::DescriptorSet& sharedSet = textureDescSets[TextureKey{ imageInfo.sampler, imageInfo.imageView }];
+				if (sharedSet)
+				{
+					perPolyDescSets[&poly] = sharedSet;
+					bindPerPolyDescriptorSet(cmdBuffer, sharedSet);
+					return;
+				}
+				sharedSet = perPolyDescSet = perPolyAlloc.alloc();
+			}
+		}
+		if (!perPolyDescSet)
+			perPolyDescSet = perPolyAlloc.alloc();
+
+		std::vector<vk::WriteDescriptorSet> writeDescriptorSets;
+		if (poly.texture != nullptr) {
 			writeDescriptorSets.emplace_back(perPolyDescSet, 0, 0, vk::DescriptorType::eCombinedImageSampler, imageInfo);
 		}
 		else {
@@ -168,7 +183,7 @@ void DescriptorSets::bindPerPolyDescriptorSets(vk::CommandBuffer cmdBuffer, cons
 	else {
 		perPolyDescSet = it->second;
 	}
-	cmdBuffer.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, pipelineLayout, 1, perPolyDescSet, nullptr);
+	bindPerPolyDescriptorSet(cmdBuffer, perPolyDescSet);
 }
 
 void DescriptorSets::bindPerPolyDescriptorSets(vk::CommandBuffer cmdBuffer, const ModifierVolumeParam& mvParam, int polyNumber, vk::Buffer buffer,
@@ -197,7 +212,15 @@ void DescriptorSets::bindPerPolyDescriptorSets(vk::CommandBuffer cmdBuffer, cons
 	else {
 		perPolyDescSet = it->second;
 	}
-	cmdBuffer.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, pipelineLayout, 1, perPolyDescSet, nullptr);
+	bindPerPolyDescriptorSet(cmdBuffer, perPolyDescSet);
+}
+
+void DescriptorSets::bindPerPolyDescriptorSet(vk::CommandBuffer cmdBuffer, vk::DescriptorSet descSet)
+{
+	if (descSet == boundPerPolyDescSet)
+		return;
+	boundPerPolyDescSet = descSet;
+	cmdBuffer.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, pipelineLayout, 1, descSet, nullptr);
 }
 
 void DescriptorSets::nextFrame()
@@ -206,6 +229,7 @@ void DescriptorSets::nextFrame()
 	perPolyAlloc.nextFrame();
 	perFrameDescSet = vk::DescriptorSet{};
 	perPolyDescSets.clear();
+	textureDescSets.clear();
 }
 
 void DescriptorSets::term()
