@@ -119,11 +119,14 @@ static const InterruptID dmac_itr[] = { sh4_DMAC_DMTE0, sh4_DMAC_DMTE1, sh4_DMAC
 template<u32 ch>
 static void WriteCHCR(u32 addr, u32 data)
 {
+	// TE can only be cleared
+	const u32 te = DMAC_CHCR(ch).TE;
 	if constexpr (ch == 0 || ch == 1)
 		DMAC_CHCR(ch).full = data & 0xff0ffff7;
 	else
 		// no AL or RL on channels 2 and 3
 		DMAC_CHCR(ch).full = data & 0xff0afff7;
+	DMAC_CHCR(ch).TE &= te;
 
 	if (DMAC_CHCR(ch).TE == 0 && DMAC_CHCR(ch).DE && DMAC_DMAOR.DME)
 	{
@@ -218,10 +221,10 @@ static void WriteCHCR(u32 addr, u32 data)
            	DMAC_DAR(ch) = dst;
            	DMAC_DMATCR(ch) = len;
         }
-
-        InterruptPend(dmac_itr[ch], DMAC_CHCR(ch).TE);
-        InterruptMask(dmac_itr[ch], DMAC_CHCR(ch).IE);
     }
+	// Clearing TE or IE also cancels the interrupt when no transfer is started
+	InterruptPend(dmac_itr[ch], DMAC_CHCR(ch).TE);
+	InterruptMask(dmac_itr[ch], DMAC_CHCR(ch).IE);
 }
 
 //Init term res
