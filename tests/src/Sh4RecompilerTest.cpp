@@ -220,4 +220,41 @@ TEST_F(Sh4RecompilerTest, store64ToConstantAddress)
 	EXPECT_EQ(0x55667788u, results[1][1]);
 }
 
+// The same code called with another FPSCR.PR or SZ
+TEST_F(Sh4RecompilerTest, fpuModes)
+{
+	const u32 PR = 1 << 19, SZ = 1 << 20;
+	// fmov fr0,fr2 / fmov dr0,dr2; fadd fr4,fr6 / fadd dr4,dr6
+	const Program program { 0xF20C, 0xF640 };
+	const u32 regs[8] = { 0x11111111, 0x22222222, 0, 0, 0x3ff00000, 0x40000000, 0x40000000, 0x40400000 };
+	recompile(program, {});
+	int run = 0;
+	for (u32 mode : { SZ, 0u, PR, 0u, PR | SZ, PR, SZ, 0u, PR, 0u, SZ, 0u, SZ })
+	{
+		u32 results[2][8];
+		for (int i = 0; i < 2; i++)
+		{
+			setRegs({});
+			ctx->fpscr.full = 0x00040001 | mode;
+			ctx->UpdateFPSCR(ctx);
+			memcpy(&ctx->fr[0], regs, sizeof(regs));
+			if (i == 0)
+			{
+				interpreter->Step();
+				interpreter->Step();
+			}
+			else
+			{
+				sh4_sched_request(schedId, 2000);
+				recompiler->Start();
+				recompiler->Run();
+			}
+			memcpy(results[i], &ctx->fr[0], sizeof(regs));
+		}
+		for (int i = 0; i < 8; i++)
+			EXPECT_EQ(results[0][i], results[1][i]) << "run " << run << " mode " << std::hex << mode << " fr" << i;
+		run++;
+	}
+}
+
 #endif

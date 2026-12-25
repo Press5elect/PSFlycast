@@ -99,6 +99,9 @@ struct fpscr_t
 	};
 };
 
+constexpr u32 FPSCR_PR = 1 << 19;
+constexpr u32 FPSCR_SZ = 1 << 20;
+
 //sh4 interface
 class Sh4Executor
 {

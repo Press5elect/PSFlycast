@@ -112,6 +112,7 @@ bool RuntimeBlockInfo::Setup(u32 rpc,fpscr_t rfpu_cfg)
 	NextBlock = NullAddress;
 	BlockType = BET_SCL_Intr;
 	has_fpu_op = false;
+	fpu_mode_mask = 0;
 	temp_block = false;
 	
 	vaddr = rpc;
@@ -239,6 +240,23 @@ DynarecCodeEntryPtr DYNACALL rdv_BlockCheckFail(u32 addr)
 		Sh4Recompiler::Instance->ResetCache();
 	}
 	return (DynarecCodeEntryPtr)CC_RW2RX(compilePC(blockcheck_failures));
+}
+
+// The block at addr (physical) was compiled for another FPSCR.PR or SZ value. Compile it for the current one.
+DynarecCodeEntryPtr DYNACALL rdv_FpuModeCheckFail(u32 addr)
+{
+	DEBUG_LOG(DYNAREC, "rdv_FpuModeCheckFail @ %08x", addr);
+	u32 failures = 0;
+	RuntimeBlockInfoPtr block = bm_GetBlock(addr);
+	if (block)
+	{
+		failures = block->blockcheck_failures + 1;
+		if (failures > 5)
+			// use the temporary code buffer
+			smc_hotspots.insert(addr);
+		bm_DiscardBlock(block.get());
+	}
+	return (DynarecCodeEntryPtr)CC_RW2RX(compilePC(failures));
 }
 
 //Finds or compiles code @pc

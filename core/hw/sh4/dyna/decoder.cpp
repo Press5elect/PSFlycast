@@ -426,6 +426,7 @@ static void dec_param(DecParam p,shil_param& r1,shil_param& r2, u32 op)
 		break;
 
 	case PRM_FRN_SZ:
+		blk->fpu_mode_mask |= FPSCR_SZ;
 		if (state.cpu.FSZ64)
 		{
 			int rx=GetN(op)/2;
@@ -442,6 +443,7 @@ static void dec_param(DecParam p,shil_param& r1,shil_param& r2, u32 op)
 		break;
 
 	case PRM_FRM_SZ:
+		blk->fpu_mode_mask |= FPSCR_SZ;
 		if (state.cpu.FSZ64)
 		{
 			int rx=GetM(op)/2;
@@ -657,12 +659,14 @@ static bool dec_generic(u32 op)
 	if (op>=0xF000)
 	{
 		state.info.has_fpu=true;
-		if (state.cpu.FPR64) {
-			// fallback to interpreter for double float ops
-			// except fmov, flds, fsts and fneg that don't depend on PR
-			if (((op & 0xf) < 6 || (op & 0xf) > 0xc)	// fmov
-					&& (op & 0xef) != 0x0d				// flds, fsts
-					&& (op & 0xff) != 0x4d)				// fneg
+		// fmov, flds, fsts and fneg don't depend on PR
+		if (((op & 0xf) < 6 || (op & 0xf) > 0xc)	// fmov
+				&& (op & 0xef) != 0x0d				// flds, fsts
+				&& (op & 0xff) != 0x4d)				// fneg
+		{
+			blk->fpu_mode_mask |= FPSCR_PR;
+			if (state.cpu.FPR64)
+				// fallback to interpreter for double float ops
 				return false;
 		}
 

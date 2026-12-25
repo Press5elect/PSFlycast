@@ -64,6 +64,10 @@ static void ngen_blockcheckfail(u32 pc) {
 	rdv_BlockCheckFail(pc);
 }
 
+static void ngen_fpuModeCheckFail(u32 pc) {
+	rdv_FpuModeCheckFail(pc);
+}
+
 static void handle_sh4_exception(Sh4Context *ctx, SH4ThrownException& ex, u32 pc)
 {
 	if (pc & 1)
@@ -130,6 +134,16 @@ public:
 		current_opid = -1;
 
 		CheckBlock(force_checks, block);
+		if (block->fpu_mode_mask != 0)
+		{
+			// The same code can be called with another FPSCR.PR or SZ
+			mov(rax, (uintptr_t)&sh4ctx.fpscr.full);
+			mov(eax, dword[rax]);
+			and_(eax, block->fpu_mode_mask);
+			cmp(eax, block->fpu_cfg.full & block->fpu_mode_mask);
+			mov(call_regs[0], block->addr);
+			jne(reinterpret_cast<const void*>(CC_RX2RW(&ngen_fpuModeCheckFail)));
+		}
 
 		sub(rsp, STACK_ALIGN);
 

@@ -27,6 +27,7 @@ struct RuntimeBlockInfo
 	u32 guest_opcodes;
 	u32 host_opcodes;	// set by host code generator, optional
 	bool has_fpu_op;
+	u32 fpu_mode_mask;	// FPSCR bits (PR, SZ) this code depends on. Their values are in fpu_cfg
 	bool temp_block;
 	u32 blockcheck_failures;
 
