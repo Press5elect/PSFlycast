@@ -559,8 +559,9 @@ u64,f1,(u32 r1, u32 r2, u32 r3),
 	}
 	else
 	{
-		quo = 0;
-		rem = dividend;
+		// No exception on the sh4: each step shifts out the inverted high bit of the dividend
+		quo = ~r3;
+		rem = r1;
 	}
 
 	u64 rv;
@@ -585,12 +586,20 @@ shil_opc(div32s)
 shil_canonical
 (
 u64,f1,(u32 r1, s32 r2, s32 r3),
+	if (r2 == 0)
+	{
+		// No exception on the sh4: each step shifts out the inverted high bit of the dividend
+		u64 rv;
+		((u32*)&rv)[0] = ~r3;
+		((u32*)&rv)[1] = r1;
+		return rv;
+	}
 	s64 dividend = ((s64)r3 << 32) | r1;
 	// 1's complement -> 2's complement
 	if (dividend < 0)
 		dividend++;
 
-	s32 quo = (s32)(r2 ? dividend / r2 : 0);
+	s32 quo = (s32)(dividend / r2);
 	s32 rem = dividend - quo * r2;
 	u32 negative = (r3 ^ r2) & 0x80000000;
 	// 2's complement -> 1's complement

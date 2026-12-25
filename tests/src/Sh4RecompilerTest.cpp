@@ -1,0 +1,223 @@
+// Runs small programs with the recompiler and compares the result with the interpreter's
+#include "types.h"
+
+#if FEAT_SHREC != DYNAREC_NONE
+#include "gtest/gtest.h"
+#include "emulator.h"
+#include "cfg/option.h"
+#include "hw/mem/addrspace.h"
+#include "oslib/oslib.h"
+#include "hw/sh4/sh4_if.h"
+#include "hw/sh4/sh4_mmr.h"
+#include "hw/sh4/sh4_sched.h"
+#include <array>
+#include <vector>
+
+class Sh4RecompilerTest : public ::testing::Test
+{
+protected:
+	static constexpr u32 START_PC = 0x8C010000;
+	using Program = std::vector<u16>;
+
+	struct State
+	{
+		std::array<u32, 16> r;
+		u32 mach, macl;
+		u32 t;
+
+		bool operator==(const State& other) const {
+			return r == other.r && mach == other.mach && macl == other.macl && t == other.t;
+		}
+	};
+
+	void SetUp() override
+	{
+		os_InstallFaultHandler();	// for writes to pages that contain compiled code
+		emu.init(DC_PLATFORM_DREAMCAST);
+		ctx = &p_sh4rcb->cntx;
+		interpreter = Get_Sh4Interpreter();
+		interpreter->Init();
+		config::DynarecEnabled.override(true);
+		recompiler = emu.getSh4Executor();	// initialized by emu.init()
+		schedId = sh4_sched_register(0, stopCpu, this);
+	}
+
+	void TearDown() override
+	{
+		sh4_sched_unregister(schedId);
+		emu.term();
+		os_UninstallFaultHandler();
+	}
+
+	static int stopCpu(int tag, int cycles, int jitter, void *arg)
+	{
+		((Sh4RecompilerTest *)arg)->recompiler->Stop();
+		return 0;
+	}
+
+	static u16 mov(int n, int imm) { return 0xE000 | (n << 8) | (u8)imm; }
+	static u16 op2(u16 op, int n, int m) { return op | (n << 8) | (m << 4); }
+
+	void setRegs(const std::array<u32, 16>& r)
+	{
+		std::copy(r.begin(), r.end(), std::begin(ctx->r));
+		ctx->mac.full = 0;
+		ctx->sr.setFull(0x700000F0);
+		ctx->fpscr.full = 0x00040001 | (sz ? 1 << 20 : 0);
+		ctx->UpdateFPSCR(ctx);
+		ctx->pc = START_PC;
+	}
+
+	State getState() const
+	{
+		State s;
+		std::copy(std::begin(ctx->r), std::end(ctx->r), s.r.begin());
+		s.mach = ctx->mac.h;
+		s.macl = ctx->mac.l;
+		s.t = ctx->sr.T;
+		return s;
+	}
+
+	State interpret(const Program& program, const std::array<u32, 16>& regs)
+	{
+		writeProgram(program);
+		setRegs(regs);
+		for (size_t i = 0; i < program.size(); i++)
+			interpreter->Step();
+		return getState();
+	}
+
+	State recompile(const Program& program, const std::array<u32, 16>& regs)
+	{
+		writeProgram(program);
+		setRegs(regs);
+		recompiler->ResetCache();
+		sh4_sched_request(schedId, 2000);
+		recompiler->Start();
+		recompiler->Run();
+		return getState();
+	}
+
+	void compare(const Program& program, const std::array<u32, 16>& regs = {})
+	{
+		State expected = interpret(program, regs);
+		State actual = recompile(program, regs);
+		for (int i = 0; i < 16; i++)
+			EXPECT_EQ(expected.r[i], actual.r[i]) << "r" << i;
+		EXPECT_EQ(expected.macl, actual.macl);
+		EXPECT_EQ(expected.t, actual.t);
+	}
+
+	// 32-step division: r1 = r3:r1 / r2
+	Program division(bool isSigned, bool constants = false)
+	{
+		Program p;
+		if (constants)
+		{
+			p.push_back(mov(1, 100));
+			p.push_back(mov(2, 7));
+			p.push_back(mov(3, 0));
+		}
+		p.push_back(isSigned ? op2(0x2007, 3, 2) : 0x0019);	// div0s r2,r3 / div0u
+		for (int i = 0; i < 32; i++)
+		{
+			p.push_back(0x4124);			// rotcl r1
+			p.push_back(op2(0x3004, 3, 2));	// div1 r2,r3
+		}
+		p.push_back(0x4124);				// rotcl r1
+		if (isSigned)
+			p.push_back(op2(0x300e, 1, 0));	// addc r0,r1
+		return p;
+	}
+
+	Sh4Context *ctx = nullptr;
+	Sh4Executor *interpreter = nullptr;
+	Sh4Executor *recompiler = nullptr;
+	int schedId = -1;
+	bool sz = false;
+
+private:
+	void writeProgram(const Program& program)
+	{
+		u32 addr = START_PC;
+		for (u16 op : program) {
+			addrspace::write16(addr, op);
+			addr += 2;
+		}
+		addrspace::write16(addr, 0xAFFE);		// bra .
+		addrspace::write16(addr + 2, 0x0009);	// nop
+	}
+};
+
+TEST_F(Sh4RecompilerTest, mul16ByOne)
+{
+	for (u32 v : { 0x00020003u, 0x12348765u, 0xffffffffu, 1u, 0x10000u })
+	{
+		compare({ mov(2, 1), op2(0x200E, 1, 2), 0x031A }, { 0, v });	// mulu.w r2,r1; sts macl,r3
+		compare({ mov(2, 1), op2(0x200F, 1, 2), 0x031A }, { 0, v });	// muls.w r2,r1; sts macl,r3
+		compare({ mov(2, 1), op2(0x0007, 1, 2), 0x031A }, { 0, v });	// mul.l r2,r1; sts macl,r3
+	}
+}
+
+TEST_F(Sh4RecompilerTest, shiftByConstant)
+{
+	for (int shift = -128; shift < 128; shift++)
+		for (u32 v : { 0x80000001u, 0x7fffffffu })
+		{
+			compare({ mov(2, shift), op2(0x400D, 1, 2) }, { 0, v });	// shld r2,r1
+			compare({ mov(2, shift), op2(0x400C, 1, 2) }, { 0, v });	// shad r2,r1
+		}
+}
+
+TEST_F(Sh4RecompilerTest, division)
+{
+	const u32 values[] = { 0, 1, 7, 100, 0x7fffffff, 0x80000000, 0x80000001, 0xffffffff, 0xffffff9c };
+	for (u32 a : values)
+		for (u32 b : values)
+		{
+			compare(division(false), { 0, a, b, 0 });
+			// the dividend is in one's complement
+			const u32 sign = (s32)a >> 31;
+			compare(division(true), { 0, a + sign, b, sign });
+		}
+}
+
+TEST_F(Sh4RecompilerTest, divisionByZeroResult)
+{
+	EXPECT_EQ(0xffffffffu, recompile(division(false), { 0, 100, 0, 0 }).r[1]);
+	EXPECT_EQ((u32)-1, recompile(division(true), { 0, 100, 0, 0 }).r[1]);
+	EXPECT_EQ(1u, recompile(division(true), { 0, (u32)-101, 0, (u32)-1 }).r[1]);
+}
+
+TEST_F(Sh4RecompilerTest, divisionOfConstants)
+{
+	compare(division(false, true));
+	compare(division(true, true));
+}
+
+TEST_F(Sh4RecompilerTest, store64ToConstantAddress)
+{
+	sz = true;
+	// r1 = 0xa5000040 (32-bit video ram); fmov.d dr0,@r1
+	const Program program { mov(1, 0xa5), 0x4128, 0x4118, 0x7140, 0xF10A };
+	u32 results[2][2];
+	for (int i = 0; i < 2; i++)
+	{
+		addrspace::write32(0xa5000040, 0);
+		addrspace::write32(0xa5000044, 0);
+		*(u32 *)&ctx->fr[0] = 0x11223344;
+		*(u32 *)&ctx->fr[1] = 0x55667788;
+		if (i == 0)
+			interpret(program, {});
+		else
+			recompile(program, {});
+		results[i][0] = addrspace::read32(0xa5000040);
+		results[i][1] = addrspace::read32(0xa5000044);
+	}
+	EXPECT_EQ(0x11223344u, results[0][0]);
+	EXPECT_EQ(0x55667788u, results[0][1]);
+	EXPECT_EQ(0x11223344u, results[1][0]);
+	EXPECT_EQ(0x55667788u, results[1][1]);
+}
+
+#endif
