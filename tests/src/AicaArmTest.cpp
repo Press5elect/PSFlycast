@@ -1020,6 +1020,44 @@ TEST_F(AicaArmTest, LdmStmTest)
 	ASSERT_EQ(*(u32*)&aica_ram[0x1100], 0x1000 + 12);
 }
 
+TEST_F(AicaArmTest, LdmStmOneRegisterTest)
+{
+	*(u32*)&aica_ram[0x10fc] = 0x11;
+	*(u32*)&aica_ram[0x1100] = 0x22;
+	*(u32*)&aica_ram[0x1104] = 0x33;
+	struct { u32 op; u32 value; u32 base; } loads[] = {
+		{ 0xe8900002, 0x22, 0x1100 },	// ldmia r0, {r1}
+		{ 0xe8b00002, 0x22, 0x1104 },	// ldmia r0!, {r1}
+		{ 0xe9100002, 0x11, 0x1100 },	// ldmdb r0, {r1}
+		{ 0xe9300002, 0x11, 0x10fc },	// ldmdb r0!, {r1}
+		{ 0xe9900002, 0x33, 0x1100 },	// ldmib r0, {r1}
+	};
+	for (const auto& test : loads)
+	{
+		PrepareOp(test.op);
+		arm_Reg[0].I = 0x1100;
+		RunOp();
+		ASSERT_EQ(arm_Reg[1].I, test.value) << std::hex << test.op;
+		ASSERT_EQ(arm_Reg[0].I, test.base) << std::hex << test.op;
+	}
+	struct { u32 op; u32 address; u32 base; } stores[] = {
+		{ 0xe8800002, 0x1100, 0x1100 },	// stmia r0, {r1}
+		{ 0xe8a00002, 0x1100, 0x1104 },	// stmia r0!, {r1}
+		{ 0xe9000002, 0x10fc, 0x1100 },	// stmdb r0, {r1}
+		{ 0xe9200002, 0x10fc, 0x10fc },	// stmdb r0!, {r1}
+	};
+	for (const auto& test : stores)
+	{
+		PrepareOp(test.op);
+		*(u32*)&aica_ram[test.address] = 0;
+		arm_Reg[0].I = 0x1100;
+		arm_Reg[1].I = 0xcafe;
+		RunOp();
+		ASSERT_EQ(*(u32*)&aica_ram[test.address], 0xcafe) << std::hex << test.op;
+		ASSERT_EQ(arm_Reg[0].I, test.base) << std::hex << test.op;
+	}
+}
+
 TEST_F(AicaArmTest, RegAllocTest)
 {
 	u32 ops[] = {

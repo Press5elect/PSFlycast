@@ -423,6 +423,8 @@ static ArmOp decodeArmOp(u32 opcode, u32 arm_pc)
 					arm_printf("ARM: MEM TFX R %08X -> %08X", opcode, newbits.full);
 
 					op = decodeArmOp(newbits.full, arm_pc);
+					// The base register only changes when requested, unlike with post-indexed LDR/STR
+					op.write_back = op.write_back && bits.write_back;
 					op.cycles += 4;
 					return op;
 				}
@@ -456,6 +458,8 @@ static ArmOp decodeArmOp(u32 opcode, u32 arm_pc)
 					arm_printf("ARM: MEM TFX W %08X -> %08X", opcode, newbits.full);
 
 					op = decodeArmOp(newbits.full, arm_pc);
+					// The base register only changes when requested, unlike with post-indexed LDR/STR
+					op.write_back = op.write_back && bits.write_back;
 					op.cycles += 4;
 					return op;
 				}
