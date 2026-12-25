@@ -494,6 +494,7 @@ public:
 		case BET_StaticCall:
 			//next_pc = block->BranchBlock;
 			mov(dword[rax], block->BranchBlock);
+			genNextBlockJump(block->BranchBlock);
 			break;
 
 		case BET_Cond_0:
@@ -513,9 +514,11 @@ public:
 				cmp(dword[rdx], block->BlockType & 1);
 				Xbyak::Label branch_not_taken;
 
-				jne(branch_not_taken, T_SHORT);
+				jne(branch_not_taken, T_NEAR);
 				mov(dword[rax], block->BranchBlock);
+				genNextBlockJump(block->BranchBlock);
 				L(branch_not_taken);
+				genNextBlockJump(block->NextBlock);
 			}
 			break;
 
@@ -526,6 +529,7 @@ public:
 			mov(rdx, (size_t)&sh4ctx.jdyn);
 			mov(edx, dword[rdx]);
 			mov(dword[rax], edx);
+			genNextBlockJump();
 			break;
 
 		case BET_DynamicIntr:
@@ -714,7 +718,21 @@ public:
 		L(slice_loop);
 		mov(rax, (size_t)&sh4ctx.pc);
 		mov(call_regs[0], dword[rax]);
+		Xbyak::Label translate;
+		Xbyak::Label run_block;
+		// Without address translation, get the block from the table directly (bm_GetCode)
+		mov(rax, (uintptr_t)&mmu::mmuOn);
+		cmp(byte[rax], 0);
+		jne(translate);
+		mov(eax, call_regs[0]);
+		shr(eax, 1);
+		and_(eax, FPCB_MASK);
+		mov(rdx, (uintptr_t)&p_sh4rcb->fpcb[0]);
+		mov(rax, qword[rdx + rax * 8]);
+		jmp(run_block);
+		L(translate);
 		call(bm_GetCodeByVAddr);
+		L(run_block);
 		call(rax);
 		mov(rax, (uintptr_t)&sh4ctx.cycle_counter);
 		mov(ecx, dword[rax]);
@@ -824,6 +842,32 @@ public:
 	}
 
 private:
+	// End of block: go straight to the next one, through the block table, unless the time slice is over.
+	// The address is known or in edx. rax: &sh4ctx.pc, which is already set.
+	// The table entry is that of the current block at this address, or ngen_FailedToFindBlock.
+	void genNextBlockJump(u32 addr = NullAddress)
+	{
+		if (mmu::enabled())
+			return;
+		Xbyak::Label endOfSlice;
+		cmp(dword[rax + ((u8 *)&sh4ctx.cycle_counter - (u8 *)&sh4ctx.pc)], 0);
+		jle(endOfSlice);
+		add(rsp, STACK_ALIGN);
+		if (addr != NullAddress)
+		{
+			mov(rax, (uintptr_t)&p_sh4rcb->fpcb[(addr >> 1) & FPCB_MASK]);
+			jmp(qword[rax]);
+		}
+		else
+		{
+			shr(edx, 1);
+			and_(edx, FPCB_MASK);
+			mov(rax, (uintptr_t)&p_sh4rcb->fpcb[0]);
+			jmp(qword[rax + rdx * 8]);
+		}
+		L(endOfSlice);
+	}
+
 	void genMmuLookup(const RuntimeBlockInfo* block, const shil_opcode& op, u32 write)
 	{
 		if (mmu::enabled())
