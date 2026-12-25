@@ -82,7 +82,12 @@ Some additional Flycast features, including online services, netplay and RetroAc
 
 ## Latest release
 
-The latest published release is **[v1.4.5](https://github.com/Press5elect/PSFlycast/releases/tag/v1.4.5)** (build 131, published 16 December 2026).
+The latest release is **[v1.4.6](https://github.com/Press5elect/PSFlycast/releases/tag/v1.4.6)** (build 137).
+
+Its code was run on a PS5 as test build 136: two games at 100% of full speed at 2160 lines on a 119.88 Hz HDR10 output, one of them a Windows CE game that rewrites large textures. These count as **not** confirmed on a console:
+
+- The exact steps that froze one Windows CE game (its code correction was applied and the game ran at full speed).
+- The processor, sound, video and disc drive fixes, one by one, and the rewind's pictures.
 
 Of v1.4.5's changes, only the GameHacking.org cheat download was seen working on a PS5 (on a test build). These still count as **not** tested on a console:
 
@@ -90,7 +95,7 @@ Of v1.4.5's changes, only the GameHacking.org cheat download was seen working on
 - The Cheats pages' new rows and Game options on a game's page.
 - The faster library, libsmb2 of 14 December, Flycast of 13 December and the texture DMA change.
 
-The v1.4.4 test build (build 121) was run on a PS5 and confirmed as working; of its new parts, the Sinden Lightgun (never used with a gun), going back to the build before an update, the trophy notifications, the new graphics driver's HDR10, 119.88 Hz and variable refresh rate, and frame generation's still guard were not recorded as tried.
+The v1.4.4 test build (build 121) was run on a PS5 and confirmed as working; of its new parts, the Sinden Lightgun (never used with a gun), going back to the build before an update, the trophy notifications, the variable refresh rate (refused on the console tried), and frame generation's still guard were not recorded as tried.
 
 Earlier releases and test builds have their own console-test history. See [What has run on a console](shell/ps5/docs/history/console-testing.md) for a version-by-version record. Do not assume that every feature listed above or in Flycast's upstream documentation has been validated on PS5.
 

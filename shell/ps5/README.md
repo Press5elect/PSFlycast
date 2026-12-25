@@ -42,8 +42,16 @@ everything in it.
 
 ## Status
 
-Latest release: **v1.4.5** (build 131). It is built
+Latest release: **v1.4.6** (build 137). It is built
 on Flycast's `dev` branch, the one Flycast's nightly builds are made from.
+
+v1.4.6's code (its test build 136) ran on a console: a Windows CE game that rewrites large textures
+at 100% of full speed over 86 seconds of play with "Upscale textures up to" at 1024 for part of it
+(build 135 fell to 87% there), and another game at 100% over 177 seconds, at 2160 lines, on a
+119.88 Hz HDR10 output, streamed from a network share. Build 135 ran the Windows CE game that froze
+at full speed with its code corrected; the steps that froze it were not reported as tried. Not
+looked at one by one on a console: the processor, sound, video and disc drive fixes, and the
+rewind's pictures.
 
 v1.4.0 ran on a console: its new Settings, and a game's own options, which crashed (v1.4.1 fixes
 the crash found in them: leaving them read what was already freed). v1.4.2's code ran on a console and
@@ -56,15 +64,13 @@ page, the faster library, libsmb2's fixes, Flycast of 13 December and the textur
 v1.4.4's test build 121 ran on a console, confirmed by the owner as working; which
 of its new parts were tried was not recorded, so these still count as not run: the Sinden
 Lightgun (never used with a gun), going back to the build before, the trophy notifications, the
-new driver's HDR10, 119.88 Hz and VRR, frame generation's still guard. Not run on a console yet
+variable refresh rate (refused on the console tried), frame generation's still guard. Not run on a console yet
 either: the Flycast update (the full MMU on
 demand among it), extended storage and the driver's memory fix; v1.4.1's fixes and faster menus;
 the one look on the other screens (Home, a game's page, the quick menu and its pages, the
 dialogs, the bars); the new cover matching; and from v1.3.9 PlayStation Move, SSAA's
 down-sampling, the HDR brightness screen, a memory card actually copied by the sync, Kept in
 memory logs, Circle confirms and deleting a save state.
-The test builds after it (132 first) have not run on a console: the faster Windows CE games, the
-processor, sound, video and disc drive fixes, Flycast of 25 December and the new driver.
 `classic_ui = 1` in `data/frontend.cfg` brings the Settings of v1.3.9 back.
 What was run on a console, version by version, and what was not, is in
 [docs/history/console-testing.md](https://github.com/Press5elect/PSFlycast/blob/main/shell/ps5/docs/history/console-testing.md).
@@ -76,20 +82,19 @@ What was run on a console, version by version, and what was not, is in
 If something fails, `flycast-boot.log` says where. Its first lines name the
 build, as does Settings > About.
 
-## Next version (in test)
+## New in v1.4.6
 
 Changed:
 
 - **Windows CE games** have more done for each picture: Flycast's own memory timing again (a third
   more pictures in one game tried on a PC), 33 to 40% less work for the emulator in the three games
   measured there, and compiled code kept in 32 MB instead of 10, so that it is compiled again less.
-  From build 133 memory is accessed without a call (12 and 13% less work again in the two games
-  measured at 400 MHz).
+  Memory is accessed without a call (12 and 13% less work again in the two games measured at
+  400 MHz).
 - **Large textures a game rewrites all the time** are watched for changes with far fewer system
-  calls: about 80 times fewer in one game on a PC (build 133). With texture upscaling, one rewritten
-  with the same picture isn't upscaled again (build 134), and when a few rows change only those are
-  upscaled and sent to the graphics processor. A whole texture is upscaled by three threads instead
-  of one (build 136).
+  calls: about 80 times fewer in one game on a PC. With texture upscaling, one rewritten with the
+  same picture isn't upscaled again, and when a few rows change only those are upscaled and sent to
+  the graphics processor. A whole texture is upscaled by three threads instead of one.
 - **The recompiler** goes from one block of code to the next without its main loop, and pictures
   with many polygons of one texture take less work to record.
 - **Flycast** of 25 December: texture uploads keep their memory between pictures, Naomi 2 games
@@ -113,8 +118,7 @@ Fixed:
 - **Disc drive**: play from the position a seek left, requests with unusual sizes, and reads of no
   sectors.
 - **A Windows CE game froze on its loading picture** when a new game was started after leaving a
-  level during its intro. The fault is the game's own; its code is corrected when it is compiled
-  (build 135).
+  level during its intro. The fault is the game's own; its code is corrected when it is compiled.
 
 ## New in v1.4.5
 
@@ -312,44 +316,9 @@ Fixed:
   shown for a state whose picture was loading, a disabled entry looking enabled, arrows on entries
   that open no page, a long pin's name split in two, the restart notice over the hints.
 
-## New in v1.4.0
-
-Added:
-
-- **Home**, the first place on start: the game played last with Resume and its page, what is true
-  now, and the games played lately. **Open on** (Settings > Library) chooses Home or the Library.
-- **Your own folders** (Settings > Games and saves > Folders): add game folders anywhere, choose
-  where BIOS files, save states, covers, texture packs, cheats and game videos are kept, and
-  **Look For My Files**, which looks through a drive, a share or a folder and lists what it
-  recognises. Nothing is moved or copied.
-- **New Settings**: eight areas with three levels (Essentials, More, Everything), one line a
-  setting with everything about it beside, a search through every setting and your games, pins,
-  and the settings changed from their default (R3 puts one back). Descriptions are Flycast's own
-  where Flycast has the setting.
-
-Changed:
-
-- **One look everywhere**: Home, a game's page, the quick menu and its pages, a game's own options,
-  the dialogs, the top bar and the button hints are drawn like the new Settings: frosted cards,
-  icons, and the focus lit and ringed in the skin's accent. The skin, the accent colour and the
-  backdrop now colour every one of them.
-- **A game's page** (Triangle) fills the screen: its picture, Play, Load State, Its Options, Cheats
-  and Manage, and the page of each under them.
-- **A game's own options** from the quick menu ("Game options") are the new Settings for that game:
-  the same areas and descriptions, a dot on each value of its own, R3 puts one back to the
-  Settings for every game, Square twice puts all of them back.
-- **The top bar** holds places only: Home, Library and Disc. Where the games are kept (All, Console,
-  USB, Share) is a filter of the Library. The Library opens on All.
-- **A game asks before it starts** when the drive holding the save states you chose is not in.
-- **Covers are found for more games**: a game in a .zip, .7z or .rar is looked up in the libretro
-  collection as a disc is; a name the collection does not have exactly is matched against its
-  list without case, punctuation and tags, the region and disc closest; TheGamesDB's results are
-  chosen by the disc's product ID, then by the exact title, before its first result; and a game
-  no cover was found for is asked for again after 30 days (those of earlier versions at once).
-
 ## Older versions
 
-The notes of v1.3.9 and earlier are in
+The notes of v1.4.0 and earlier are in
 [docs/history/changelog.md](https://github.com/Press5elect/PSFlycast/blob/main/shell/ps5/docs/history/changelog.md).
 
 ## What you need

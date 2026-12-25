@@ -1,8 +1,43 @@
 # Older versions
 
-The README's notes of v1.3.8 and earlier, as they were released. The newest versions' notes stay
+The README's notes of v1.4.0 and earlier, as they were released. The newest versions' notes stay
 in the README (shell/ps5/README.md), which the title's folder carries; move a version here when it
 is no longer one of the last five.
+
+## New in v1.4.0
+
+Added:
+
+- **Home**, the first place on start: the game played last with Resume and its page, what is true
+  now, and the games played lately. **Open on** (Settings > Library) chooses Home or the Library.
+- **Your own folders** (Settings > Games and saves > Folders): add game folders anywhere, choose
+  where BIOS files, save states, covers, texture packs, cheats and game videos are kept, and
+  **Look For My Files**, which looks through a drive, a share or a folder and lists what it
+  recognises. Nothing is moved or copied.
+- **New Settings**: eight areas with three levels (Essentials, More, Everything), one line a
+  setting with everything about it beside, a search through every setting and your games, pins,
+  and the settings changed from their default (R3 puts one back). Descriptions are Flycast's own
+  where Flycast has the setting.
+
+Changed:
+
+- **One look everywhere**: Home, a game's page, the quick menu and its pages, a game's own options,
+  the dialogs, the top bar and the button hints are drawn like the new Settings: frosted cards,
+  icons, and the focus lit and ringed in the skin's accent. The skin, the accent colour and the
+  backdrop now colour every one of them.
+- **A game's page** (Triangle) fills the screen: its picture, Play, Load State, Its Options, Cheats
+  and Manage, and the page of each under them.
+- **A game's own options** from the quick menu ("Game options") are the new Settings for that game:
+  the same areas and descriptions, a dot on each value of its own, R3 puts one back to the
+  Settings for every game, Square twice puts all of them back.
+- **The top bar** holds places only: Home, Library and Disc. Where the games are kept (All, Console,
+  USB, Share) is a filter of the Library. The Library opens on All.
+- **A game asks before it starts** when the drive holding the save states you chose is not in.
+- **Covers are found for more games**: a game in a .zip, .7z or .rar is looked up in the libretro
+  collection as a disc is; a name the collection does not have exactly is matched against its
+  list without case, punctuation and tags, the region and disc closest; TheGamesDB's results are
+  chosen by the disc's product ID, then by the exact title, before its first result; and a game
+  no cover was found for is asked for again after 30 days (those of earlier versions at once).
 
 ## New in v1.3.9
 

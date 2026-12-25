@@ -3,6 +3,25 @@
 The console test record of every version, as the README's Status had it up to v1.3.8, newest
 first. Each later version adds its own paragraph at the top. Say plainly what was not run.
 
+## v1.4.6
+
+Test builds 132 to 136 were handed out. From the owner's reports and logs (25 December 2026):
+
+- Build 133 ran a Windows CE game that rewrites large textures at full speed at 400 MHz with 6x
+  texture upscaling, "Upscale textures up to" at 256.
+- Build 135 ran the same game at 100%, but with "Upscale textures up to" at 512 or 1024 its slowest
+  ten seconds were 87%. It also ran the Windows CE game that froze, at 100% over 121 seconds, with
+  its code corrected at both starts.
+- Build 136 ran the first game at 100% over 86 seconds (slowest ten seconds 99%), 1024 set for part
+  of it, with the per-pixel renderer at 2160 lines, SMAA and full frame generation; and another game
+  at 100% over 177 seconds. The output was 3840 x 2160 at 119.88 Hz with HDR10 framebuffers; the
+  console refused the variable refresh rate. Network shares, game videos and the RetroAchievements
+  login worked.
+
+Not recorded as tried: the exact steps that froze the game of build 135, 1024 at 200 MHz, the
+processor, sound, video and disc drive fixes one by one, and the rewind's pictures (rewind was off).
+The release is build 137, the same code as build 136.
+
 ## v1.4.5
 
 Test builds 123 to 130 were handed out. The owner's reports on them show the GameHacking.org
