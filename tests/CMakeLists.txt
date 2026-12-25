@@ -34,6 +34,7 @@ target_sources(${PROJECT_NAME} PRIVATE
         src/hw/gdrom/GdromSubcodeTest.cpp
         src/hw/gdrom/GdromCommandTest.cpp
         src/hw/aica/AicaRegisterTest.cpp
+        src/hw/sh4/InterruptTest.cpp
         src/hw/sh4/StoreQueueTest.cpp
         src/hw/sh4/modules/DmacTest.cpp
         src/hw/sh4/modules/TimerTest.cpp

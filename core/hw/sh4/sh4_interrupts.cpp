@@ -85,7 +85,7 @@ static const InterptSourceList_Entry InterruptSourceList[sh4_INT_ID_COUNT] =
 
 	//REF
 	{ GIPB(2), Sh4Ex_REF_RCMI },		//sh4_REF_RCMI
-	{ GIPA(2), Sh4Ex_REF_ROVI },		//sh4_REF_ROVI
+	{ GIPB(2), Sh4Ex_REF_ROVI },		//sh4_REF_ROVI
 };
 
 //Maps siid -> EventID
@@ -118,7 +118,8 @@ void SIIDRebuild()
 	//rebuild interrupt table
 	for (int ilevel = 0; ilevel < 16; ilevel++)
 	{
-		for (int isrc = 0; isrc < sh4_INT_ID_COUNT; isrc++)
+		// Sources with the same level are served in the order of the list
+		for (int isrc = sh4_INT_ID_COUNT - 1; isrc >= 0; isrc--)
 		{
 			if (InterruptSourceList[isrc].GetPrLvl() == ilevel)
 			{
