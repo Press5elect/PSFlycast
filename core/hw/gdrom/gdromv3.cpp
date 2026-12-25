@@ -1380,7 +1380,7 @@ static int statusSched(int tag, int cycles, int jitter, void *arg)
 	{
 		GDStatus.DSC = 1;
 		int prevCddaStatus = cdda.status;
-		if (nextStatus == GD_PAUSE && cdda.status == cdda_t::Playing)
+		if (nextStatus == GD_PAUSE && (cdda.status == cdda_t::Playing || SecNumber.Status == GD_SEEK))
 			cdda.status = cdda_t::Paused;
 		else if (nextStatus == GD_STANDBY)
 			cdda.status = cdda_t::Terminated;

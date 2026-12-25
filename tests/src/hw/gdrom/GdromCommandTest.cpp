@@ -3,6 +3,8 @@
 #include "emulator.h"
 #include "hw/gdrom/gdrom_if.h"
 #include "hw/gdrom/gdromv3.h"
+#include "hw/sh4/sh4_if.h"
+#include "hw/sh4/sh4_sched.h"
 #include <array>
 #include <vector>
 
@@ -109,4 +111,24 @@ TEST_F(GdromCommandTest, InvalidPlayAndSeekAreRefused)
 		ASSERT_EQ(0x24, error[8]);	// Invalid field in command packet
 		ASSERT_FALSE(isError());
 	}
+}
+
+TEST_F(GdromCommandTest, PlayFromASeekPosition)
+{
+	auto run = [](int ms) {
+		for (int i = 0; i < ms * 200000 / SH4_TIMESLICE; i++)
+		{
+			Sh4cntx.sh4_sched_next -= SH4_TIMESLICE;
+			sh4_sched_tick(SH4_TIMESLICE);
+		}
+	};
+	send({ SPI_CD_PLAY, 1, 0, 0x10, 0, 0, 0, 0, 0, 0x20, 0 });
+	send({ SPI_CD_SEEK, 1, 0, 0x18, 0 });
+	run(100);
+	ASSERT_EQ(GD_PAUSE, SecNumber.Status);
+	ASSERT_EQ(cdda_t::Paused, cdda.status);
+	send({ SPI_CD_PLAY, 7 });
+	// about to play (there's no disc in this test)
+	ASSERT_EQ(GD_BUSY, SecNumber.Status);
+	ASSERT_EQ(0x1800u, cdda.CurrAddr.FAD);
 }
