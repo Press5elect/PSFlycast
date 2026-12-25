@@ -155,3 +155,51 @@ TEST_F(FramebufferWriteTest, Mode8888MatchesReference)
 {
 	sweep(6);
 }
+
+// The dither only decides which pixels are rounded up: over a 4x4 block, the average is
+// the original colour, whatever was drawn below it.
+TEST_F(FramebufferWriteTest, DitherKeepsTheAverageColor)
+{
+	FB_W_CTRL_type ctrl{};
+	ctrl.fb_dither = 1;
+	for (u32 mode : { 0, 1, 2, 3 })
+	{
+		ctrl.fb_packmode = mode;
+		const int rbStep = mode == 2 ? 16 : 8;
+		const int gStep = mode == 1 ? 4 : rbStep;
+		for (int color = 0; color <= 240; color++)
+		{
+			std::vector<u8> frame(4 * 4 * 4, (u8)color);
+			DitherFramebuffer(4, 4, frame.data(), ctrl);
+			int sum[4]{};
+			for (size_t i = 0; i < frame.size(); i++)
+			{
+				const int c = i & 3;
+				const int step = c == 3 ? 1 : c == 1 ? gStep : rbStep;
+				sum[c] += frame[i] / step * step;
+			}
+			for (int c = 0; c < 4; c++)
+				ASSERT_EQ(color, sum[c] / 16) << "mode " << mode << " component " << c;
+		}
+	}
+}
+
+TEST_F(FramebufferWriteTest, NoDither)
+{
+	std::vector<u8> frame(8 * 8 * 4);
+	for (size_t i = 0; i < frame.size(); i++)
+		frame[i] = (u8)i;
+	const std::vector<u8> copy = frame;
+	FB_W_CTRL_type ctrl{};
+	ctrl.fb_packmode = 1;
+	DitherFramebuffer(8, 8, frame.data(), ctrl);
+	ASSERT_EQ(copy, frame);
+	// 24 and 32 bits
+	ctrl.fb_dither = 1;
+	for (u32 mode : { 4, 5, 6 })
+	{
+		ctrl.fb_packmode = mode;
+		DitherFramebuffer(8, 8, frame.data(), ctrl);
+		ASSERT_EQ(copy, frame);
+	}
+}

@@ -190,6 +190,7 @@ void BaseDrawer::scaleAndWriteFramebuffer(vk::CommandBuffer commandBuffer, Frame
 	tmpBuf.init(width, height);
 	finalFB->GetBufferData()->download(width * height * 4, tmpBuf.data());
 
+	DitherFramebuffer(width, height, (u8 *)tmpBuf.data(), rendContext->fb_W_CTRL);
 	WriteFramebuffer(width, height, (u8 *)tmpBuf.data(), rendContext->fb_W_SOF1 & VRAM_MASK,
 			rendContext->fb_W_CTRL, rendContext->fb_W_LINESTRIDE * 8, finalClip);
 
@@ -437,27 +438,6 @@ void Drawer::UploadMainBuffer(const VertexShaderUniforms& vertexUniforms, const 
 bool Drawer::Draw(const Texture *fogTexture, const Texture *paletteTexture)
 {
 	FragmentShaderUniforms fragUniforms = MakeFragmentUniforms<FragmentShaderUniforms>();
-	dithering = config::EmulateFramebuffer && rendContext->fb_W_CTRL.fb_dither && rendContext->fb_W_CTRL.fb_packmode <= 3;
-	if (dithering)
-	{
-		switch (rendContext->fb_W_CTRL.fb_packmode)
-		{
-		case 0: // 0555 KRGB 16 bit
-		case 3: // 1555 ARGB 16 bit
-			fragUniforms.ditherDivisor[0] = fragUniforms.ditherDivisor[1] = fragUniforms.ditherDivisor[2] = 2.f;
-			break;
-		case 1: // 565 RGB 16 bit
-			fragUniforms.ditherDivisor[0] = fragUniforms.ditherDivisor[2] = 2.f;
-			fragUniforms.ditherDivisor[1] = 4.f;
-			break;
-		case 2: // 4444 ARGB 16 bit
-			fragUniforms.ditherDivisor[0] = fragUniforms.ditherDivisor[1] = fragUniforms.ditherDivisor[2] = 1.f;
-			break;
-		default:
-			break;
-		}
-		fragUniforms.ditherDivisor[3] = 1.f;
-	}
 
 	currentScissor = vk::Rect2D();
 	// Mip levels as the console picks them at this pass's internal resolution (rend.AccurateMipmaps)
@@ -690,6 +670,8 @@ void TextureDrawer::EndRenderPass()
 		PixelBuffer<u32> tmpBuf;
 		tmpBuf.init(fbw, fbh);
 		colorAttachments[0]->GetBufferData()->download(fbw * fbh * 4, tmpBuf.data());
+		if (config::EmulateFramebuffer)
+			DitherFramebuffer(fbw, fbh, (u8 *)tmpBuf.data(), rendContext->fb_W_CTRL);
 		WriteTextureToVRam(fbw, fbh, (u8 *)tmpBuf.data(), dst, rendContext->fb_W_CTRL, rendContext->fb_W_LINESTRIDE * 8, rendContext->fbClip);
 	}
 	else

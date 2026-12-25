@@ -128,7 +128,8 @@ private:
 	bool needAttachmentTransition = false;
 	OITDescriptorSets descriptorSets;
 	vk::Buffer curMainBuffer;
-	bool dithering = false;
+	// The dither is added once to the finished picture (DitherFramebuffer), not to each polygon
+	static constexpr bool dithering = false;
 	vk::ImageUsageFlags currentBufferUsage {};
 };
 

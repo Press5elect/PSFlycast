@@ -313,7 +313,8 @@ private:
 	vk::Buffer curMainBuffer;
 	std::unique_ptr<PipelineManager> pipelineManager;
 	bool perStripSorting = false;
-	bool dithering = false;
+	// The dither is added once to the finished picture (DitherFramebuffer), not to each polygon
+	static constexpr bool dithering = false;
 
 	friend class ClassicRender;
 	friend class DynamicRender;

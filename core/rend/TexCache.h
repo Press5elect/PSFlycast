@@ -298,6 +298,10 @@ protected:
 template<typename Packer = RGBAPacker>
 void ReadFramebuffer(const FramebufferInfo& info, PixelBuffer<u32>& pb, int& width, int& height);
 
+// Adds the dither to a finished 32-bit picture that is about to be written in 16 bits, if FB_W_CTRL asks for it.
+// The hardware does this once, when the tile buffer is written out. width and height in native pixels.
+void DitherFramebuffer(u32 width, u32 height, u8 *pixels, FB_W_CTRL_type fb_w_ctrl);
+
 // width and height in pixels. linestride in bytes
 template<int Red = 0, int Green = 1, int Blue = 2, int Alpha = 3>
 void WriteFramebuffer(u32 width, u32 height, const u8 *data, u32 dstAddr, FB_W_CTRL_type fb_w_ctrl, u32 linestride, const Rect& clip);

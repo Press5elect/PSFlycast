@@ -97,9 +97,7 @@ public:
 			pc.colorStep[3] = 1.f;
 		pc.nativeAux[0] = pvrWidth > 0 ? std::max(1.f, (float)width / pvrWidth) : 1.f;
 		pc.nativeAux[1] = pvrHeight > 0 ? std::max(1.f, (float)height / pvrHeight) : 1.f;
-		// With framebuffer emulation on, the polygon shaders already add the dither to every fragment
-		// (Drawer::Draw / the per-pixel final pass, "dithering"); here it is then only truncated.
-		pc.nativeAux[2] = fbw.fb_dither && !config::EmulateFramebuffer ? 1.f : 0.f;
+		pc.nativeAux[2] = fbw.fb_dither ? 1.f : 0.f;
 		pc.size[0] = (int)width;
 		pc.size[1] = (int)height;
 

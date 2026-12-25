@@ -316,27 +316,6 @@ bool OITDrawer::Draw(const Texture *fogTexture, const Texture *paletteTexture)
 	fragUniforms.pixelBufferSize = oitBuffers->getPixelBufferSize() / 16;
 	fragUniforms.pixelBufferAddress = pixelBufferAddress;
 	fragUniforms.viewportWidth = maxWidth;
-	dithering = config::EmulateFramebuffer && rendContext->fb_W_CTRL.fb_dither && rendContext->fb_W_CTRL.fb_packmode <= 3;
-	if (dithering)
-	{
-		switch (rendContext->fb_W_CTRL.fb_packmode)
-		{
-		case 0: // 0555 KRGB 16 bit
-		case 3: // 1555 ARGB 16 bit
-			fragUniforms.ditherDivisor[0] = fragUniforms.ditherDivisor[1] = fragUniforms.ditherDivisor[2] = 2.f;
-			break;
-		case 1: // 565 RGB 16 bit
-			fragUniforms.ditherDivisor[0] = fragUniforms.ditherDivisor[2] = 2.f;
-			fragUniforms.ditherDivisor[1] = 4.f;
-			break;
-		case 2: // 4444 ARGB 16 bit
-			fragUniforms.ditherDivisor[0] = fragUniforms.ditherDivisor[1] = fragUniforms.ditherDivisor[2] = 1.f;
-			break;
-		default:
-			break;
-		}
-		fragUniforms.ditherDivisor[3] = 1.f;
-	}
 
 	currentScissor = vk::Rect2D();
 
@@ -712,6 +691,8 @@ void OITTextureDrawer::EndFrame()
 		PixelBuffer<u32> tmpBuf;
 		tmpBuf.init(fbw, fbh);
 		colorAttachment->GetBufferData()->download(fbw * fbh * 4, tmpBuf.data());
+		if (config::EmulateFramebuffer)
+			DitherFramebuffer(fbw, fbh, (u8 *)tmpBuf.data(), rendContext->fb_W_CTRL);
 		WriteTextureToVRam(fbw, fbh, (u8 *)tmpBuf.data(), dst, rendContext->fb_W_CTRL, rendContext->fb_W_LINESTRIDE * 8, rendContext->fbClip);
 	}
 	else

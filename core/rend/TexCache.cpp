@@ -1222,6 +1222,29 @@ private:
 	u32 dstAddr;
 };
 
+void DitherFramebuffer(u32 width, u32 height, u8 *pixels, FB_W_CTRL_type fb_w_ctrl)
+{
+	if (!fb_w_ctrl.fb_dither || fb_w_ctrl.fb_packmode > 3)
+		return;
+	static constexpr u8 ditherTable[4][4] {
+		{ 5, 13, 7, 15 },
+		{ 9, 1, 11, 3 },
+		{ 6, 14, 4, 12 },
+		{ 10, 2, 8, 0 },
+	};
+	// red and blue have the same number of bits: 4, or 5 for the other formats
+	const int rbShift = fb_w_ctrl.fb_packmode == 2 ? 0 : 1;
+	const int gShift = fb_w_ctrl.fb_packmode == 1 ? 2 : rbShift;
+	for (u32 y = 0; y < height; y++)
+		for (u32 x = 0; x < width; x++, pixels += 4)
+		{
+			const int d = ditherTable[y & 3][x & 3];
+			pixels[0] = std::min(pixels[0] + (d >> rbShift), 255);
+			pixels[1] = std::min(pixels[1] + (d >> gShift), 255);
+			pixels[2] = std::min(pixels[2] + (d >> rbShift), 255);
+		}
+}
+
 // write to 64-bit vram area (render to texture)
 class TexPixelWriter
 {
