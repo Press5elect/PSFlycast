@@ -1364,7 +1364,8 @@ private:
 	std::vector<CC_PS> CC_pars;
 
 	X64RegAlloc regalloc;
-	Xbyak::util::Cpu cpu;
+	// Reading the CPU features is slow, more so in a virtual machine: only once, not for each block
+	static inline const Xbyak::util::Cpu cpu;
 	size_t current_opid;
 	Xbyak::Label exit_block;
 };
