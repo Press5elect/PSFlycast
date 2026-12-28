@@ -205,7 +205,7 @@ DynarecCodeEntryPtr DYNACALL rdv_FailedToFindBlock(u32 pc)
 	//DEBUG_LOG(DYNAREC, "rdv_FailedToFindBlock %08x", pc);
 	Sh4cntx.pc=pc;
 	DynarecCodeEntryPtr code = compilePC(0);
-	if (code == NULL)
+	if (code == nullptr)
 		code = bm_GetCodeByVAddr(Sh4cntx.pc);
 	else
 		code = (DynarecCodeEntryPtr)CC_RW2RX(code);

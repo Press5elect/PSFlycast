@@ -10667,10 +10667,10 @@ std::vector<PadControl> controlsShown()
 	}
 	// An arcade game's controls by the names the game gives them ("R UP", "SHOT1"), in
 	// the order of its buttons; then the ones it has that are not buttons. The game's
-	// fourth to ninth buttons are here too where it has them (a twin stick's second
+	// fourth to fourteenth buttons are here too where it has them (a twin stick's second
 	// lever is its fifth to eighth).
 	static const DreamcastKey order[] = { DC_BTN_A, DC_BTN_B, DC_BTN_C, DC_BTN_X, DC_BTN_Y, DC_BTN_Z,
-			DC_DPAD2_LEFT, DC_DPAD2_RIGHT, DC_BTN_INSERT_CARD };
+			DC_DPAD2_LEFT, DC_DPAD2_RIGHT, DC_BTN_9, DC_BTN_10, DC_BTN_11, DC_BTN_12, DC_BTN_13, DC_BTN_14 };
 	for (DreamcastKey key : order)
 	{
 		const char *name = GetCurrentGameButtonName(key);

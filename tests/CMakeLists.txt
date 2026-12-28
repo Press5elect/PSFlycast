@@ -21,8 +21,10 @@ target_sources(${PROJECT_NAME} PRIVATE
         src/div32_test.cpp
         src/test_stubs.cpp
         src/RZipTest.cpp
+        src/SDLDisplayTest.cpp
         src/serialize_test.cpp
         src/AicaArmTest.cpp
+        src/Sh4DynarecTest.cpp
         src/Sh4InterpreterTest.cpp
         src/Sh4RecompilerTest.cpp
         src/SorterTest.cpp
@@ -30,6 +32,7 @@ target_sources(${PROJECT_NAME} PRIVATE
         src/WinCEMmuTest.cpp
         src/HttpTest.cpp
         src/IniFileTest.cpp
+        src/audio/AudioCaptureTest.cpp
         src/hw/modem/v42Test.cpp
         src/hw/modem/v42bisTest.cpp
         src/hw/gdrom/GdromSubcodeTest.cpp
@@ -37,6 +40,7 @@ target_sources(${PROJECT_NAME} PRIVATE
         src/hw/aica/AicaRegisterTest.cpp
         src/hw/aica/DspTest.cpp
         src/hw/pvr/SpgTest.cpp
+        src/hw/pvr/SpgRefreshRateTest.cpp
         src/hw/pvr/YuvConverterTest.cpp
         src/hw/sh4/InterruptTest.cpp
         src/hw/sh4/StoreQueueTest.cpp
@@ -53,6 +57,7 @@ target_sources(${PROJECT_NAME} PRIVATE
         src/input/InputDefTest.cpp
         src/input/InputMappingConfigFileTest.cpp
         src/input/InputSetTest.cpp
+        src/input/NaomiExtraButtonsTest.cpp
         src/input/SDLControllerMappingTest.cpp
         src/oslib/I18nTest.cpp
         src/rend/FramebufferWriteTest.cpp

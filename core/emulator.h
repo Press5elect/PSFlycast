@@ -244,7 +244,6 @@ private:
 	u64 startTime = 0;
 	u32 stepRangeFrom = 0;
 	u32 stepRangeTo = 0;
-	bool stopRequested = false;
 	// The game went back to the console's menu (returnedToBios), and the
 	// interface thread has still to finish stopping (finishReturnToBios).
 	std::atomic<bool> returnToBios { false };

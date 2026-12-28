@@ -1070,8 +1070,8 @@ void hotplug()
 // the left lever and the right stick the right lever; L2 and L1 are the left
 // lever's trigger and turbo button, R2 and R1 the right lever's.
 // Arcade: those are the machine's buttons 1 and 2 (left) and 3 and 4 (right),
-// the right stick's directions are buttons 5 to 8, and Triangle inserts a
-// card where the game has a card reader.
+// the right stick's directions are buttons 5 to 8, and Triangle is button 9
+// where the game has one.
 // Dreamcast: the right stick is the second D-pad; the left lever's trigger
 // and turbo are X and Y, the right lever's A and B (as Flycast's libretro
 // Twin Stick has them), Triangle is D and OPTIONS is Start. The Twin Stick
@@ -1095,7 +1095,7 @@ void twinStickLayout()
 	for (int i = 0; i < GamepadDevice::GetGamepadCount(); i++)
 		if (auto p = GamepadDevice::GetGamepad(i); p && p->api_name() == "PS5" && p->maple_port() == 0)
 			pad = p;
-	if (!pad || pad->isPerGameMapping())
+	if (!pad)
 		return;
 	const auto named = [](DreamcastKey key, const char *word) {
 		const char *name = GetCurrentGameButtonName(key);
@@ -1106,6 +1106,25 @@ void twinStickLayout()
 	const bool consoleTwin = ::settings.platform.isConsole() && config::MapleMainDevices[0] == MDT_TwinStick;
 	if (!arcadeTwin && !consoleTwin)
 		return;
+	if (pad->isPerGameMapping())
+	{
+		// Up to v1.4.6 the arcade's button 9 was Flycast's "insert card" control: a layout
+		// saved then has the player's button for it there.
+		const std::shared_ptr<InputMapping> saved = pad->get_input_mapping();
+		if (!arcadeTwin || saved == nullptr || GetCurrentGameButtonName(DC_BTN_9) == nullptr
+				|| !saved->get_button_combos(0, DC_BTN_9).empty())
+			return;
+		const std::vector<InputMapping::ButtonCombo> combos = saved->get_button_combos(0, DC_BTN_INSERT_CARD);
+		if (combos.empty())
+			return;
+		saved->clear_button(0, DC_BTN_INSERT_CARD);
+		for (const InputMapping::ButtonCombo& combo : combos)
+			saved->add_button(0, DC_BTN_9, combo);
+		saved->set_dirty();
+		pad->save_mapping();
+		ps5::diag::mark("pads: this game's saved layout: its ninth button moved to the control Flycast has for it now");
+		return;
+	}
 	pad->setPerGameMapping(true);
 	const std::shared_ptr<InputMapping> mapping = pad->get_input_mapping();
 	if (mapping == nullptr)
@@ -1123,8 +1142,8 @@ void twinStickLayout()
 		bind(DC_BTN_Z, StickCodeBase + StickRightDown);
 		bind(DC_DPAD2_LEFT, StickCodeBase + StickRightLeft);
 		bind(DC_DPAD2_RIGHT, StickCodeBase + StickRightRight);
-		if (GetCurrentGameButtonName(DC_BTN_INSERT_CARD) != nullptr)
-			bind(DC_BTN_INSERT_CARD, code(Triangle));
+		if (GetCurrentGameButtonName(DC_BTN_9) != nullptr)
+			bind(DC_BTN_9, code(Triangle));
 	}
 	else
 	{
