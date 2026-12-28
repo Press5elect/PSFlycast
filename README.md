@@ -82,7 +82,7 @@ Some additional Flycast features, including online services, netplay and RetroAc
 
 ## Latest release
 
-The latest release is **[v1.4.7](https://github.com/Press5elect/PSFlycast/releases/tag/v1.4.7)** (build 140). Its test build 138 was run on a PS5: a game at 100% of full speed over ten minutes with the graphics driver's fixes, and a Windows CE game at 100% over 45 seconds. That game then lost its level while playing; build 139 corrects it, and build 140 has a new look for what is shown over a game; both were tested on a PC and have **not** run on a console yet. Also not confirmed on a console: USB drives and trophy notifications on firmware 14.20 to 14.42.
+The latest release is **[v1.4.7](https://github.com/Press5elect/PSFlycast/releases/tag/v1.4.7)** (build 140). It was tested on a PS5 before it was published, and works. Measured with its test build 138: a game at 100% of full speed over ten minutes with the graphics driver's fixes, and a Windows CE game at 100% over 45 seconds. That game then lost its level while playing, which is corrected in the release. **Not** confirmed on a console: USB drives and trophy notifications on firmware 14.20 to 14.42.
 
 v1.4.6's code was run on a PS5 as test build 136: two games at 100% of full speed at 2160 lines on a 119.88 Hz HDR10 output, one of them a Windows CE game that rewrites large textures. These count as **not** confirmed on a console:
 

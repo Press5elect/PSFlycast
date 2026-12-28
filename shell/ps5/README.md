@@ -45,11 +45,10 @@ everything in it.
 Latest release: **v1.4.7** (build 140). It is built
 on Flycast's `dev` branch, the one Flycast's nightly builds are made from.
 
-v1.4.7's test build 138 ran on a console: a game at 100% of full speed over ten minutes of play with
+v1.4.7 was tested on a console before it was published, and works. Measured with its test build 138: a game at 100% of full speed over ten minutes of play with
 the graphics driver's new waiting and its new thread, and a Windows CE game at 100% over 45 seconds,
-in which the level then disappeared. Build 139 corrects that, and build 140 has a new look for
-what is shown over a game; both were tested on a PC and have not run on a console yet. Nothing of
-v1.4.7 was reported from firmware 14.
+in which the level then disappeared; that is corrected in the release. Nothing of v1.4.7 was
+reported from firmware 14.
 
 v1.4.6's code (its test build 136) ran on a console: a Windows CE game that rewrites large textures
 at 100% of full speed over 86 seconds of play with "Upscale textures up to" at 1024 for part of it

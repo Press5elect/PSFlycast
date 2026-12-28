@@ -11,8 +11,8 @@ play, 59 pictures a second from the game, with the per-pixel renderer at 1920 li
 USB drives' helper with its new startup code did its work (no drive was connected). A Windows CE game ran
 at 100% over 45 seconds, but the owner reported that its level disappears after a few seconds of play:
 the two clocks corrected in build 139, which was found and tested on a PC (the same walks through the
-level, broken before and whole after). Builds 139 and 140 have not run on a console. Nor have: what is
-shown over a game in its new look (build 140), the two
+level, broken before and whole after). Build 140, the release, was tested on a console and reported
+working as a whole, without figures. Not reported one by one: the two
 helper programs on firmware 14.20 to 14.42, trophy notifications, a share that encrypts, and the arcade
 buttons 9 to 14.
 
