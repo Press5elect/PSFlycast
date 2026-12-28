@@ -160,6 +160,12 @@ int UpdateINTC()
 	return 1;
 }
 
+bool isInterruptWaiting()
+{
+	// Level 0 never starts
+	return (interrupt_vpend & interrupt_vmask & ~InterruptLevelBit[0]) != 0;
+}
+
 void SetInterruptPend(InterruptID intr)
 {
 	interrupt_vpend |= InterruptBit[intr];

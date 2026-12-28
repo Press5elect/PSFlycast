@@ -10,6 +10,7 @@ using namespace Xbyak::util;
 
 #include "types.h"
 #include "hw/sh4/sh4_opcode_list.h"
+#include "hw/sh4/dyna/idle.h"
 #include "hw/sh4/dyna/ngen.h"
 #include "hw/sh4/modules/mmu.h"
 #include "hw/sh4/sh4_interrupts.h"
@@ -161,6 +162,8 @@ public:
 		}
 		mov(rax, (uintptr_t)&sh4ctx.cycle_counter);
 		sub(dword[rax], block->guest_cycles);
+		if (isWinCEIdle(block))
+			GenCall(skipToNextEvent);
 
 		regalloc.DoAlloc(block);
 

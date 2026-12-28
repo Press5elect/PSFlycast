@@ -87,6 +87,8 @@ inline static void InterruptMask(InterruptID intr, bool v)
 }
 
 int UpdateINTC();
+// An interrupt is pending, and starts as soon as SR allows it
+bool isInterruptWaiting();
 
 void Do_Exception(u32 epc, Sh4ExceptionCode expEvn);
 
