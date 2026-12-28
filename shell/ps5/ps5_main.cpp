@@ -1203,6 +1203,7 @@ int main(int argc, char *argv[])
 	ps5::mods::init();
 	ps5::memsearch::init();
 	ps5::speedrun::init();
+	ps5::perf::init();
 	ps5::drawdist::init();
 	ps5::rewind::init();
 	ps5::rewind::setEnabled(ps5::options().rewind);

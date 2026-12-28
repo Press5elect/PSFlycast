@@ -12628,6 +12628,8 @@ void osd(pui::osd::Frame& frame, float fps)
 		frame.stats.game = n.counted ? (int)std::lround(n.game) : fps >= 0 && fps < 9999 ? (int)std::lround(fps) : -1;
 		frame.stats.shown = (int)std::lround(n.shown);
 		frame.stats.made = (int)std::lround(n.made);
+		frame.stats.cpu = n.cpu < 0 ? -1 : (int)std::lround(n.cpu);
+		frame.stats.gpu = n.gpu < 0 ? -1 : (int)std::lround(n.gpu);
 		frame.stats.on = frame.stats.game >= 0;
 	}
 	frame.stats.fast = ::settings.input.fastForwardMode;

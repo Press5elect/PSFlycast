@@ -854,6 +854,9 @@ bool VulkanContext::InitDevice()
 
 	    // Queues
 	    graphicsQueue = device->getQueue(graphicsQueueIndex, 0);
+#ifdef USE_PS5
+	    gpuTimer.init(*device, physicalDevice, graphicsQueueIndex);
+#endif
 	    presentQueue = device->getQueue(presentQueueIndex, 0);
 	    swappyvk::setQueueFamilyIndex(googleTimingSupported, device.get(), presentQueue, presentQueueIndex);
 
@@ -1395,6 +1398,9 @@ void VulkanContext::EndFrame(vk::CommandBuffer overlayCmdBuffer)
 	if (overlayCmdBuffer)
 		allCmdBuffers.push_back(overlayCmdBuffer);
 	allCmdBuffers.push_back(commandBuffer);
+#ifdef USE_PS5
+	gpuTimer.wrap(allCmdBuffers);
+#endif
 	vk::SubmitInfo submitInfo(*imageAcquiredSemaphores[currentSemaphore], wait_stage, allCmdBuffers, *renderCompleteSemaphores[currentImage]);
 	device->resetFences(*drawFences[currentImage]);
 	graphicsQueue.submit(submitInfo, *drawFences[currentImage]);
@@ -1875,6 +1881,9 @@ void VulkanContext::term()
 	}
 	inFlightObjects.clear();
 	imguiDriver.reset();
+#ifdef USE_PS5
+	gpuTimer.term();
+#endif
 	SavePipelineCache();
 	overlay.reset();
 #ifdef USE_PS5

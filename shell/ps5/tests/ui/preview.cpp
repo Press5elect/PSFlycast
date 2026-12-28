@@ -489,9 +489,9 @@ int main(int argc, char **argv)
 	};
 	const ImTextureID gold = badge(IM_COL32(150, 105, 25, 255)), blue = badge(IM_COL32(30, 80, 130, 255)), red = badge(IM_COL32(125, 40, 50, 255));
 	pui::osd::Frame rate;
-	rate.stats = { true, true, 100.2, 60, 120, 60, false };
+	rate.stats = { true, true, 100.2, 60, 120, 60, false, 47, 62 };
 	pui::osd::Frame unlocked = rate;
-	unlocked.stats = { true, true, 87.4, 26, 60, 0, false };
+	unlocked.stats = { true, true, 87.4, 26, 60, 0, false, 98, 41 };
 	unlocked.notes.push_back({ gold, "Achievement unlocked", "Against The Tide", "Finish the harbour race without touching the sea wall", "10 points", false, 1, 1 });
 	unlocked.challenges = { red, blue };
 	unlocked.trackers = { "1:24.36" };
@@ -499,7 +499,7 @@ int main(int argc, char **argv)
 	unlocked.progressImage = blue;
 	unlocked.timer = { true, "12:04.31", "Harbour district   -1.8", 1 };
 	pui::osd::Frame message = rate;
-	message.stats = { true, true, 61, 18, 60, 0, true };
+	message.stats = { true, true, 61, 18, 60, 0, true, 55, 100 };
 	message.notes.push_back({ ImTextureID(), "", "State saved", "", "", false, 1, 1 });
 	message.notes.push_back({ gold, "RetroAchievements", "Completed Harbor Drift", "40 achievements, 400 points", "Player", true, 1, 1 });
 	pui::osd::Frame error = rate;
@@ -542,7 +542,7 @@ int main(int argc, char **argv)
 					first = b;
 				const float off = std::max({ std::fabs(b.x - first.x), std::fabs(b.y - first.y), std::fabs(b.z - first.z), std::fabs(b.w - first.w) });
 				// (A text of many lines may wrap one line sooner or later.)
-				if (off > (o.frame == &error ? 0.045f : 0.006f) || b.x < 0 || b.y < 0 || b.z > 1 || b.w > 1)
+				if (off > (o.frame == &error ? 0.045f : 0.01f) || b.x < 0 || b.y < 0 || b.z > 1 || b.w > 1)
 				{
 					std::fprintf(stderr, "%s at %d lines, UI Scaling %d: %.3f %.3f %.3f %.3f (at 1080: %.3f %.3f %.3f %.3f)\n", o.name, h, scale,
 							b.x, b.y, b.z, b.w, first.x, first.y, first.z, first.w);

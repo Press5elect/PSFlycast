@@ -60,6 +60,13 @@ float statsLine(const Stats& st, float bottom, const Frame& f)
 			add(std::to_string(percent) + "%", "", percent >= 95 ? f.good : percent >= 80 ? p.warm : f.bad,
 					kit::measure(true, Size, "100%").x);
 		}
+		// What limits a slow game: near all of it is used.
+		const auto load = [&](int percent, const char *name) {
+			if (st.counted && percent >= 0)
+				add(std::to_string(percent) + "%", name, percent >= 95 ? f.bad : percent >= 80 ? p.warm : p.text, kit::measure(true, Size, "00%").x);
+		};
+		load(st.cpu, "CPU");
+		load(st.gpu, "GPU");
 		if (st.game >= 0)
 			add(std::to_string(st.game), st.counted ? "game" : "fps", p.text, digits);
 		if (st.counted)

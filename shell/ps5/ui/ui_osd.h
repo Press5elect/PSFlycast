@@ -23,6 +23,7 @@ struct Stats
 	int game = -1;				// pictures a second the game drew
 	int shown = 0, made = 0;	// and those shown, and of them made by frame generation
 	bool fast = false;			// fast forward
+	int cpu = -1, gpu = -1;		// percent; -1: not known
 };
 
 // A message, over the frame rate line.

@@ -100,6 +100,9 @@ public:
 #include "quad.h"
 #include "rend/texconv.h"
 #include "overlay.h"
+#ifdef USE_PS5
+#include "gpu_time.h"
+#endif
 #include "wsi/context.h"
 #include <vector>
 
@@ -187,8 +190,15 @@ public:
 	vk::CommandBuffer PrepareOverlay(bool vmu, bool crosshair);
 	void DrawOverlay(float scaling, bool vmu, bool crosshair);
 	void SubmitCommandBuffers(const std::vector<vk::CommandBuffer> &buffers, vk::Fence fence) {
+#ifdef USE_PS5
+		std::vector<vk::CommandBuffer> timed(buffers);
+		gpuTimer.wrap(timed);
+		graphicsQueue.submit(
+				vk::SubmitInfo(nullptr, nullptr, timed), fence);
+#else
 		graphicsQueue.submit(
 				vk::SubmitInfo(nullptr, nullptr, buffers), fence);
+#endif
 	}
 	bool hasPerPixel() override { return fragmentStoresAndAtomics; }
 	bool hasProvokingVertex() { return provokingVertexSupported; }
@@ -278,6 +288,9 @@ private:
 #endif
 
 	vk::Queue graphicsQueue;
+#ifdef USE_PS5
+	gputime::Timer gpuTimer;	// PSFlyCast: for the overlay's GPU usage
+#endif
 	vk::Queue presentQueue;
 
 	vk::UniqueDescriptorPool descriptorPool;

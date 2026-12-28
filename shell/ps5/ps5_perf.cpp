@@ -12,6 +12,9 @@
 	how many of those showed a picture made by frame generation
 	(ps5_framegen.cpp).
 
+	With them, what limits it: how busy the emulator's and the renderer's threads
+	are, and the graphics chip (rend/vulkan/gpu_time.h; while the overlay is on).
+
 	The numbers are in the frame-rate overlay ("Show frame rate"), and in
 	flycast-boot.log: a line twenty seconds into a game, one every five
 	minutes, and one when the game ends, with the slowest ten seconds, each
@@ -36,16 +39,21 @@
 #include "emulator.h"
 #include "oslib/oslib.h"
 #include "rend/vulkan/frame_counters.h"
+#include "rend/vulkan/gpu_time.h"
+#include "cfg/option.h"
 #if __has_include("rend/pvr_facts.h")
 #include "rend/pvr_facts.h"
 #define PS5_PVR_FACTS 1
 #endif
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <mutex>
 #include <string>
+#include <ctime>
+#include <pthread.h>
 
 // The driver's acquire wait counts since the last call (PS5_Mesa patch 0016): acquires, those that
 // waited, then for a vblank, a GPU frame, a full queue and images all held, the waits and their
@@ -68,6 +76,8 @@ struct Span
 	double emulated = 0;	// of the Dreamcast's
 	unsigned drawn = 0, shown = 0, made = 0;
 	u64 passes = 0, barriers = 0, layouts = 0;	// the renderer's (vkcount)
+	double emulator = 0, renderer = 0;			// seconds of work of the two threads
+	double gpu = 0, gpuOver = 0;				// the graphics chip's, and the seconds it was measured in
 
 	void add(const Span& other)
 	{
@@ -79,6 +89,10 @@ struct Span
 		passes += other.passes;
 		barriers += other.barriers;
 		layouts += other.layouts;
+		emulator += other.emulator;
+		renderer += other.renderer;
+		gpu += other.gpu;
+		gpuOver += other.gpuOver;
 	}
 	double speed() const { return seconds > 0 ? 100.0 * emulated / seconds : 0; }
 	// What one of the game's pictures took (the presents that only show it again are not one).
@@ -110,6 +124,40 @@ Clock::time_point gameBegan;
 bool gameCounted;			// gameBegan is this game's
 bool listening;
 Clock::time_point acquireBegan;	// the driver's acquire counts start here
+u64 gpuBegan;				// the graphics chip's work when the second began
+bool gpuMeasured;			// and whether it was being measured then
+
+// How busy a thread is: its own processor time against the clock, read by the thread itself (only
+// that is known to work on the console, as Crux2 has it) and twice a second, as that clock is a
+// system call.
+class ThreadLoad
+{
+public:
+	void note()
+	{
+		static thread_local double cpuBefore = -1;
+		static thread_local Clock::time_point before;
+		const Clock::time_point now = Clock::now();
+		const double wall = std::chrono::duration<double>(now - before).count();
+		if (cpuBefore >= 0 && wall < 0.5)
+			return;
+		timespec ts;
+		if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts) != 0)
+			return;
+		const double cpu = (double)ts.tv_sec + ts.tv_nsec / 1e9;
+		// (Not over a pause: the menu was open.)
+		if (cpuBefore >= 0 && wall < 1.5)
+			load.store((float)std::clamp((cpu - cpuBefore) / wall, 0.0, 1.0), std::memory_order_relaxed);
+		cpuBefore = cpu;
+		before = now;
+	}
+	double get() const { return load.load(std::memory_order_relaxed); }
+
+private:
+	std::atomic<float> load{0};
+};
+ThreadLoad emulatorLoad, rendererLoad;
+std::atomic<pthread_t> emulatorThread;
 
 // The driver's acquire waits since acquireBegan, taken (so the next window starts from nothing)
 // and, with `say`, written per second. A vblank is the display's pace, the GPU a present still
@@ -179,6 +227,13 @@ void frameLine(const char *prefix, const Span& span)
 		return;
 	ps5::diag::mark("%s a frame: %.1f render passes, %.1f barriers, %.1f image layout changes", prefix,
 			span.perFrame(span.passes), span.perFrame(span.barriers), span.perFrame(span.layouts));
+	if (span.seconds <= 0)
+		return;
+	char gpu[48] = "";
+	if (span.gpuOver > 0)
+		snprintf(gpu, sizeof(gpu), ", the graphics chip %.0f%%", 100.0 * span.gpu / span.gpuOver);
+	ps5::diag::mark("%s busy: the emulator's thread %.0f%%, the renderer's %.0f%%%s", prefix, 100.0 * span.emulator / span.seconds,
+			100.0 * span.renderer / span.seconds, gpu);
 }
 
 void line(const char *when)
@@ -242,8 +297,22 @@ void slowOrNot(const Span& span)
 }
 }
 
+void init()
+{
+	// On the emulator's thread.
+	EventManager::listen(Event::VBlank, [](Event, void *) {
+		emulatorThread.store(pthread_self(), std::memory_order_relaxed);
+		emulatorLoad.note();
+	});
+}
+
 void present(bool fresh, bool made)
 {
+	// One thread does both without threaded rendering: it is the emulator's then.
+	const bool ownThread = !pthread_equal(emulatorThread.load(std::memory_order_relaxed), pthread_self());
+	if (ownThread)
+		rendererLoad.note();
+	gputime::wanted.store(config::ShowFPS, std::memory_order_relaxed);
 	std::lock_guard<std::mutex> lock(mutex);
 	if (!listening)
 	{
@@ -263,6 +332,8 @@ void present(bool fresh, bool made)
 		windowBegan = now;
 		cyclesBegan = sh4_sched_now64();
 		countsBegan = vkcount::now();
+		gpuBegan = gputime::busyNs.load(std::memory_order_relaxed);
+		gpuMeasured = false;	// from the next second on
 		window = Span();
 		behindNow = false;
 		// What the presenter waited for in the menu is not the game's.
@@ -298,6 +369,16 @@ void present(bool fresh, bool made)
 	window.passes = counts.passes - countsBegan.passes;
 	window.barriers = counts.barriers - countsBegan.barriers;
 	window.layouts = counts.layouts - countsBegan.layouts;
+	window.emulator = emulatorLoad.get() * span;
+	window.renderer = ownThread ? rendererLoad.get() * span : 0;
+	const u64 gpu = gputime::busyNs.load(std::memory_order_relaxed);
+	if (gpuMeasured && gpu > gpuBegan)
+	{
+		window.gpu = std::min((gpu - gpuBegan) / 1e9, span);
+		window.gpuOver = span;
+	}
+	gpuBegan = gpu;
+	gpuMeasured = config::ShowFPS;
 	second = window;
 	// Fast forward is not how fast the game runs.
 	if (!settings.input.fastForwardMode)
@@ -342,6 +423,9 @@ Numbers numbers()
 	n.game = second.drawn * per;
 	n.shown = second.shown * per;
 	n.made = second.made * per;
+	n.cpu = 100.0 * std::max(second.emulator, second.renderer) * per;
+	if (second.gpuOver > 0)
+		n.gpu = 100.0 * second.gpu / second.gpuOver;
 	return n;
 }
 

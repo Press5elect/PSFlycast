@@ -472,12 +472,14 @@ namespace perf
 // `fresh` when it is a new picture of the game's, `made` when what it shows
 // was made by frame generation.
 void present(bool fresh, bool made);
+void init();	// once, at start
 // For the frame-rate overlay: the emulated machine's speed in percent, the pictures a second the
 // game drew, those shown, and those of them made by frame generation.
 struct Numbers
 {
 	bool counted = false;	// a second was counted
 	double speed = 0, game = 0, shown = 0, made = 0;
+	double cpu = -1, gpu = -1;	// percent: the busier of the emulator's and the renderer's thread; the graphics chip. -1: not known
 };
 Numbers numbers();
 // Whether the game ran under 95% of full speed in the last second counted
