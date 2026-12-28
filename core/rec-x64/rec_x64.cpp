@@ -950,6 +950,9 @@ private:
 	{
 		if (mmu::enabled() && !settings.content.windowsCE)
 			return;
+		if (mmu::enabled() && addr != NullAddress && (addr & 1))
+			// Windows CE system call: only the main loop answers it (clocks), so every call must go there
+			return;
 		Xbyak::Label endOfSlice;
 		cmp(dword[rax + ((u8 *)&sh4ctx.cycle_counter - (u8 *)&sh4ctx.pc)], 0);
 		jle(endOfSlice);

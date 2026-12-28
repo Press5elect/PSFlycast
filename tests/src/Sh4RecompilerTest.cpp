@@ -10,6 +10,7 @@
 #include "hw/sh4/sh4_if.h"
 #include "hw/sh4/sh4_mmr.h"
 #include "hw/sh4/sh4_sched.h"
+#include "hw/sh4/modules/mmu.h"
 #include <array>
 #include <vector>
 
@@ -321,5 +322,38 @@ TEST_F(Sh4RecompilerMemoryTest, accesses64)
 			EXPECT_EQ(results[0][i], results[1][i]) << std::hex << address << " " << i;
 	}
 }
+
+#ifdef USE_WINCE_HACK
+// The emulator answers some system calls of Windows CE games itself, the clocks among them. A call to an address
+// known when the block is compiled must get the same answer as any other: with some calls answered by the kernel,
+// a game has two clocks.
+TEST_F(Sh4RecompilerMemoryTest, winceSystemCall)
+{
+	if (!addrspace::virtmemEnabled())
+		GTEST_SKIP();
+	settings.content.windowsCE = true;
+	CCN_MMUCR.AT = 1;
+	mmu::mmuOn = true;
+	mmu::reset();
+	constexpr u32 VBR = 0x8C020000;
+	addrspace::write16(VBR + 0x100, 0xAFFE);	// exception handler: bra .
+	addrspace::write16(VBR + 0x102, 0x0009);	// nop
+	ctx->vbr = VBR;
+
+	// jsr @r1; nop; add #1,r2; bra .; nop
+	const Program known { 0xD102, 0x410B, 0x0009, 0x7201, 0xAFFE, 0x0009, 0xFDE7, 0xFFFF };	// mov.l =GetTickCount,r1
+	State s = recompile(known, {});
+	EXPECT_EQ(0xFFFFFDE7u, s.r[1]);
+	EXPECT_EQ(1u, s.r[2]);		// the call has returned
+
+	const Program unknown { 0x0009, 0x410B, 0x0009, 0x7201 };
+	s = recompile(unknown, { 0, 0xFFFFFDE7 });
+	EXPECT_EQ(1u, s.r[2]);
+
+	mmu::mmuOn = false;
+	CCN_MMUCR.AT = 0;
+	settings.content.windowsCE = false;
+}
+#endif
 
 #endif
