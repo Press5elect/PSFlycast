@@ -5,10 +5,15 @@ first. Each later version adds its own paragraph at the top. Say plainly what wa
 
 ## v1.4.7
 
-Build 138 was tested on a PC only when it was released. Not run on a console: the graphics driver's
-three fixes (what the GPU has finished, shorter waits, submissions on a thread of their own), the two
-helper programs on firmware 14.20 to 14.42, Flycast of 27 December, libsmb2 of 26 December and the
-arcade buttons 9 to 14.
+The test build 138 ran on a console (28 December): a game at 100% of full speed over 609 seconds of
+play, 59 pictures a second from the game, with the per-pixel renderer at 1920 lines for most of it, on a
+119.88 Hz HDR10 output, streamed from a network share; the driver's submission thread started, and the
+USB drives' helper with its new startup code did its work (no drive was connected). A Windows CE game ran
+at 100% over 45 seconds, but the owner reported that its level disappears after a few seconds of play:
+the two clocks corrected in build 139, which was found and tested on a PC (the same walks through the
+level, broken before and whole after). Build 139 itself has not run on a console. Nor have: the two
+helper programs on firmware 14.20 to 14.42, trophy notifications, a share that encrypts, and the arcade
+buttons 9 to 14.
 
 ## v1.4.6
 

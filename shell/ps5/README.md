@@ -42,11 +42,13 @@ everything in it.
 
 ## Status
 
-Latest release: **v1.4.7** (build 138). It is built
+Latest release: **v1.4.7** (build 139). It is built
 on Flycast's `dev` branch, the one Flycast's nightly builds are made from.
 
-v1.4.7 has not run on a console yet: not the graphics driver's new waiting and its new thread, and
-nothing of it on firmware 14. It was tested on a PC.
+v1.4.7's test build 138 ran on a console: a game at 100% of full speed over ten minutes of play with
+the graphics driver's new waiting and its new thread, and a Windows CE game at 100% over 45 seconds,
+in which the level then disappeared. Build 139 corrects that; it was tested on a PC and has not run
+on a console yet. Nothing of v1.4.7 was reported from firmware 14.
 
 v1.4.6's code (its test build 136) ran on a console: a Windows CE game that rewrites large textures
 at 100% of full speed over 86 seconds of play with "Upscale textures up to" at 1024 for part of it
@@ -102,6 +104,9 @@ Changed:
 
 Fixed:
 
+- **Windows CE games had two clocks** since v1.4.6, and now and then a wrong time between two
+  frames. In one of them the player was thrown out of the level after a few steps, and only the sky
+  was left.
 - **The graphics driver could take the graphics processor for finished when it was not**, and then
   waited for nothing until PSFlyCast was closed: memory still being drawn from was written again
   (geometry that flickers or breaks up in Cemu-PS5, where it was found).
