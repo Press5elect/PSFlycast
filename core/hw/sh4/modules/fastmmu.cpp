@@ -266,6 +266,21 @@ MmuError WinCEMMU::translateInstruction(u32 va, u32& rv)
 	return fullLookup(va, nullptr, rv);
 }
 
+bool WinCEMMU::cachedLookup(u32 va, u32 asid, u32& rv)
+{
+	const u32 currentAsid = CCN_PTEH.ASID;
+	CCN_PTEH.ASID = asid;
+	const TLB_Entry *entry;
+	const bool found = find_entry(va, &entry);
+	CCN_PTEH.ASID = currentAsid;
+	if (!found)
+		return false;
+	const u32 mask = mmu_mask[entry->Data.SZ1 * 2 + entry->Data.SZ0];
+	rv = (entry->Data.PPN << 10) | (va & ~mask);
+
+	return true;
+}
+
 void WinCEMMU::flushTable()
 {
 	lru_entry = nullptr;

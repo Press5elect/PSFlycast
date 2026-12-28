@@ -88,6 +88,8 @@ public:
 	static void UTLBSync(u32 entry);
 	static void ITLBSync(u32 entry);
 	static void flushTable();
+	// Address of a page that this process has already used. Changes nothing
+	static bool cachedLookup(u32 va, u32 asid, u32& rv);
 	static void setMemoryHandlers();
 };
 

@@ -11,6 +11,7 @@ using namespace Xbyak::util;
 #include "types.h"
 #include "hw/sh4/sh4_opcode_list.h"
 #include "hw/sh4/dyna/idle.h"
+#include "hw/sh4/dyna/waitloop.h"
 #include "hw/sh4/dyna/ngen.h"
 #include "hw/sh4/modules/mmu.h"
 #include "hw/sh4/sh4_interrupts.h"
@@ -744,7 +745,7 @@ public:
 
 		add(ecx, SH4_TIMESLICE);
 		mov(dword[rax], ecx);
-		call(UpdateSystem_INTC);
+		call(waitloop::updateSystem);
 		jmp(run_loop);
 
 	//end_run_loop:

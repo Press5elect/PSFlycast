@@ -12,6 +12,8 @@ target_sources(${PROJECT_NAME} PRIVATE
         dyna/ssa.cpp
         dyna/ssa.h
         dyna/ssa_regalloc.h
+        dyna/waitloop.cpp
+        dyna/waitloop.h
         fsca-table.h
         interpr/sh4_fpu.cpp
         interpr/sh4_interpreter.cpp

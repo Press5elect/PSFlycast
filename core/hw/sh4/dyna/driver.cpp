@@ -10,6 +10,7 @@
 
 #include "blockmanager.h"
 #include "ngen.h"
+#include "waitloop.h"
 #include "decoder.h"
 #include "gamefix.h"
 #include "oslib/virtmem.h"
@@ -84,6 +85,7 @@ void Sh4Recompiler::ResetCache()
 	codeBuffer.reset(false);
 	bm_ResetCache();
 	smc_hotspots.clear();
+	waitloop::reset();
 	clearTempCache(true);
 }
 
