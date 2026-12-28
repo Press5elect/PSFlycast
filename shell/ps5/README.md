@@ -1134,7 +1134,7 @@ git clone --depth 1 --branch v3.6.8 https://github.com/Mbed-TLS/mbedtls deps-src
 
 # The revisions this version is built with.
 git -C PS5_Vulkan checkout 7f492b4c6f67a4e8c8c67a4272cfeef22abea9cc
-git -C libsmb2 checkout 994bc153788935882a3079ca2dfc355312d37aba
+git -C libsmb2 checkout 0419cccec95ecaaf54e43e1840d3b00c562151dc
 
 # PS5_Vulkan's own payload SDK (b83202b, which the driver is compiled with),
 # its host tool and libc.prx.
