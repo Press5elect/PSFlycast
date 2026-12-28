@@ -385,10 +385,29 @@ public:
 			if (taken.ly) raw.ly = 128;
 		}
 		// Both stick clicks together start, and then split, a speedrun (the
-		// timer is in the quick menu); only the first player's pad does.
-		if (maple_port() == 0 && (s.buttons & (L3 | R3)) == (L3 | R3) && (s.pressed & (L3 | R3)) != 0
-				&& ps5::speedrun::loaded())
-			ps5::speedrun::startOrSplit();
+		// timer is in the quick menu); only the first player's pad does. In a game that has no
+		// splits they are held for a second to start one: pressed by accident in play, they put a
+		// timer on the picture.
+		if (maple_port() == 0 && ps5::speedrun::loaded())
+		{
+			const bool both = (s.buttons & (L3 | R3)) == (L3 | R3);
+			if (both && (s.pressed & (L3 | R3)) != 0)
+			{
+				bothSticksAt = now();
+				if (ps5::speedrun::inUse())
+				{
+					bothSticksAt = 0;
+					ps5::speedrun::startOrSplit();
+				}
+			}
+			else if (!both)
+				bothSticksAt = 0;
+			else if (bothSticksAt != 0 && now() - bothSticksAt >= 1000)
+			{
+				bothSticksAt = 0;
+				ps5::speedrun::startOrSplit();
+			}
+		}
 		if (stickIsDpad())
 			buttons |= stickDirections(raw.lx, raw.ly);
 		else
@@ -811,6 +830,7 @@ private:
 	u8 sentSmall = 0;
 	// The menus' buzz (menuBuzz), over the vibration pack's.
 	u64 buzzUntil = 0;
+	u64 bothSticksAt = 0;	// both stick clicks held since, to start a speedrun; 0: not waited for
 	u8 buzzLarge = 0;
 	u8 buzzSmall = 0;
 	float rumbleInclination = 0.f;

@@ -354,9 +354,16 @@ u64 frames = 0;
 double fpsNow = 59.94;
 u64 startedAt = 0;
 s64 finishedAt = 0;
+u64 finishedWhen = 0;	// the moment, for how long the end is shown
 bool isPractice = false;
 bool startHeld = false, splitHeld = false;
 std::mutex mutex;
+
+// Splits someone made for this game, not the one that a run without any is given (begin).
+bool hasSplits()
+{
+	return list.size() > 1 || (list.size() == 1 && (list[0].name != "The end" || !list[0].when.empty()));
+}
 
 struct Condition
 {
@@ -478,6 +485,7 @@ void save()
 void finish()
 {
 	finishedAt = now_();
+	finishedWhen = getTimeMs();
 	runState = Finished;
 	at = list.size();
 	if (isPractice)
@@ -762,6 +770,12 @@ bool shown() { return Show != 0; }
 void setShown(bool on) { Show.set(on ? 1 : 0); SaveSettings(); }
 bool loaded() { return !serial_.empty(); }
 
+bool inUse()
+{
+	std::lock_guard<std::mutex> lock(mutex);
+	return runState == Running || hasSplits();
+}
+
 void addSplit(const std::string& name)
 {
 	std::lock_guard<std::mutex> lock(mutex);
@@ -851,7 +865,7 @@ bool osd(std::string& time, std::string& line, int& tone)
 	if (!Show)
 		return false;
 	std::lock_guard<std::mutex> lock(mutex);
-	if (list.empty() && runState == Idle)
+	if (!hasSplits() && (runState == Idle || (runState == Finished && getTimeMs() - finishedWhen > 10000)))
 		return false;
 	const s64 elapsedMs = now_();
 	time = timeText(elapsedMs);

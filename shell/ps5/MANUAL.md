@@ -626,7 +626,10 @@ in `cheats/`, off until you switch it on under Cheats. Not available online.
 **Speedrun timer** (quick menu). A timer at the top right of the picture, in
 game time (the same on every display, and stopped while the menu is open) or
 real time. Press **L3 and R3 together** to start and then to split, without
-opening the menu; the menu page also undoes a split, skips one, resets, adds
+opening the menu; in a game that has no splits, **hold them for a second** to
+start, so that pressing them in play doesn't. To take the timer off the
+picture, touch pad > Speedrun timer > **Stop and reset** (or switch **Timer on
+the picture** off). The menu page also undoes a split, skips one, resets, adds
 splits and removes them. A split can trigger by itself when a value in the
 game's memory becomes a number (found with Find in memory); the run can start
 that way too. The best run and the fastest of each segment are kept for each

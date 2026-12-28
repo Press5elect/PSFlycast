@@ -717,6 +717,8 @@ bool practice();
 const std::string& practiceReason();
 std::vector<Split>& splits();
 bool loaded();
+// A run is on, or the game has splits: else both stick clicks start one only when they are held.
+bool inUse();
 int clockMode();	// 0 game time, 1 real time
 void setClock(int mode);
 bool shown();
