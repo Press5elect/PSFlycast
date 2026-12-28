@@ -95,6 +95,8 @@ Fixed:
 - **The graphics driver could take the graphics processor for finished when it was not**, and then
   waited for nothing until PSFlyCast was closed: memory still being drawn from was written again
   (geometry that flickers or breaks up in Cemu-PS5, where it was found).
+- **USB drives and trophy notifications on firmware 14.20 to 14.42**: their two helper programs
+  ended before they started there.
 
 ## New in v1.4.6
 

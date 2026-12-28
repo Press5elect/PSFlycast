@@ -26,6 +26,8 @@
 #             game's 640 x 480, the buttons, and a drawn screen through the tracker, ASan, UBSan
 #   driver    how far the graphics driver says the GPU is while another thread submits; needs the
 #             driver's branch in ../PS5_Mesa (PS5_MESA_FORK), else NOT RUN
+#   payloads  the firmware versions the two payloads' startup code knows; needs PS5_PAYLOAD_SDK and
+#             ../PS5_PayloadSDK (PS5_PAYLOAD_SDK_FORK), else NOT RUN
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 work=${1:-$here/../../../build-pc-tests}
@@ -54,6 +56,7 @@ run sinden-usb bash "$here/sinden-usb/run.sh" "$work/sinden-usb"
 run sinden bash "$here/sinden/run.sh" "$work/sinden"
 run sinden-aim bash "$here/sinden-aim/run.sh" "$work/sinden-aim"
 run driver bash "$here/driver/run.sh" "$work/driver"
+run payloads bash "$here/payloads/run.sh" "$work/payloads"
 if ((${#failed[@]})); then
 	echo "FAILED: ${failed[*]}"
 	exit 1

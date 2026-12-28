@@ -70,7 +70,10 @@ stops at its own sample's link; the host tool and `libc.prx` are made before tha
 
 ## What each version was built with
 
-After v1.4.6: the driver with `shell/ps5/mesa` 0024-0026 (`fa0787ccf8d0`, tree `facc48aeb0b0`).
+After v1.4.6: the driver with `shell/ps5/mesa` 0024-0026 (`fa0787ccf8d0`, tree `facc48aeb0b0`), and the two
+payloads' startup code from upstream's payload SDK `ca939c8` (27 December): the installed SDK's
+`crt1.o` is the v0.45 release's, which knows firmware up to 14.10 and ends a payload before its
+`main()` on any other.
 v1.4.6 (and builds 133 to 136) is made with Flycast `dev` at `5676821ea` (25 December; build 132 with `7cff2a08d`), the driver with
 `shell/ps5/mesa` 0021-0023 (`3b4757e8c1e9`, tree `e9a88ad3468a`), the payload SDK fork at `88d6e41`,
 libsmb2 `994bc15` (23 December) and FFmpeg n9.1; PS5_Vulkan `7f492b4`, the driver's SDK `b83202b` and

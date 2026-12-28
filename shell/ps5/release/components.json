@@ -1024,7 +1024,7 @@
     "url": "https://github.com/mihawk-99/PS5_PayloadSDK",
     "also": "provenance-sdk"
    },
-   "modifications": "The fork installs over the ps5-payload-dev SDK v0.45 release. The platform layer's regex is musl's (MIT, with TRE's BSD-2-Clause notice) and its heap is dlmalloc 2.8.6 (MIT). The title is compiled with the fork at the revision given; RADV's archive was compiled with the one PROVENANCE.txt names.",
+   "modifications": "The fork installs over the ps5-payload-dev SDK v0.45 release. The platform layer's regex is musl's (MIT, with TRE's BSD-2-Clause notice) and its heap is dlmalloc 2.8.6 (MIT). The title is compiled with the fork at the revision given; RADV's archive was compiled with the one PROVENANCE.txt names. The two payloads' startup code (crt1.o) is built from the fork's source with upstream's changes up to ca939c8 (shell/ps5/payload-sdk/crt-upstream.patch, by shell/ps5/tools/build-payload-sdk.sh).",
    "files": [
     "eboot.bin",
     "sandbox-elevator.elf",

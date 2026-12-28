@@ -100,8 +100,10 @@ if [[ -n ${PATCHES_FILE:-} ]]; then
 fi
 # The helper elfldr runs when "USB drives" is on (shell/ps5/elevation, from
 # ps5-native-app-boilerplate's sandbox-elevation example): built with the
-# payload SDK as a payload, and checked to end at its section table.
-make -s -C "$src/shell/ps5/elevation/payload" PS5_PAYLOAD_SDK="$PS5_PAYLOAD_SDK" \
+# payload SDK as a payload, and checked to end at its section table. Both payloads get upstream's
+# newest startup code, which knows the newest firmwares (build-payload-sdk.sh).
+payload_sdk=$(bash "$src/shell/ps5/tools/build-payload-sdk.sh" "$build/payload-sdk")
+make -s -B -C "$src/shell/ps5/elevation/payload" PS5_PAYLOAD_SDK="$payload_sdk" \
     OUTPUT="$build/sandbox-elevator.elf"
 python3 "$src/shell/ps5/elevation/validate-elevation-helper.py" "$build/sandbox-elevator.elf"
 cp -- "$build/sandbox-elevator.elf" "$app/sandbox-elevator.elf"
@@ -110,10 +112,10 @@ cp -- "$build/sandbox-elevator.elf" "$app/sandbox-elevator.elf"
 # title may not load libSceNotification itself (shell/ps5/ps5_notify.cpp writes
 # the JSON into a copy and sends it to the payload loader). Checked to end at its
 # section table, as the loader reads it, and to have its room for the JSON.
-"$PS5_PAYLOAD_SDK/bin/prospero-clang" -Wall -Wextra -Werror -O2 -Wl,--build-id=none \
+PS5_PAYLOAD_SDK="$payload_sdk" "$payload_sdk/bin/prospero-clang" -Wall -Wextra -Werror -O2 -Wl,--build-id=none \
     -ffile-prefix-map="$src"=. -o "$build/notify-relay.elf" \
     "$src/shell/ps5/notify-relay/notify_relay.c" -lSceNotification
-"$PS5_PAYLOAD_SDK/bin/prospero-strip" "$build/notify-relay.elf"
+"$payload_sdk/bin/prospero-strip" "$build/notify-relay.elf"
 python3 "$src/shell/ps5/elevation/validate-elevation-helper.py" "$build/notify-relay.elf"
 python3 "$src/shell/ps5/notify-relay/check-room.py" "$build/notify-relay.elf"
 cp -- "$build/notify-relay.elf" "$app/notify-relay.elf"
