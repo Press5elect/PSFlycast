@@ -5,7 +5,7 @@ which a release's source notice points to; this page is what a developer needs b
 
 ## The pins
 
-| Part | Where | Revision (build 140) | Moved by |
+| Part | Where | Revision (build 141) | Moved by |
 | --- | --- | --- | --- |
 | Flycast | `upstream` = github.com/flyinghead/flycast, branch `dev` | `fca27f0ac` | a merge commit (`Merge Flycast dev <rev> (<date>)`) |
 | PS5_Vulkan | `../PS5_Vulkan`, unmodified | `7f492b4` | README's checkout line |
@@ -69,6 +69,8 @@ driver build), `meson` and `mako` from pip, and the title's submodules (`git sub
 stops at its own sample's link; the host tool and `libc.prx` are made before that.
 
 ## What each version was built with
+
+v1.4.8 (test build 141) has the parts of v1.4.7: nothing newer on 28 December in Flycast's `dev` or libsmb2.
 
 v1.4.7 is made with Flycast `dev` at `fca27f0ac` (27 December), libsmb2 `0419ccc` (26 December), the driver with `shell/ps5/mesa` 0024-0026 (`fa0787ccf8d0`, tree `facc48aeb0b0`), and the two
 payloads' startup code from upstream's payload SDK `ca939c8` (27 December): the installed SDK's

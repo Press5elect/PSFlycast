@@ -87,6 +87,16 @@ What was run on a console, version by version, and what was not, is in
 If something fails, `flycast-boot.log` says where. Its first lines name the
 build, as does Settings > About.
 
+## New in v1.4.8
+
+Changed:
+
+- **Less processor use while a game waits.** Many games, Windows CE ones most of all, spend much of the
+  console's time going round a loop until the next picture or the next key, and the emulator ran every
+  round of it. It now goes straight to the next event when a round is seen to change nothing. On a PC
+  the emulator's thread needs 25 to 78% less time in the six Windows CE games tried, and a third to
+  three quarters less in three of the eight others; in games that don't wait like this it is as before.
+
 ## New in v1.4.7
 
 Added:

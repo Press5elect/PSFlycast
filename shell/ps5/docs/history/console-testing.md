@@ -3,6 +3,12 @@
 The console test record of every version, as the README's Status had it up to v1.3.8, newest
 first. Each later version adds its own paragraph at the top. Say plainly what was not run.
 
+## v1.4.8
+
+Test build 141 has not run on a console yet. Its skipping of loops that only wait was tested on a PC with
+14 games: the pictures at the same moments are the same as before in 12 of them; the other two differ
+by a random choice and by a fraction of a second of loading.
+
 ## v1.4.7
 
 The test build 138 ran on a console (28 December): a game at 100% of full speed over 609 seconds of

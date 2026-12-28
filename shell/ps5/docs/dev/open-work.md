@@ -13,6 +13,7 @@ Builds 94 to 101 (v1.3.5 to v1.3.9) have not been run on a console. What each ne
 | 95, v1.3.6 | the elevation helper's counted root references (protocol 2); the boot log ring; finding servers |
 | 96, v1.3.7 | 4 MiB network buffers (a share's speed); driver patches 0003 and 0004; payload SDK `e105cf6` |
 | 97, v1.3.8 | the log settings; fewer writes (library file, pipeline cache, states, configs) |
+| 141, v1.4.8 test build | the CPU figure of the frame rate line in Windows CE games, against build 140 at the same place and the same SH4 clock (the log's `busy:` lines); that nothing stops or runs at a wrong speed: `core/hw/sh4/dyna/waitloop.cpp` skips the rounds of loops that change nothing, `idle.h` the idle loop of the Windows CE kernel |
 | 140, v1.4.7 (reported working as a whole) | on firmware 14.20 to 14.42, `usb: sandbox elevation granted` and a trophy notification. PSFlyCast asks for no fixed address, so the random ones of firmware 14 should not matter; no log from there yet. An arcade twin-stick game with a ninth button: Triangle is it, in a new layout and in one saved before |
 | 137, v1.4.6 | the release: build 136's code, the version and its notes |
 | 136 | the speed of the game of build 134's row at 6x with "Upscale textures up to" at 1024, at 400 and at 200 MHz, and its picture (only the changed rows of a rewritten texture are upscaled and uploaded; three threads for a whole one). The owner's log: 100% over 86 s, slowest ten seconds 99%, with 1024 set part of the way; the SH4 clock and the upscaling factor are not in the log |
