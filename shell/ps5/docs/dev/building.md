@@ -5,7 +5,7 @@ which a release's source notice points to; this page is what a developer needs b
 
 ## The pins
 
-| Part | Where | Revision (build 139) | Moved by |
+| Part | Where | Revision (build 140) | Moved by |
 | --- | --- | --- | --- |
 | Flycast | `upstream` = github.com/flyinghead/flycast, branch `dev` | `fca27f0ac` | a merge commit (`Merge Flycast dev <rev> (<date>)`) |
 | PS5_Vulkan | `../PS5_Vulkan`, unmodified | `7f492b4` | README's checkout line |

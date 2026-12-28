@@ -42,13 +42,14 @@ everything in it.
 
 ## Status
 
-Latest release: **v1.4.7** (build 139). It is built
+Latest release: **v1.4.7** (build 140). It is built
 on Flycast's `dev` branch, the one Flycast's nightly builds are made from.
 
 v1.4.7's test build 138 ran on a console: a game at 100% of full speed over ten minutes of play with
 the graphics driver's new waiting and its new thread, and a Windows CE game at 100% over 45 seconds,
-in which the level then disappeared. Build 139 corrects that; it was tested on a PC and has not run
-on a console yet. Nothing of v1.4.7 was reported from firmware 14.
+in which the level then disappeared. Build 139 corrects that, and build 140 has a new look for
+what is shown over a game; both were tested on a PC and have not run on a console yet. Nothing of
+v1.4.7 was reported from firmware 14.
 
 v1.4.6's code (its test build 136) ran on a console: a Windows CE game that rewrites large textures
 at 100% of full speed over 86 seconds of play with "Upscale textures up to" at 1024 for part of it
@@ -92,9 +93,16 @@ build, as does Settings > About.
 Added:
 
 - **Arcade games' buttons 9 to 14**, for the games that have more than eight (a game's Controls).
+- **CPU and GPU usage** beside the frame rate (Show FPS Counter), to see what limits a game: with
+  the GPU near 100%, a lower internal resolution helps; with the CPU near 100%, it doesn't.
 
 Changed:
 
+- **What is shown over a game** has a new look and a size that can be read from the couch: the frame
+  rate and speed, messages, RetroAchievements and the speedrun timer. It takes the same share of the
+  screen at 1080, 1440 and 2160 lines and follows UI Scaling; it was drawn for a desktop's screen,
+  about a third of that size at 2160 lines. The speed is green, orange or red, and stays while a
+  message is shown. Error messages and netplay's windows grow with the screen too.
 - **The graphics driver** hands pictures to the console from a thread of its own, so the renderer no
   longer stands still for it, and a wait for the graphics processor ends soon after it is done
   instead of up to a millisecond later (from Cemu-PS5 and OGBox).
@@ -114,6 +122,10 @@ Fixed:
   ended before they started there.
 - **Network shares**: memory was lost with every packet sent to a share that encrypts, and with
   some of the server's errors.
+- **The speedrun timer** started when L3 and R3 were pressed together in play, and in a game without
+  splits "Stop and reset" did not take it off the picture. They are held for a second now in such a
+  game, and the timer goes when it is stopped.
+- **RetroAchievements' challenges and leaderboards** of a closed game could be shown over the next one.
 
 ## New in v1.4.6
 
