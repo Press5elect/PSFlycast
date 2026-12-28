@@ -1817,7 +1817,11 @@ void VulkanContext::PresentFrame(vk::Image image, vk::ImageView imageView, const
 				DrawFrame(shown, shownExtent, aspectRatio);
 
 			BeginMenusLayer();
+#ifdef USE_PS5
+			DrawOverlay(config::UIScaling / 100.f, config::FloatVMUs, true);	// as before the windows' scale followed the screen (gui_updateStyle)
+#else
 			DrawOverlay(settings.display.uiScale, config::FloatVMUs, true);
+#endif
 			imguiDriver->renderDrawData(ImGui::GetDrawData(), false);
 			EndFrame(overlayCmdBuffer);
 			static_cast<BaseVulkanRenderer*>(renderer)->RenderVideoRouting();

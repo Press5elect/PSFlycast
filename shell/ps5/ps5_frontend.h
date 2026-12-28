@@ -472,9 +472,14 @@ namespace perf
 // `fresh` when it is a new picture of the game's, `made` when what it shows
 // was made by frame generation.
 void present(bool fresh, bool made);
-// For the frame-rate overlay: the emulated machine's speed, the pictures a
-// second the game drew, and those shown. Empty until a second was counted.
-std::string text();
+// For the frame-rate overlay: the emulated machine's speed in percent, the pictures a second the
+// game drew, those shown, and those of them made by frame generation.
+struct Numbers
+{
+	bool counted = false;	// a second was counted
+	double speed = 0, game = 0, shown = 0, made = 0;
+};
+Numbers numbers();
 // Whether the game ran under 95% of full speed in the last second counted
 // (not in fast forward, not while a menu is open): its frames come late.
 bool behind();
@@ -726,7 +731,8 @@ bool validCondition(const std::string& condition);
 std::string timeText(s64 ms);
 std::string deltaText(s64 ms);
 // The timer on the picture, at the top right.
-void drawOsd(float fontSize, float inset);
+// Whether there is one now; its time, the line under it, and 1 when ahead or -1 when behind.
+bool osd(std::string& time, std::string& line, int& tone);
 }
 
 namespace mods

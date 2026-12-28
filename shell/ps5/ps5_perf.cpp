@@ -330,19 +330,19 @@ bool behind()
 	return running && behindNow && !settings.input.fastForwardMode;
 }
 
-std::string text()
+Numbers numbers()
 {
 	std::lock_guard<std::mutex> lock(mutex);
+	Numbers n;
 	if (second.seconds <= 0)
-		return "";
-	char line[96];
+		return n;
 	const double per = 1.0 / second.seconds;
-	if (second.made > 0)
-		snprintf(line, sizeof(line), "%3.0f%%  game %.0f  shown %.0f (%.0f made)", second.speed(), second.drawn * per,
-				second.shown * per, second.made * per);
-	else
-		snprintf(line, sizeof(line), "%3.0f%%  game %.0f  shown %.0f", second.speed(), second.drawn * per, second.shown * per);
-	return line;
+	n.counted = true;
+	n.speed = second.speed();
+	n.game = second.drawn * per;
+	n.shown = second.shown * per;
+	n.made = second.made * per;
+	return n;
 }
 
 }

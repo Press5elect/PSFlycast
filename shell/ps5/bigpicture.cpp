@@ -48,6 +48,7 @@
 #include "ps5_frontend.h"
 #include "ps5_folders.h"
 #include "ui/ui.h"
+#include "ui/ui_osd.h"
 #include "ps5_border.h"
 #include "ps5_disc.h"
 #include "ps5_sinden.h"
@@ -12616,6 +12617,34 @@ void quickMenu()
 }
 
 // ----------------------------------------------------------------- the rest
+
+void osd(pui::osd::Frame& frame, float fps)
+{
+	if (config::ShowFPS)
+	{
+		const ps5::perf::Numbers n = ps5::perf::numbers();
+		frame.stats.counted = n.counted;
+		frame.stats.speed = n.speed;
+		frame.stats.game = n.counted ? (int)std::lround(n.game) : fps >= 0 && fps < 9999 ? (int)std::lround(fps) : -1;
+		frame.stats.shown = (int)std::lround(n.shown);
+		frame.stats.made = (int)std::lround(n.made);
+		frame.stats.on = frame.stats.game >= 0;
+	}
+	frame.stats.fast = ::settings.input.fastForwardMode;
+	frame.timer.on = ps5::speedrun::osd(frame.timer.time, frame.timer.line, frame.timer.tone);
+	if (frame.empty())
+		return;
+	if (motion() != MotionFull)
+		for (pui::osd::Note& n : frame.notes)
+			n.in = 1;
+	applySkin();
+	frame.good = col::good;
+	if (ps5::options().colourBlind)
+		frame.bad = col::rgba(230, 159, 0);
+	ps5::oledShift((int)ImGui::GetIO().DisplaySize.y, frame.shiftX, frame.shiftY);
+	refreshHost();
+	pui::osd::draw(kitHost(), frame, ImGui::GetForegroundDrawList());
+}
 
 void applyTheme()
 {

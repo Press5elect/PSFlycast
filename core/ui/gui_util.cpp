@@ -31,6 +31,9 @@
 #include "stdclass.h"
 #include "rend/osd.h"
 #include <stb_image.h>
+#ifdef FLYCAST_BIGPICTURE
+#include "../../shell/ps5/ui/ui_osd.h"
+#endif
 
 #include <algorithm>
 #include <chrono>
@@ -763,6 +766,28 @@ bool Toast::draw()
 
 	return true;
 }
+
+#ifdef FLYCAST_BIGPICTURE
+void Toast::collect(pui::osd::Frame& frame)
+{
+	const u64 now = getTimeMs();
+	std::lock_guard<std::mutex> _{mutex};
+	if (now > endTime + END_ANIM_TIME) {
+		title.clear();
+		message.clear();
+	}
+	if (title.empty() && message.empty())
+		return;
+	pui::osd::Note note;
+	note.title = title;
+	note.text = message;
+	if (now > endTime)
+		note.alpha = (std::cos((now - endTime) / (float)END_ANIM_TIME * (float)M_PI) + 1.f) / 2.f;
+	if (now - startTime < START_ANIM_TIME)
+		note.in = (1.f - std::cos((now - startTime) / (float)START_ANIM_TIME * (float)M_PI)) / 2.f;
+	frame.notes.push_back(std::move(note));
+}
+#endif
 
 void Toast::clear() {
 	endTime = 0;

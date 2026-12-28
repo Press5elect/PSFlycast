@@ -66,6 +66,7 @@ using namespace i18n;
 #ifdef FLYCAST_BIGPICTURE
 #include "../../shell/ps5/bigpicture.h"
 #include "../../shell/ps5/ps5_frontend.h"
+#include "../../shell/ps5/ui/ui_osd.h"
 #endif
 #ifdef USE_PS5
 #include "../../shell/ps5/ps5_pad.h"
@@ -241,6 +242,12 @@ void gui_updateStyle()
    	// Limit scaling on small low-res screens
     if (settings.display.width <= 640 || settings.display.height <= 480)
     	settings.display.uiScale = std::min(1.2f, settings.display.uiScale);
+#endif
+#ifdef USE_PS5
+	// PSFlyCast: a TV has no DPI to go by, and these are read from the couch: Flycast's own windows
+	// (errors, netplay) grow with the screen's height. The memory card screens and the crosshair do
+	// not (VulkanContext::PresentFrame): their sizes are settings of their own.
+	settings.display.uiScale = std::max(1.f, settings.display.height / 1080.f * 1.4f);
 #endif
     settings.display.uiScale *= config::UIScaling / 100.f;
 	if (settings.display.uiScale == uiScale && ImGui::GetIO().Fonts->IsBuilt())
@@ -1613,35 +1620,46 @@ static u64 LastFPSTime;
 static int lastFrameCount = 0;
 static float fps = -1;
 
+static void updateFps()
+{
+	u64 now = getTimeMs();
+	if (now - LastFPSTime >= 1000) {
+		fps = ((float)MainFrameCount - lastFrameCount) * 1000.f / (now - LastFPSTime);
+		LastFPSTime = now;
+		lastFrameCount = MainFrameCount;
+	}
+}
+
+#ifndef FLYCAST_BIGPICTURE
 static std::string getFPSNotification()
 {
 	if (config::ShowFPS)
 	{
-		u64 now = getTimeMs();
-		if (now - LastFPSTime >= 1000) {
-			fps = ((float)MainFrameCount - lastFrameCount) * 1000.f / (now - LastFPSTime);
-			LastFPSTime = now;
-			lastFrameCount = MainFrameCount;
-		}
-#ifdef FLYCAST_BIGPICTURE
-		// PSFlyCast: how fast the game really runs, the pictures it draws and those shown (ps5_perf.cpp)
-		{
-			const std::string speed = ps5::perf::text();
-			if (!speed.empty())
-				return speed + (settings.input.fastForwardMode ? " >>" : "");
-		}
-#endif
+		updateFps();
 		if (fps >= 0.f && fps < 9999.f)
 			return strprintf("F:%4.1f%s", fps, settings.input.fastForwardMode ? " >>" : "");
 	}
 	return std::string(settings.input.fastForwardMode ? ">>" : "");
 }
+#endif
 
 void gui_draw_osd()
 {
 	gui_newFrame();
 	ImGui::NewFrame();
 
+#ifdef FLYCAST_BIGPICTURE
+	// PSFlyCast: drawn as the rest of its interface, at the screen's scale (shell/ps5/ui/ui_osd.h)
+	{
+		pui::osd::Frame frame;
+		toast.collect(frame);
+#ifdef USE_RACHIEVEMENTS
+		achievements::notifier.collect(frame);
+#endif
+		updateFps();
+		bigpicture::osd(frame, fps);
+	}
+#else
 #ifdef USE_RACHIEVEMENTS
 	if (!achievements::notifier.draw())
 #endif
@@ -1664,10 +1682,7 @@ void gui_draw_osd()
 				dl->AddText(nullptr, uiLargeFontSize(), pos, col, &message.front(), &message.back() + 1, maxW);
 			}
 		}
-#ifdef FLYCAST_BIGPICTURE
-	// PSFlyCast: the speedrun timer, when the game has splits or a run is on
-	ps5::speedrun::drawOsd(uiLargeFontSize(), insetLeft + 16.f);
-#endif
+#endif	// FLYCAST_BIGPICTURE
 
 	if (ggpo::active())
 	{

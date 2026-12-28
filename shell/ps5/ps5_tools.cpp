@@ -845,43 +845,33 @@ std::string deltaText(s64 ms)
 // The timer at the top right of the picture, while a run is under way or the
 // game has splits: time, the split being run and how far ahead or behind the
 // best run it is.
-void drawOsd(float fontSize, float inset)
+bool osd(std::string& time, std::string& line, int& tone)
 {
+	tone = 0;
 	if (!Show)
-		return;
+		return false;
 	std::lock_guard<std::mutex> lock(mutex);
 	if (list.empty() && runState == Idle)
-		return;
-	ImDrawList *dl = ImGui::GetForegroundDrawList();
-	const ImVec2 display = ImGui::GetIO().DisplaySize;
+		return false;
 	const s64 elapsedMs = now_();
-	std::string line1 = timeText(elapsedMs);
+	time = timeText(elapsedMs);
 	if (isPractice)
-		line1 += "  (practice)";
-	std::string line2;
-	u32 colour = 0xFFFFFFFF;
+		time += "  (practice)";
 	if (runState == Finished)
-		line2 = "Finished";
+		line = "Finished";
 	else if (runState == Running && at < list.size())
 	{
-		line2 = list[at].name;
+		line = list[at].name;
 		if (list[at].best >= 0)
 		{
 			const s64 delta = elapsedMs - list[at].best;
-			line2 += "   " + deltaText(delta);
-			colour = delta <= 0 ? 0xFF78C85C : 0xFF5A5AFF;	// ahead: green; behind: red
+			line += "   " + deltaText(delta);
+			tone = delta <= 0 ? 1 : -1;
 		}
 	}
 	else
-		line2 = "Ready";
-	const float small = fontSize * 0.7f;
-	const ImVec2 s1 = ImGui::GetFont()->CalcTextSizeA(fontSize, FLT_MAX, 0.f, line1.c_str());
-	const ImVec2 s2 = ImGui::GetFont()->CalcTextSizeA(small, FLT_MAX, 0.f, line2.c_str());
-	const float w = std::max(s1.x, s2.x) + 24.f, h = s1.y + s2.y + 12.f;
-	const ImVec2 pos(display.x - inset - w, inset * 0.5f + 8.f);
-	dl->AddRectFilled(pos, ImVec2(pos.x + w, pos.y + h), 0xA0202020, 6.f);
-	dl->AddText(nullptr, fontSize, ImVec2(pos.x + w - 12.f - s1.x, pos.y + 4.f), 0xFFFFFFFF, line1.c_str());
-	dl->AddText(nullptr, small, ImVec2(pos.x + w - 12.f - s2.x, pos.y + 8.f + s1.y), colour, line2.c_str());
+		line = "Ready";
+	return true;
 }
 
 } // namespace ps5::speedrun

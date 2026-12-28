@@ -26,6 +26,9 @@
 #include "IconsFontAwesome6.h"
 #include "oslib/i18n.h"
 #include "cfg/option.h"
+#ifdef FLYCAST_BIGPICTURE
+#include "../../shell/ps5/ui/ui_osd.h"
+#endif
 #include "rc_client.h"
 #include <cmath>
 #include <sstream>
@@ -60,6 +63,15 @@ void Notification::notify(Type type, const std::string& image, const std::string
 {
 	verify(type != Challenge && type != Leaderboard);
 	std::lock_guard<std::mutex> _(mutex);
+#ifdef FLYCAST_BIGPICTURE
+	if (type == Progress)
+	{
+		// Beside the message shown, which it does not end
+		progressImage = { image };
+		progressText = text1;
+		return;
+	}
+#endif
 	u64 now = getTimeMs();
 	if (type == Progress)
 	{
@@ -293,6 +305,51 @@ bool Notification::draw()
 
 	return true;
 }
+
+#ifdef FLYCAST_BIGPICTURE
+void Notification::gameClosed()
+{
+	std::lock_guard<std::mutex> _(mutex);
+	challenges.clear();
+	leaderboards.clear();
+	progressText.clear();
+	if (type == Challenge || type == Leaderboard)
+		type = None;
+}
+
+void Notification::collect(pui::osd::Frame& frame)
+{
+	if (!config::ShowAchievementPopups)
+		return;
+	std::lock_guard<std::mutex> _(mutex);
+	for (ImguiFileTexture& badge : challenges)
+		if (const ImTextureID id = badge.getId(); id != ImTextureID{})
+			frame.challenges.push_back(id);
+	for (const auto& [id, value] : leaderboards)
+		if (!value.empty())
+			frame.trackers.push_back(value);
+	if (!progressText.empty())
+	{
+		frame.progress = progressText;
+		frame.progressImage = progressImage.getId();
+	}
+	const u64 now = getTimeMs();
+	if (type == None || type == Challenge || type == Leaderboard || now > endTime + END_ANIM_TIME)
+		return;
+	pui::osd::Note note;
+	note.image = image.getId();
+	note.heading = type == Achieved ? "Achievement unlocked" : type == Unlocked ? "Leaderboard" : "RetroAchievements";
+	note.title = text[0];
+	note.text = text[1];
+	note.extra = text[2];
+	note.special = type == Mastery;
+	if (now > endTime)
+		note.alpha = (std::cos((now - endTime) / (float)END_ANIM_TIME * (float)M_PI) + 1.f) / 2.f;
+	if (now - startTime < START_ANIM_TIME)
+		note.in = (1.f - std::cos((now - startTime) / (float)START_ANIM_TIME * (float)M_PI)) / 2.f;
+	frame.notes.push_back(std::move(note));
+}
+#endif
 
 void achievementList()
 {

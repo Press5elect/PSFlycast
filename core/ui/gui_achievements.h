@@ -39,7 +39,8 @@ public:
 		Mastery,
 		Challenge,   // internal use
 		Leaderboard, // internal use
-		Error
+		Error,
+		Achieved,	 // PSFlyCast: an achievement, its title and description
 	};
 	void notify(Type type, const std::string& image, const std::string& text1,
 			const std::string& text2 = {}, const std::string& text3 = {});
@@ -48,8 +49,19 @@ public:
 	void showLeaderboard(u32 id, const std::string& text);
 	void hideLeaderboard(u32 id);
 	bool draw();
+#ifdef FLYCAST_BIGPICTURE
+	// PSFlyCast: what draw() shows, for the interface to draw (shell/ps5/ui/ui_osd.h). The progress,
+	// the challenges and the leaderboards stay beside a message instead of making way for it.
+	void collect(pui::osd::Frame& frame);
+	// The game is closed: its progress, challenges and leaderboards are not the next one's.
+	void gameClosed();
+#endif
 
 private:
+#ifdef FLYCAST_BIGPICTURE
+	ImguiFileTexture progressImage;
+	std::string progressText;
+#endif
 	u64 startTime = 0;
 	u64 endTime = 0;
 	Type type = Type::None;

@@ -8,6 +8,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "ui/ui.h"
+#include "ui/ui_osd.h"
 #include "ui/IconsFontAwesome6.h"
 
 #define STB_IMAGE_WRITE_IMPLEMENTATION
@@ -470,6 +471,86 @@ int main(int argc, char **argv)
 			pui::frame(host, pui::Input{});
 		}, false);
 	}
+	// Over a running game: the frame rate, messages, achievements, the speedrun timer.
+	host.palette = pui::Palette();
+	const auto badge = [&](ImU32 c) {
+		const ImTextureID id = nextId++;
+		Image& img = textures[id];
+		img.w = img.h = 64;
+		for (int y = 0; y < 64; y++)
+			for (int x = 0; x < 64; x++)
+			{
+				const bool in = (x - 32) * (x - 32) + (y - 32) * (y - 32) < 400;
+				for (int k = 0; k < 3; k++)
+					img.rgba.push_back((uint8_t)std::min(255u, ((c >> (8 * k)) & 0xff) * (in ? 2u : 1u)));
+				img.rgba.push_back(255);
+			}
+		return id;
+	};
+	const ImTextureID gold = badge(IM_COL32(150, 105, 25, 255)), blue = badge(IM_COL32(30, 80, 130, 255)), red = badge(IM_COL32(125, 40, 50, 255));
+	pui::osd::Frame rate;
+	rate.stats = { true, true, 100.2, 60, 120, 60, false };
+	pui::osd::Frame unlocked = rate;
+	unlocked.stats = { true, true, 87.4, 26, 60, 0, false };
+	unlocked.notes.push_back({ gold, "Achievement unlocked", "Against The Tide", "Finish the harbour race without touching the sea wall", "10 points", false, 1, 1 });
+	unlocked.challenges = { red, blue };
+	unlocked.trackers = { "1:24.36" };
+	unlocked.progress = "12/50";
+	unlocked.progressImage = blue;
+	unlocked.timer = { true, "12:04.31", "Harbour district   -1.8", 1 };
+	pui::osd::Frame message = rate;
+	message.stats = { true, true, 61, 18, 60, 0, true };
+	message.notes.push_back({ ImTextureID(), "", "State saved", "", "", false, 1, 1 });
+	message.notes.push_back({ gold, "RetroAchievements", "Completed Harbor Drift", "40 achievements, 400 points", "Player", true, 1, 1 });
+	pui::osd::Frame error = rate;
+	error.notes.push_back({ ImTextureID(), "", "Fatal Error", std::string(18, 'x') + [] {
+		std::string s;
+		for (int i = 0; i < 60; i++)
+			s += " a long text of an error that has to stay whole";
+		return s; }(), "", false, 1, 1 });
+	const struct { const char *name; const pui::osd::Frame *frame; int scale; } osds[] = {
+		{ "20-osd-rate", &rate, 100 }, { "21-osd-achievement", &unlocked, 100 }, { "22-osd-message", &message, 100 },
+		{ "23-osd-long-error", &error, 100 }, { "24-osd-achievement-130", &unlocked, 130 },
+	};
+	for (const auto& o : osds)
+	{
+		host.uiScale = o.scale;
+		picture(o.name, [&] { pui::osd::draw(host, *o.frame, ImGui::GetForegroundDrawList()); }, true);
+	}
+	// The same share of the screen at every resolution, and nothing past its edges.
+	int wrong = 0;
+	for (const auto& o : osds)
+		for (int scale : { 70, 100, 130 })
+		{
+			host.uiScale = scale;
+			ImVec4 first;
+			for (int h : { 1080, 1440, 2160 })
+			{
+				io.DisplaySize = ImVec2(h * 16.f / 9.f, (float)h);
+				ImGui::NewFrame();
+				ImDrawList *dl = ImGui::GetForegroundDrawList();
+				pui::osd::draw(host, *o.frame, dl);
+				ImVec4 b(1, 1, 0, 0);
+				for (const ImDrawVert& v : dl->VtxBuffer)
+				{
+					b.x = std::min(b.x, v.pos.x / io.DisplaySize.x); b.y = std::min(b.y, v.pos.y / io.DisplaySize.y);
+					b.z = std::max(b.z, v.pos.x / io.DisplaySize.x); b.w = std::max(b.w, v.pos.y / io.DisplaySize.y);
+				}
+				ImGui::Render();
+				serveTextures(ImGui::GetDrawData());
+				if (h == 1080)
+					first = b;
+				const float off = std::max({ std::fabs(b.x - first.x), std::fabs(b.y - first.y), std::fabs(b.z - first.z), std::fabs(b.w - first.w) });
+				// (A text of many lines may wrap one line sooner or later.)
+				if (off > (o.frame == &error ? 0.045f : 0.006f) || b.x < 0 || b.y < 0 || b.z > 1 || b.w > 1)
+				{
+					std::fprintf(stderr, "%s at %d lines, UI Scaling %d: %.3f %.3f %.3f %.3f (at 1080: %.3f %.3f %.3f %.3f)\n", o.name, h, scale,
+							b.x, b.y, b.z, b.w, first.x, first.y, first.z, first.w);
+					wrong++;
+				}
+			}
+		}
+	std::printf("osd: %s\n", wrong == 0 ? "the same at 1080, 1440 and 2160 lines, within the screen" : "WRONG");
 	ImGui::DestroyContext();
-	return 0;
+	return wrong == 0 ? 0 : 1;
 }

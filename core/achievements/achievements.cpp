@@ -651,6 +651,13 @@ void Achievements::handleUnlockEvent(const rc_client_event_t *event)
 #endif
 	if (rc == RC_OK)
 	{
+#ifdef FLYCAST_BIGPICTURE
+		const std::string points = cheevo->points > 0 ? strprintf(cheevo->points == 1 ? "%u point" : "%u points", cheevo->points) : std::string();
+		asyncTask([this, url, title, description, points]() {
+			notifier.notify(Notification::Achieved, getOrDownloadImage(url.c_str()), title, description, points);
+		});
+		return;
+#endif
 		asyncTask([this, url, title, description]() {
 			std::string image = getOrDownloadImage(url.c_str());
 			std::string text = strprintf(i18n::T("Achievement %s unlocked!"), title.c_str());
@@ -1032,6 +1039,9 @@ void Achievements::unloadGame()
 	// wait for all async tasks before unloading the game
 	stopThreads();
 	rc_client_unload_game(rc_client);
+#ifdef FLYCAST_BIGPICTURE
+	notifier.gameClosed();
+#endif
     NOTICE_LOG(COMMON, "RA: game unloaded");
 	settings.raHardcoreMode = false;
 }

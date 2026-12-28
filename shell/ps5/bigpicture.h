@@ -13,6 +13,7 @@
 #include <string>
 
 struct ImGuiIO;
+namespace pui::osd { struct Frame; }
 class GameScanner;
 class Boxart;
 
@@ -42,6 +43,10 @@ int networkStart(const std::string& status, bool canStartNow);
 void loadCancelled();
 void loadEnded();
 std::string loadFailed(const char *why);
+// What is drawn over a running game: the messages and achievements `frame` has, and the frame rate
+// (`fps`: the presents a second, until the game's speed is known; under 0: not shown) and the
+// speedrun timer, which this adds.
+void osd(pui::osd::Frame& frame, float fps);
 // Dark, rounded ImGui style for Flycast's own dialogs (errors, loading).
 void applyTheme();
 // Gives ImGui's keyboard-less navigation the DualSense, for those dialogs.

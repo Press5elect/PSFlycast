@@ -340,9 +340,17 @@ static inline ImU32 alphaOverride(ImU32 color, float alpha) {
 	return (color & ~IM_COL32_A_MASK) | (IM_F32_TO_INT8_SAT(alpha) << IM_COL32_A_SHIFT);
 }
 
+#ifdef FLYCAST_BIGPICTURE
+namespace pui::osd { struct Frame; }
+#endif
+
 class Toast
 {
 public:
+#ifdef FLYCAST_BIGPICTURE
+	// PSFlyCast: draw()'s message, for the interface to draw (shell/ps5/ui/ui_osd.h)
+	void collect(pui::osd::Frame& frame);
+#endif
 	void show(const std::string& title, const std::string& message, u32 durationMs);
 	bool draw();
 	void clear();

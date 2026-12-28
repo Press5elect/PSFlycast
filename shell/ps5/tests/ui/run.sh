@@ -25,7 +25,7 @@ done
 imgui="$repo/core/deps/imgui"
 "${CXX:-clang++}" -std=c++20 -O2 -Wall -Wextra -Wno-unused-parameter -DPUI_PREVIEW \
 	-I "$repo/shell/ps5" -I "$repo/core" -I "$imgui" -I "$repo/core/deps/stb" \
-	"$here/preview.cpp" "$repo/shell/ps5/ui/ui.cpp" "$repo/shell/ps5/ui/ui_settings.cpp" \
+	"$here/preview.cpp" "$repo/shell/ps5/ui/ui.cpp" "$repo/shell/ps5/ui/ui_osd.cpp" "$repo/shell/ps5/ui/ui_settings.cpp" \
 	"$imgui/imgui.cpp" "$imgui/imgui_draw.cpp" "$imgui/imgui_tables.cpp" "$imgui/imgui_widgets.cpp" \
 	"$imgui/imgui_cjk.cpp" "$imgui/misc/freetype/imgui_freetype.cpp" $(pkg-config --cflags --libs freetype2) \
 	-o "$work/preview"
