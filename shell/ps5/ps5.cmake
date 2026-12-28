@@ -108,6 +108,20 @@ target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/p
 # converts and signs the result (the recipe of PS5_Vulkan's RADV title).
 set(CMAKE_CXX_LINK_EXECUTABLE
 	"bash ${CMAKE_CURRENT_SOURCE_DIR}/shell/ps5/ps5-link.sh <TARGET> <OBJECTS> -- <LINK_LIBRARIES>")
+# The driver and the link's own script are not among those: without this a title whose own code did
+# not change kept the driver it was linked with before.
+set(PS5_DRIVER_ROOT "$ENV{PS5_VULKAN_DIR}")
+if(NOT PS5_DRIVER_ROOT)
+	set(PS5_DRIVER_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../PS5_Vulkan")
+endif()
+foreach(archive radv-psflycast radv-release)
+	set(archive "${PS5_DRIVER_ROOT}/.deps/native/${archive}/lib/libvulkan_radeon.ps5.a")
+	if(EXISTS "${archive}")
+		set_property(TARGET ${PROJECT_NAME} APPEND PROPERTY LINK_DEPENDS "${archive}")
+		break()
+	endif()
+endforeach()
+set_property(TARGET ${PROJECT_NAME} APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shell/ps5/ps5-link.sh")
 
 # The other two frame generators (third_party/, unmodified): their Vulkan calls go through the table of ps5_vkc.h.
 # ps5-framegen has a namespace ps5::framegen like the title's own: it is built with `ps5` renamed ps5fg.
