@@ -3,6 +3,13 @@
 The console test record of every version, as the README's Status had it up to v1.3.8, newest
 first. Each later version adds its own paragraph at the top. Say plainly what was not run.
 
+## v1.4.7
+
+Build 138 was tested on a PC only when it was released. Not run on a console: the graphics driver's
+three fixes (what the GPU has finished, shorter waits, submissions on a thread of their own), the two
+helper programs on firmware 14.20 to 14.42, Flycast of 27 December, libsmb2 of 26 December and the
+arcade buttons 9 to 14.
+
 ## v1.4.6
 
 Test builds 132 to 136 were handed out. From the owner's reports and logs (25 December 2026):

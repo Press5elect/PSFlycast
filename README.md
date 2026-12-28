@@ -82,9 +82,9 @@ Some additional Flycast features, including online services, netplay and RetroAc
 
 ## Latest release
 
-The latest release is **[v1.4.6](https://github.com/Press5elect/PSFlycast/releases/tag/v1.4.6)** (build 137).
+The latest release is **[v1.4.7](https://github.com/Press5elect/PSFlycast/releases/tag/v1.4.7)** (build 138). It was tested on a PC and has **not** run on a console yet: the graphics driver's fixes, and USB drives and trophy notifications on firmware 14.20 to 14.42.
 
-Its code was run on a PS5 as test build 136: two games at 100% of full speed at 2160 lines on a 119.88 Hz HDR10 output, one of them a Windows CE game that rewrites large textures. These count as **not** confirmed on a console:
+v1.4.6's code was run on a PS5 as test build 136: two games at 100% of full speed at 2160 lines on a 119.88 Hz HDR10 output, one of them a Windows CE game that rewrites large textures. These count as **not** confirmed on a console:
 
 - The exact steps that froze one Windows CE game (its code correction was applied and the game ran at full speed).
 - The processor, sound, video and disc drive fixes, one by one, and the rewind's pictures.

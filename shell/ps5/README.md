@@ -42,8 +42,11 @@ everything in it.
 
 ## Status
 
-Latest release: **v1.4.6** (build 137). It is built
+Latest release: **v1.4.7** (build 138). It is built
 on Flycast's `dev` branch, the one Flycast's nightly builds are made from.
+
+v1.4.7 has not run on a console yet: not the graphics driver's new waiting and its new thread, and
+nothing of it on firmware 14. It was tested on a PC.
 
 v1.4.6's code (its test build 136) ran on a console: a Windows CE game that rewrites large textures
 at 100% of full speed over 86 seconds of play with "Upscale textures up to" at 1024 for part of it
@@ -82,13 +85,20 @@ What was run on a console, version by version, and what was not, is in
 If something fails, `flycast-boot.log` says where. Its first lines name the
 build, as does Settings > About.
 
-## Next version (in test)
+## New in v1.4.7
+
+Added:
+
+- **Arcade games' buttons 9 to 14**, for the games that have more than eight (a game's Controls).
 
 Changed:
 
 - **The graphics driver** hands pictures to the console from a thread of its own, so the renderer no
   longer stands still for it, and a wait for the graphics processor ends soon after it is done
   instead of up to a millisecond later (from Cemu-PS5 and OGBox).
+- **Flycast** of 27 December: the inputs of two arcade games put right, and compiled code made again
+  when a game turns the memory management unit on.
+- **libsmb2** of 26 December: a share that encrypts uses less of the processor.
 
 Fixed:
 
@@ -97,6 +107,8 @@ Fixed:
   (geometry that flickers or breaks up in Cemu-PS5, where it was found).
 - **USB drives and trophy notifications on firmware 14.20 to 14.42**: their two helper programs
   ended before they started there.
+- **Network shares**: memory was lost with every packet sent to a share that encrypts, and with
+  some of the server's errors.
 
 ## New in v1.4.6
 
@@ -307,34 +319,9 @@ Fixed:
   PSFlyCast's own folder count as Console wherever PSFlyCast is installed; a search with nothing
   typed shows no empty results; a long hold of up or down no longer speeds a first left or right.
 
-## New in v1.4.1
-
-Changed:
-
-- **Faster to move through:** a held direction speeds up in the Settings' lists and search, a
-  held range speeds up (5 steps, then 25), and L2 / R2 step on while held (letters, pages). A
-  game's page no longer draws the library under it, and the new screens' shadows cost about
-  half the drawing.
-- **Cross changes a choice or a range** in the Settings, as before v1.4.0.
-
-Fixed:
-
-- **A crash on leaving a game's own options** (quick menu > Game options).
-- **Home empty on start** ("Nothing played yet") until the Library had been opened.
-- **A crash from Home's Game Page** after the library's games changed (a drive removed).
-- **Covers stretched** on a game's page and in the quick menu; **the cover list** failing to
-  download no longer marks games without a cover for 30 days.
-- **Pinned, changed and search** now include the Settings' rows the table does not name (network
-  folders, a game's patches); **OPTIONS** closes the Settings from the search too; Triangle opens
-  the keyboard and shows results only once something is typed; L1 / R1 no longer change the
-  hidden level in a game's options; "all back" (Square twice) is asked afresh at each opening.
-- **Home at other UI Scaling settings**, the quick menu's Controls picture at 120 %, "Empty slot"
-  shown for a state whose picture was loading, a disabled entry looking enabled, arrows on entries
-  that open no page, a long pin's name split in two, the restart notice over the hints.
-
 ## Older versions
 
-The notes of v1.4.0 and earlier are in
+The notes of v1.4.1 and earlier are in
 [docs/history/changelog.md](https://github.com/Press5elect/PSFlycast/blob/main/shell/ps5/docs/history/changelog.md).
 
 ## What you need

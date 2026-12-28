@@ -5,14 +5,14 @@ which a release's source notice points to; this page is what a developer needs b
 
 ## The pins
 
-| Part | Where | Revision (build 132) | Moved by |
+| Part | Where | Revision (build 138) | Moved by |
 | --- | --- | --- | --- |
-| Flycast | `upstream` = github.com/flyinghead/flycast, branch `dev` | `5676821ea` | a merge commit (`Merge Flycast dev <rev> (<date>)`) |
+| Flycast | `upstream` = github.com/flyinghead/flycast, branch `dev` | `fca27f0ac` | a merge commit (`Merge Flycast dev <rev> (<date>)`) |
 | PS5_Vulkan | `../PS5_Vulkan`, unmodified | `7f492b4` | README's checkout line |
 | PS5_Mesa | `../PS5_Mesa`, branch `psflycast-radv-27` made by the script | base `75238ae4db32` (PS5_Mesa main of 2026-11-17), gives tree `facc48aeb0b0` (revision `fa0787ccf8d0` with signed commits, another without) | `shell/ps5/mesa/BASE`; `build-radv-psflycast.sh` (`EXPECTED_TREE=`) |
-| The driver patches | `shell/ps5/mesa/0001` to `0023`: PSSwanStation's `ps5/patches/PS5_Mesa` as they are | in this repository | the script requires the revision they give, and what the title relies on by subject and by commit |
+| The driver patches | `shell/ps5/mesa/0001` to `0023`: PSSwanStation's `ps5/patches/PS5_Mesa` as they are; `0024` to `0026`: OGBox's | in this repository | the script requires the revision they give, and what the title relies on by subject and by commit |
 | Payload SDK fork | github.com/mihawk-99/PS5_PayloadSDK, its `platform/tools/setup-sdk.sh` | `88d6e41` (SDK v0.45) | README's `sdk=` line |
-| libsmb2 | `../libsmb2` | `994bc15` (master, 23 December 2026; a guest asks for an anonymous session itself, `SMB2_SEC_NONE`; the console's arc4random as its random source, `shell/ps5/smb/config.h`) | README's checkout line; `shell/ps5/ps5.cmake` lists its files by name |
+| libsmb2 | `../libsmb2` | `0419ccc` (master, 26 December 2026; a guest asks for an anonymous session itself, `SMB2_SEC_NONE`; the console's arc4random as its random source, `shell/ps5/smb/config.h`) | README's checkout line; `shell/ps5/ps5.cmake` lists its files by name |
 | FFmpeg, mbedTLS | `../deps-src/ffmpeg-n9.1`, `../deps-src/mbedtls-3.6.8` | n9.1, v3.6.8 | README's clone lines |
 | libretro-database | `../libretro-database` (the cheat files) | its master | none |
 
@@ -70,10 +70,11 @@ stops at its own sample's link; the host tool and `libc.prx` are made before tha
 
 ## What each version was built with
 
-After v1.4.6: the driver with `shell/ps5/mesa` 0024-0026 (`fa0787ccf8d0`, tree `facc48aeb0b0`), and the two
+v1.4.7 is made with Flycast `dev` at `fca27f0ac` (27 December), libsmb2 `0419ccc` (26 December), the driver with `shell/ps5/mesa` 0024-0026 (`fa0787ccf8d0`, tree `facc48aeb0b0`), and the two
 payloads' startup code from upstream's payload SDK `ca939c8` (27 December): the installed SDK's
 `crt1.o` is the v0.45 release's, which knows firmware up to 14.10 and ends a payload before its
-`main()` on any other.
+`main()` on any other. The rest is as v1.4.6. Mesa main had nothing for this driver since `7f2a03c1b5e`
+(20 commits to 28 December: GFX12, Intel, tools).
 v1.4.6 (and builds 133 to 136) is made with Flycast `dev` at `5676821ea` (25 December; build 132 with `7cff2a08d`), the driver with
 `shell/ps5/mesa` 0021-0023 (`3b4757e8c1e9`, tree `e9a88ad3468a`), the payload SDK fork at `88d6e41`,
 libsmb2 `994bc15` (23 December) and FFmpeg n9.1; PS5_Vulkan `7f492b4`, the driver's SDK `b83202b` and
