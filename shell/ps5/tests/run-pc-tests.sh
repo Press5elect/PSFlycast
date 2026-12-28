@@ -24,6 +24,8 @@
 #             ASan and UBSan, then optimised (about a minute and a half)
 #   sinden-aim  the Sinden Lightgun's aim (ps5_sinden_map.h): the border's room, the aim into the
 #             game's 640 x 480, the buttons, and a drawn screen through the tracker, ASan, UBSan
+#   driver    how far the graphics driver says the GPU is while another thread submits; needs the
+#             driver's branch in ../PS5_Mesa (PS5_MESA_FORK), else NOT RUN
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 work=${1:-$here/../../../build-pc-tests}
@@ -51,6 +53,7 @@ run crash bash "$here/crash/run.sh" "$work/crash"
 run sinden-usb bash "$here/sinden-usb/run.sh" "$work/sinden-usb"
 run sinden bash "$here/sinden/run.sh" "$work/sinden"
 run sinden-aim bash "$here/sinden-aim/run.sh" "$work/sinden-aim"
+run driver bash "$here/driver/run.sh" "$work/driver"
 if ((${#failed[@]})); then
 	echo "FAILED: ${failed[*]}"
 	exit 1

@@ -8139,7 +8139,7 @@ std::vector<Category> buildCategories()
 	}
 	{
 		Row r{ Row::Slider, "GPU wait: sleep",
-				"How long that wait then sleeps between checks. 1000 is the driver's default. Takes effect the next time PSFlyCast starts." };
+				"The longest that wait then sleeps between checks. 1000 is the driver's default. Takes effect the next time PSFlyCast starts." };
 		r.minValue = 100; r.maxValue = 4000; r.step = 100; r.unit = " us";
 		r.get = [] { return ps5::options().gpuWaitSleepUs; };
 		r.set = [](int v) { ps5::options().gpuWaitSleepUs = std::clamp(v, 100, 10000); ps5::saveOptions(); };

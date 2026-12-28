@@ -525,7 +525,7 @@ row("ps5.threadedRecording", "toggle", "X", "Threaded Graphics Driver", "Record 
     was="Graphics driver on its own thread", flags="r")
 row("ps5.gpuSpin", "range", "X", "GPU Wait: Spin", "How long a wait for the GPU keeps checking before it sleeps, in µs.",
     was="GPU wait: spin", flags="r", demo=1500, lo=0, hi=5000, step=250)
-row("ps5.gpuSleep", "range", "X", "GPU Wait: Sleep", "How long that wait sleeps between checks, in µs.", was="GPU wait: sleep",
+row("ps5.gpuSleep", "range", "X", "GPU Wait: Sleep", "The longest that wait sleeps between checks, in µs.", was="GPU wait: sleep",
     flags="r", demo=1000, lo=100, hi=5000, step=100)
 row("ps5.shortQueue", "toggle", "X", "Short Display Queue", "Keep at most two frames waiting for the screen. Experimental.",
     was="Short display queue")

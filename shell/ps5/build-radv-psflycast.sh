@@ -11,10 +11,10 @@
 # The driver is PS5 Mesa (github.com/mihawk-99/PS5_Mesa) at the revision shell/ps5/mesa/BASE
 # names (75238ae4db32, PS5_Mesa main of 2026-11-17) with every patch of shell/ps5/mesa, in
 # order, applied with `git am --committer-date-is-author-date` as Claude <noreply@anthropic.com>,
-# so that the branch's source is the very tree EXPECTED_TREE below (its revision is 3b4757e8c1e9
-# where the commits are signed as here, another where they are not; the source is the same). The patches are PSSwanStation's
+# so that the branch's source is the very tree EXPECTED_TREE below (its revision is fa0787ccf8d0
+# where the commits are made as here, another where they are signed; the source is the same). The patches up to 0023 are PSSwanStation's
 # ps5/patches/PS5_Mesa as they are (github.com/Press5elect/PSSwanStation, by Press5elect), the
-# driver PSSwanStation builds (3b4757e8c1e9):
+# driver PSSwanStation builds (3b4757e8c1e9), then OGBox's:
 #   0001-0010  Crux2's ps5/patches/mesa-27 0001-0004, 0009-0014 (Crux2 by Press5elect; two from
 #              PS5CEMU-HAR): breadcrumbs, the threaded recorder, the 120 Hz settle, timed waits,
 #              the GPU waits' spin and sleep at run time, the output queue depth
@@ -37,7 +37,11 @@
 #   0021, 0022 PS5_Mesa main's two commits of 2026-12-18, fitted: GC 10.1.3's NGG and compute
 #              geometry shader faults, and a pipeline whose shader upload failed is neither used
 #              nor cached;
-#   0023       Mesa main 7f2a03c1b5e (2026-12-22), the folders RADV is built from.
+#   0023       Mesa main 7f2a03c1b5e (2026-12-22), the folders RADV is built from;
+#   0024-0026  OGBox's 0027-0029, from Cemu-PS5 (both by Press5elect), fitted: the number of the last
+#              finished submission can't run ahead of the GPU (no wait waited after that), a wait for
+#              the GPU ends soon after it, and submissions are handed to the console by a thread of
+#              their own (RADV_PS5_SUBMIT_THREAD=0: in place).
 # The title sets neither RADV_PS5_STREAM_ZERO nor RADV_PS5_TOP_DOWN.
 # The four PS5 Mesa commits PSFlyCast carried before (53cc83ff82b and 249fe49d2d8, a large buffer
 # backed by several direct-memory ranges; 7bd4aac55d8, a cached pipeline that lost a stage is a
@@ -67,7 +71,7 @@ vulkan=$(cd -- "${PS5_VULKAN_DIR:-$src/../PS5_Vulkan}" && pwd)
 mesa=$(cd -- "${PS5_MESA_FORK:-$src/../PS5_Mesa}" && pwd)
 own="$src/shell/ps5/mesa"
 pin=$(<"$own/BASE")
-EXPECTED_TREE=e9a88ad3468aabdb7ee166a956244873fd01bdf1
+EXPECTED_TREE=facc48aeb0b0df49afa6587a305c6bb05a0529bf
 branch=psflycast-radv-27
 # Settings of the user's own that would change how the patches are read are left out. Whether
 # the commits are signed (commit.gpgsign) changes the revision but not the tree, so the tree is
@@ -136,7 +140,8 @@ subjects=$(git -C "$mesa" log --format=%s "$pin..$branch")
 for wanted in "119.88 Hz on a VRR display" "leave its fixed rate" "variable refresh found while the title runs" \
 	"HDR10 framebuffers on request" "0011-wsi-videoout-a-title-sets-how-far-it-may-run-ahead" "spin and sleep chosen at run time" \
 	"acquire wait statistics" "what the GPU is done with given back before a buffer is made" \
-	"0012-mesa-27.0-devel" "0014-radv-ps5-gfx101-hardware-workarounds" "0025-mesa-main-2026-11-20" "fix GC 10.1.3 NGG/compute-GS faults" "Mesa main 7f2a03c1b5e"; do
+	"0012-mesa-27.0-devel" "0014-radv-ps5-gfx101-hardware-workarounds" "0025-mesa-main-2026-11-20" "fix GC 10.1.3 NGG/compute-GS faults" "Mesa main 7f2a03c1b5e" \
+	"can't run ahead of the GPU" "ends soon after the GPU does" "AGC is called from a thread of its own"; do
 	grep -qF -- "$wanted" <<< "$subjects" ||
 		{ echo "build-radv-psflycast: $branch lacks \"$wanted\"" >&2; exit 1; }
 done

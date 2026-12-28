@@ -82,6 +82,20 @@ What was run on a console, version by version, and what was not, is in
 If something fails, `flycast-boot.log` says where. Its first lines name the
 build, as does Settings > About.
 
+## Next version (in test)
+
+Changed:
+
+- **The graphics driver** hands pictures to the console from a thread of its own, so the renderer no
+  longer stands still for it, and a wait for the graphics processor ends soon after it is done
+  instead of up to a millisecond later (from Cemu-PS5 and OGBox).
+
+Fixed:
+
+- **The graphics driver could take the graphics processor for finished when it was not**, and then
+  waited for nothing until PSFlyCast was closed: memory still being drawn from was written again
+  (geometry that flickers or breaks up in Cemu-PS5, where it was found).
+
 ## New in v1.4.6
 
 Changed:
@@ -1127,8 +1141,9 @@ make -C PS5_Vulkan        # it may stop at its own sample afterwards; the tool a
 
 # The graphics driver: PS5_Mesa at 75238ae (shell/ps5/mesa/BASE) with the patches in
 # shell/ps5/mesa, PSSwanStation's driver series (Crux2's driver patches, the display
-# patches, OGBox's HDR10 framebuffers and its merge of Mesa main of 2026-11-20, Mesa main of 2026-12-22), giving
-# 3b4757e; built by PS5_Vulkan's build-radv.sh into PS5_Vulkan/.deps/native/radv-psflycast.
+# patches, OGBox's HDR10 framebuffers and its merge of Mesa main of 2026-11-20, Mesa main of 2026-12-22;
+# and OGBox's three fixes of how it submits and waits), giving
+# fa0787c; built by PS5_Vulkan's build-radv.sh into PS5_Vulkan/.deps/native/radv-psflycast.
 # A long build.
 PSFlyCast/shell/ps5/build-radv-psflycast.sh
 

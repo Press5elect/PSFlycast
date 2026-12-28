@@ -1,0 +1,38 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Press5elect <noreply@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 15:29:59 +0000
+Subject: [PATCH 24/26] radv/ps5: "completed" can't run ahead of the GPU
+
+radv_ps5_queue_poll read the last submitted sequence first and the marker
+the GPU writes after it. Another thread submitting in between, and the GPU
+done with it before the marker was read, the 32-bit difference went round and
+"completed" ran 2^32 ahead for good: no wait waited after that, and memory the
+GPU still used was given away. OGBox submits on one thread and looks on
+another. The marker is read first now. (OGBox by Press5elect, 0027; Cemu-PS5's 0039.)
+---
+ src/amd/vulkan/winsys/ps5/radv_ps5_winsys.c | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/src/amd/vulkan/winsys/ps5/radv_ps5_winsys.c b/src/amd/vulkan/winsys/ps5/radv_ps5_winsys.c
+index f090cd9513f..12fcecc19de 100644
+--- a/src/amd/vulkan/winsys/ps5/radv_ps5_winsys.c
++++ b/src/amd/vulkan/winsys/ps5/radv_ps5_winsys.c
+@@ -69,12 +69,17 @@ radv_ps5_queue_get(void)
+ uint64_t
+ radv_ps5_queue_poll(struct radv_ps5_queue *queue)
+ {
+-   const uint64_t submitted = p_atomic_read(&queue->submitted_seq);
+    /* The marker holds the low 32 bits of the newest sequence the GPU has run.
+     * Its CPU cache line may hold an older value, so it is evicted before the
+     * read, as ps5vk's marker poll does. */
+    radv_ps5_cpu_flush((const void *)queue->marker, sizeof(*queue->marker));
+    const uint32_t marker = *queue->marker;
++   /* Read after the marker: a sequence is submitted before the GPU writes it,
++    * so this one is never behind the marker. Read first, it could be: another
++    * thread submitted and the GPU was done in between, the difference below
++    * went round, and "completed" ran 2^32 ahead for good. No wait waited after
++    * that, and memory the GPU still used was given away. */
++   const uint64_t submitted = p_atomic_read(&queue->submitted_seq);
+    /* The GPU never lags the CPU by 2^32 submissions, so the newest sequence
+     * with these low bits that is not past the submitted one is the one. */
+    const uint64_t completed = submitted - (uint32_t)((uint32_t)submitted - marker);

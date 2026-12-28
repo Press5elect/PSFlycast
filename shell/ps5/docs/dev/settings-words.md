@@ -108,7 +108,7 @@ How games are drawn and shown.
 | **Full Framebuffer Emulation** | Fully accurate VRAM framebuffer emulation. Helps games that directly access the framebuffer for special effects. Very slow and incompatible with upscaling and wide screen. | F | X | g |  | Full framebuffer emulation |
 | **Copy Rendered Textures to VRAM** | Copy rendered-to textures back to VRAM. Slower but accurate | F | X | g |  | Copy rendered textures to VRAM |
 | **Fix Upscale Bleeding Edge** | Helps with texture bleeding case when upscaling. Disabling it can help if pixels are warping when upscaling in 2D games (MVC2, CVS, KOF, etc.) | F | X | g |  | Fix edge bleeding in upscaled pictures |
-| **Scale Vertex Position** | Helps with texture corruption and depth issues on AMD and Mali GPUs. Can also help other GPUs in some cases. | F | X | g |  | Native depth interpolation |
+| **Scale Vertex Position** | Helps with texture corruption and depth issues on AMD and Mali GPUs. Can also help other GPUs in some cases. | F | X | g |  | Scale vertex position |
 
 ### Game Patches
 
@@ -418,7 +418,7 @@ The console, logs, updates and what this build is.
 | --- | --- | --- | --- | --- | --- | --- |
 | **Threaded Graphics Driver** | Record graphics commands on a separate thread. Experimental. | P | X | r |  | Graphics driver on its own thread |
 | **GPU Wait: Spin** | How long a wait for the GPU keeps checking before it sleeps, in µs. | P | X | r | 0–5000 | GPU wait: spin |
-| **GPU Wait: Sleep** | How long that wait sleeps between checks, in µs. | P | X | r | 100–5000 | GPU wait: sleep |
+| **GPU Wait: Sleep** | The longest that wait sleeps between checks, in µs. | P | X | r | 100–5000 | GPU wait: sleep |
 | **Short Display Queue** | Keep at most two frames waiting for the screen. Experimental. | P | X |  |  | Short display queue |
 | **Sound and Controls First** | Run sound and the menus ahead of the emulator. Experimental. | P | X | r |  | Sound and controls first |
 | **Dedicated Cores** | Run the emulator, the renderer and the graphics driver each on a core of its own. | P | M | r |  | Threads on cores of their own |
