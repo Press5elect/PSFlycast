@@ -1008,6 +1008,8 @@
   "256 x 256": "a choice of \"Upscale textures up to\"",
   "512 x 512": "a choice of \"Upscale textures up to\"",
   "1024 x 1024": "a choice of \"Upscale textures up to\"",
+  "Downloads are off: Settings > Library has Download covers and descriptions": "names the setting as it is called now: Fetch Box Art in Settings > Games and Saves",
+  "No description: downloads are off in Settings > Library.": "names the setting as it is called now: Fetch Box Art in Settings > Games and Saves",
   "Down-sampling": "Anti-aliasing's SSAA choices set it",
   "Sharp (SSAA, Lanczos)": "Down-sampling has no row now: Anti-aliasing's SSAA choices set it, and a value saved before is kept",
   "Soft (SSAA)": "Down-sampling has no row now: Anti-aliasing's SSAA choices set it, and a value saved before is kept",

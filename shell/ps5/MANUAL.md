@@ -79,7 +79,7 @@ unpacked into `cache/archive/` and played from there; the last one stays, so
 starting it again is quick, and the next archive replaces it. There has to be
 room for the unpacked game (PSFlyCast says how much is needed). A `.7z` is
 unpacked in memory first, so a very large solid `.7z` may not fit: a `.zip`
-or `.rar` has no such limit. Settings > Library > Free up space clears the
+or `.rar` has no such limit. Settings > Games and Saves > Free Up Space clears the
 unpacked images.
 
 **BIOS files** go in `bios/`:
@@ -97,8 +97,8 @@ or a [USB drive](#19-games-on-a-usb-drive).
 The top bar has three places: **Home**, **Library** and, with the USB disc drive turned on,
 **Disc**. L1 and R1 move between them. Under Library are its filters, which say where the games
 are kept: **All**, **Console** (the `games/` folder and the folders you added), **USB** and
-**Share**; L1 and R1 step through them too. PSFlyCast opens on Home unless Settings > Library >
-**Open on** says Library.
+**Share**; L1 and R1 step through them too. PSFlyCast opens on Home unless Settings > Games and Saves >
+**Open On** says Library.
 
 **Home** shows the game you played last, with **Resume** and **Details**; what is true now (the
 network share, a USB drive, covers being downloaded; a card appears only when there is something to
@@ -125,7 +125,7 @@ The library is the games themselves.
   opens on the one you used last.
 - **Views.** Shelves (with a Recently played row and, once you have made
   some, a Favourites row), a compact grid, or a list.
-  Change it in Settings > Library > Library view.
+  Change it in Settings > Games and Saves > Library View.
 - **Search.** R3 opens the console's keyboard. Type a title or part of it
   and the filter shows only the games whose title has every word you typed;
   L1 and R1 look in the other filters. Circle shows every game again.
@@ -134,7 +134,7 @@ The library is the games themselves.
 - **Covers and descriptions** are downloaded by the game's file name. Names
   in the usual dump style, such as `Game (USA).chd`, are found most reliably.
   To use a cover of your own, save it as `<game file name>.png` (or `.jpg`) in
-  `covers/`. Settings > Library > Download covers and descriptions turns
+  `covers/`. Settings > Games and Saves > Fetch Box Art turns
   downloading off. A game's details can also give it another picture: see
   [Favourites, hidden games and covers](#5-favourites-hidden-games-and-covers).
 - **Game details** (Triangle) shows the description and five actions: **Play**,
@@ -168,9 +168,9 @@ its own shelf.
 
 **Hidden games.** A hidden game leaves every list of the library, and the
 search does not find it. Nothing is deleted. To bring one back, turn on
-Settings > Library > **Show hidden games**: the hidden games are listed
+Settings > Games and Saves > **Show Hidden Games**: the hidden games are listed
 again, dimmed and marked with a struck-through eye. Open the game's details,
-then Manage > **Show in the library again**. Settings > Library > Hidden
+then Manage > **Show in the library again**. Settings > Games and Saves > Hidden
 games says how many there are.
 
 **Time played** counts while the game itself runs, not while the quick menu
@@ -195,7 +195,7 @@ it is. The one in use says "The cover now". A picture that could not be
 downloaded says so, and **Square** asks for it again.
 
 - The three downloaded pictures are found by the game's file name, as covers
-  are, and need downloading to be on (Settings > Library).
+  are, and need downloading to be on (Settings > Games and Saves).
 - They exist for Dreamcast disc games only: an arcade game has Automatic and
   your own picture.
 - All the discs of a game take the cover you choose.
@@ -218,7 +218,7 @@ downloaded says so, and **Square** asks for it again.
 Most arcade games have a digital joystick, which is the D-pad. In those the
 **left stick moves the joystick too**; in a game with a wheel, a flight stick
 or a light gun it stays the analog stick. Settings > Controls >
-**Left stick as D-pad** turns this on for every game or off, and a game can
+**Left Stick as D-Pad** turns this on for every game or off, and a game can
 have its own choice (the quick menu's **Controls**):
 on suits a Dreamcast game that only reads the D-pad.
 
@@ -278,7 +278,7 @@ Circle or the touch pad again resumes.
 | Save state | Saves the game exactly as it is now, in the chosen slot |
 | Load state | Goes back to the state in the chosen slot |
 | State slot | Chooses one of 10 slots; each shows a picture of what it holds |
-| Rewind | Goes back to a moment of the last minutes (see [Rewind](#9-rewind)). Only there when Settings > System > Rewind is on |
+| Rewind | Goes back to a moment of the last minutes (see [Rewind](#9-rewind)). Only there when Settings > Games and Saves > Rewind is on |
 | Fast forward | Lets the game run faster than its own pace, without sound |
 | Open disc lid / Insert disc | Changes the disc (see [Games on several discs](#11-games-on-several-discs)). Dreamcast games only |
 | Swap memory card | Puts another memory card in the first controller's first slot (see [Memory cards](#10-memory-cards)) |
@@ -327,7 +327,7 @@ There are two kinds of save, and they are separate.
   the game straight from one with Triangle > Load state in the library; there,
   Triangle on a slot and Triangle again deletes that state.
 
-Settings > System has **Auto save state** (save when you quit a game) and
+Settings > Games and Saves has **Auto Save State** (save when you quit a game) and
 **Auto load state** (resume from that state when the game starts).
 
 A save state made by one version of PSFlyCast may not load in a later one;
@@ -339,7 +339,7 @@ see [Memory cards](#10-memory-cards).
 
 ## 9. Rewind
 
-Experimental, and off until you turn it on: Settings > System > **Rewind**.
+Experimental, and off until you turn it on: Settings > Games and Saves > **Rewind**.
 
 With it on, PSFlyCast keeps a snapshot of the whole machine every 5 seconds
 while a game runs, and holds on to the last 3 minutes of them. The quick
@@ -374,7 +374,7 @@ the game save to its memory card.
 
 ## 10. Memory cards
 
-Settings > System > **Memory cards** opens the memory card manager. It opens
+Settings > Games and Saves > **VMU Manager** opens the memory card manager. It opens
 only while no game is loaded: with one loaded it says "Quit the game first",
 because the game has its cards in use.
 
@@ -389,21 +389,21 @@ On the left are the cards, on the right the saves of the card you are on.
   listed by the game's title, or by its ID when the game is not in the
   library.
 
-Settings > Video > **Memory card screen** shows the cards' little screens over
+Settings > Picture > **Memory card screen** shows the cards' little screens over
 the game; **Memory card screen size** makes them 50% to 300% of their size.
-With Settings > Audio > **VMU sounds** on, **VMU sound plays in** chooses the
+With Settings > Sound > **Enable VMU Sounds** on, **VMU sound plays in** chooses the
 TV, the speaker of the controller whose card beeps, or both (the controller
 speaker is not tested on a console yet: when the console refuses it the beep
 stays on the TV).
 
 Settings > Controls has the memory cards' slots per controller (**Controller
 slot 1**, **Player 2 / 3 / 4 memory card**: a card, a rumble pack or nothing),
-and Settings > System **Own memory card for each game**. In Settings > System >
-**Memory cards**, Triangle on a card offers **Format** (every save erased, the
+and Settings > Games and Saves **Per Game VMU A1**. In Settings > Games and Saves >
+**VMU Manager**, Triangle on a card offers **Format** (every save erased, the
 card made blank) or **Delete** (the card's file taken away; a game makes a new
 one). Either way what the card held stays beside it as a `.bak` file.
 
-Settings > Library > Network adds and removes network folders on the console
+Settings > Network adds and removes network folders on the console
 itself (**Add a network folder**, **Network user**, **Network password**); they
 are kept in `network.cfg`. **Find servers on the network** lists the computers
 sharing folders on the console's network, by name, and **Add a folder on** one
@@ -417,7 +417,7 @@ With **Auto save state** on and **Auto load state** off, starting a game that
 has a saved state asks first: Cross continues from it, Square starts from the
 beginning, Circle goes back.
 
-Settings > Video > **Beside the picture** chooses what fills the screen beside
+Settings > Picture > **Beside the Picture** chooses what fills the screen beside
 (or above and below) a picture that does not fill it, as in PSSwanStation:
 **Black**; **The picture's light**, the picture blurred wide and soft and
 dimmer towards the edges; **Gradient**, a quiet tone of the interface's colour;
@@ -484,7 +484,7 @@ its cover.
 The memory card is shared by the discs that carry the same ID, as those of
 most games do, so your save carries over. Save states belong to one disc.
 
-Settings > Library > Group the discs of a game turns the grouping off.
+Settings > Games and Saves > Group Discs turns the grouping off.
 
 ## 12. Options for one game
 
@@ -492,18 +492,15 @@ Every setting can be different for one game. What you change this way is
 kept for that game and leaves the Settings as they are.
 
 - **Before the game starts:** Triangle on the game, then **Game options**.
-- **While it runs:** touch pad, then **Game options**. This opens the
-  Settings for this game only, in the areas This game (its patches and what
-  only a game has), Video, Audio, Controls and System, with only what a game
-  can have of its own.
+- **While it runs:** touch pad, then **Game options**.
 
-A dot marks an option the game has a value of its own for; "As in Settings"
-one that follows the Settings. On a game's page the same options are listed, the controller's among them, with the
-focused one's description below; **All back to the Settings**, Cross twice, puts
-every one back. In the quick menu's Game options, **R3**
-puts the focused one back to the Settings' value and **Square** twice on
-their first screen puts all of them back. Most changes take effect when the
-game resumes; the few that wait for the next start say so.
+Both open the same screen: the Settings for this game only, in their usual
+areas, with only what a game can have of its own (its patches are in Picture).
+
+A dot marks an option the game has a value of its own for. **R3** puts the
+focused one back to the Settings' value, and **Square** twice on the first
+screen puts all of them back. While the game runs, most changes take effect
+when it resumes; the few that wait for its next start say so.
 
 A game on the Network tab, or an arcade game, has to be started once before
 it can have options of its own.
@@ -567,7 +564,7 @@ list in `patches/patches.txt`, a game it covers gets a **60 FPS patch** or
 make the list. A patch can do nothing or break a game: turn it off again if
 so.
 
-Settings > Video also has **Widescreen** and **Widescreen game patches**,
+Settings > Picture also has **Widescreen** and **Widescreen game patches**,
 which are the emulator's own and need no file.
 
 **Object draw distance (experimental).** In two Dreamcast games (the
@@ -684,7 +681,7 @@ them. The sticks and the touch pad are not changed.
 
 The first change gives the game a layout of its own, loaded whenever that
 game starts. The **Layout** row at the top puts the game back on the layout
-every game has. Settings > Controls > **Restore the default layout** resets
+every game has. Settings > Controls > **Restore Default Layout** resets
 that shared one.
 
 **Fast forward on a button.** The last row of the list is not one of the
@@ -695,18 +692,18 @@ Dreamcast games and are free for this. **Square** on the row takes it off
 its button again. Like every change on this page, it is for the running
 game.
 
-**Turbo.** Settings > Controls > **Turbo button** makes a button fire again
+**Turbo.** Settings > Controls > **Turbo Button** makes a button fire again
 and again while it is held, for the games that ask for hammering: Cross,
 Circle, Square, Triangle, L1, R1, Cross and Square, or L1 and R1. **Turbo
 speed** is 7, 10 or 15 presses a second. A game can have its own choice, like
 every option here; both rows are among the game's options.
 
 **Rumble** needs the rumble pack, which is in the controller's second slot by
-default. Settings > Controls > Controller slot 2 swaps it for a second memory
+default. Settings > Controls > Expansion Slot 2 swaps it for a second memory
 card. Vibration strength and the stick's dead zone are there too.
 
 **Light-gun games.** The gun follows the left stick. Settings > Controls >
-**Light gun aiming** offers two other ways:
+**Light Gun Aiming** offers two other ways:
 
 - **Touch pad:** the pad is the screen. Put a finger where you want to
   shoot; the gun stays there when you lift it. Touch it lightly: clicking
@@ -912,7 +909,7 @@ the new defaults for what it still had at the old ones.)
   smear. A score or a map that stands still is left alone, and a cut to
   another scene is shown as it is. It does nothing for a 60 fps game on a
   60 Hz TV, with Variable refresh rate on, or while fast forward is held.
-  - **Generation method** (Settings > Video, or for one game): how the
+  - **Generation method** (Settings > Picture, or for one game): how the
     pictures in between are made. **PSFlyCast's own** is the way described
     above. **AMD FSR3 optical flow** is AMD's FidelityFX movement search,
     run on plain Vulkan by swordpdf's ps5-framegen: it tries several
@@ -990,7 +987,7 @@ which are picture filters and not upscalers:
 - **CRT** adds the tube's fine stripes of red, green and blue, a soft glow
   and darker corners.
 
-![Settings > Video, with the CRT filter chosen](screenshots/90-settings-video-crt.png)
+![Settings > Picture, with the CRT filter chosen](screenshots/90-settings-video-crt.png)
 
 They can be chosen at any Internal resolution. While one of them is chosen,
 FSR 1 is not used. A game can have its own choice, like every option here.
@@ -1015,7 +1012,7 @@ that game's options.
 
 **120 Hz.** On a TV that takes 4K at 120 Hz, PSFlyCast uses that mode, which
 makes the menus smoother and a late frame less visible. Settings > About >
-Display shows the mode in use. Settings > Video > 120 Hz output turns it off,
+Display shows the mode in use. Settings > Picture > 120 Hz Output turns it off,
 from the next start.
 
 **Variable refresh rate** (off by default, experimental). For a TV with VRR,
@@ -1024,13 +1021,13 @@ at the TV's next fixed step. Turn it on, start PSFlyCast again, and look at
 Settings > About > Display: it says "variable refresh" when the console
 allowed it. If the picture stutters more than before, turn it off.
 
-**Output resolution** (Settings > Video; from the next start). The picture PSFlyCast hands to
+**Output resolution** (Settings > Picture; from the next start). The picture PSFlyCast hands to
 the console: 4K, 1440p or 1080p. The console does not say which screen it is connected to, so
 choose your screen's own. At 4K on a smaller screen the picture is right too, but the console
 shrinks it, in its own way; at the screen's own size PSFlyCast does it with the filter you
 chose, and the GPU has less to do. Not yet run on a console at 1440p or 1080p.
 
-**Anti-aliasing** (Settings > Video; off by default; a game can have its own) smooths jagged
+**Anti-aliasing** (Settings > Picture; off by default; a game can have its own) smooths jagged
 edges. From the lightest to the heaviest:
 
 - **SMAA** goes over the finished picture and smooths every edge it finds, textures' too. Light.
@@ -1061,7 +1058,7 @@ average, or with the filter an earlier version saved.
 At the screen's own size, MSAA 4x + SMAA comes closest to SSAA. MSAA 2x has not been run yet:
 the PC it is tested on has only 4x.
 
-**HDR** (Settings > Video, off by default; from OGBox). The picture goes to an
+**HDR** (Settings > Picture, off by default; from OGBox). The picture goes to an
 HDR TV as HDR10 (BT.2020 colours, the PQ curve). **HDR white level** is how
 bright white is, the menus' and the picture's (203 nits, HDR's reference, by
 default); **HDR highlights** is how bright the game's brightest parts get (Off,
@@ -1077,7 +1074,7 @@ yet.
 
 **Language.** The first time v1.0.2 or a later version starts, the Dreamcast's language
 is set to the console's (Japanese, English, German, French, Spanish or
-Italian) if you had not changed it. Settings > System > Language changes it.
+Italian) if you had not changed it. Settings > Emulation > Dreamcast Language changes it.
 
 **More ways to upscale and to tune the picture.** Besides FSR 1, **Screen upscaling**
 offers **CAS** (AMD Contrast Adaptive Sharpening), **NIS** (NVIDIA Image Scaling)
@@ -1167,7 +1164,7 @@ The folder is scanned the first time the tab is opened, and the list is kept.
 After that the share is only contacted when you press **Square** on the tab
 or start one of its games, so a NAS whose disks sleep is left asleep.
 
-With Settings > Library > **Load network games into memory** on (the
+With Settings > Network > **Load Games Into Memory** on (the
 default), the whole game is read before it starts, with a progress bar, and
 the share is not needed while you play. With it off the game starts at once
 and is read as it runs.
@@ -1177,7 +1174,7 @@ has waited, and Circle cancels.
 
 ### Memory cards kept in sync with the share
 
-With a share in `network.cfg`, Settings > System > **Keep memory cards in sync
+With a share in `network.cfg`, Settings > Games and Saves > **Sync VMUs With the Share
 with the network share** (on by default) makes the cards here and in
 `PSFlyCast/Memory cards` on the first share the same, both ways, when
 PSFlyCast starts and each time you quit a game (Crux2's sync):
@@ -1200,7 +1197,7 @@ the boot log. Not tested on a console yet.
 
 1. Put your games in a folder named `flycast` or `dreamcast` at the top of
    the drive. `dc`, `naomi`, `atomiswave` and `arcade` are read too.
-2. Turn on Settings > Library > **USB drives**.
+2. Turn on Settings > Games and Saves > **USB Drives**.
 3. Restart PSFlyCast. A **USB** tab appears.
 
 This needs the payload loader **elfldr** running on the console (port 9021).
@@ -1210,7 +1207,7 @@ update check and the sign-in for achievements.
 
 ### A Dreamcast disc in a USB CD or DVD drive
 
-1. Turn on Settings > Library > **USB disc drive** and restart PSFlyCast
+1. Turn on Settings > Games and Saves > **USB Disc Drive** and restart PSFlyCast
    (it needs elfldr, as USB drives do).
 2. Plug the drive in (a full-size drive needs its own power adapter) and put
    the disc in. A **Disc Drive** tab lists it by the name in its header.
@@ -1232,7 +1229,7 @@ done. A GDI is not offered: Flycast reads those only as a GD-ROM's layout.
 
 **A game's own online mode** (for the games whose servers were brought back)
 connects through Flycast's DCNet service, with nothing to set up: start the
-game and use its online menu. Settings > Online > **Dreamcast online**
+game and use its online menu. Settings > Network > **Online Connection**
 chooses between the modem and the broadband adapter, for a game that wants
 one of them, and between DCNet and a direct connection. **Name online** is
 the name those games sign in with: Cross opens the console's keyboard.
@@ -1240,7 +1237,7 @@ the name those games sign in with: Cross opens the console's keyboard.
 **Netplay** puts two players in one game, each on their own PS5 or on a PC
 running Flycast.
 
-1. Both players open Settings > Online and set **Netplay**: one to
+1. Both players open Settings > Network and set **Netplay**: one to
    **Host: player 1**, the other to **Join: player 2**.
 2. Both enter the other's address under **Other player** (D-pad changes the
    numbers, Cross saves; Square types it on the console's keyboard, where a
@@ -1294,7 +1291,7 @@ offered the next candidate, and the release when it is out.
 
 With **USB drives** turned on, the check and the download go through
 PSFlyCast's own TLS (the console's refuses them outside the sandbox). If they
-still fail, turning USB drives off (Settings > Library) and starting
+still fail, turning USB drives off (Settings > Games and Saves) and starting
 PSFlyCast again uses the console's own.
 
 ## 22. The look
@@ -1374,7 +1371,7 @@ Everything is in `/data/homebrew/PPSA99247/`:
 | `vmu/` | Memory card saves as files: the ones you export, and the ones you want to add to a card |
 | `network.cfg` | The network shares |
 | `sounds/` | The start-up sound |
-| `cache/` | Games unpacked from archives (Settings > Library > Free up space clears it) |
+| `cache/` | Games unpacked from archives (Settings > Games and Saves > Free Up Space clears it) |
 | `flycast-boot.log` | What happened at start-up, and a crash report if there was one (the two runs before it are `flycast-boot.1.log` and `.2.log`) |
 | `logs/` | Flycast's own log and the graphics driver's messages |
 
@@ -1385,7 +1382,7 @@ Settings > System > **Logs** chooses what is written, and where:
   to report one.
 - **Keep logs** puts them in PSFlyCast's folder (on the console's internal
   drive) or on a USB drive, in `PSFlyCast/logs`. A USB drive needs USB access
-  (Settings > Library) and a drive that can be written to; with none, they stay
+  (Settings > Games and Saves) and a drive that can be written to; with none, they stay
   in PSFlyCast's folder, and the boot log says so.
 - **Save logs to the drive** is how often the boot log is forced onto the
   drive: every 2 seconds, every 15 seconds (the default), or only when
@@ -1440,7 +1437,7 @@ reason. Send it with your report. The address can still be set with the
 D-pad.
 
 **A light gun does not follow the controller.** Check Settings > Controls >
-Light gun aiming. For a Dreamcast game, Port A must be a light gun in that
+Light Gun Aiming. For a Dreamcast game, Port A must be a light gun in that
 game's own options. `flycast-boot.log` has a line for each controller's
 motion sensor ("pads: ...").
 
@@ -1449,8 +1446,8 @@ game starts, and listed in Settings > Controls > Controllers; if it is not,
 press a key or move the mouse once and look again. `flycast-boot.log` has
 lines starting "usb:" that say what was found and which port each got.
 
-**Every game waits for "player 2".** Netplay is on: Settings > Online >
-Netplay > Off.
+**Every game waits for "player 2".** Netplay is on: Settings > Network >
+Enable Netplay > Off.
 
 **A game's online mode does not connect.** `flycast-boot.log` has a line for
 each name it looked up ("names: ..."). Send it with your report.
@@ -1470,7 +1467,7 @@ online. With USB drives on, the boot log's "tls:" and "https:" lines say
 whether PSFlyCast's own TLS reached the site.
 
 **The quick menu has no Rewind, or it says "Nothing yet".** Rewind has to be
-on in Settings > System. The first moment is kept a few seconds after the
+on in Settings > Games and Saves. The first moment is kept a few seconds after the
 game starts, and after every loaded state or changed disc. There is none in
 netplay or while a game is online.
 

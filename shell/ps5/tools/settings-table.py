@@ -47,26 +47,26 @@ ON = None  # toggles have no choices
 area("Picture", "How games are drawn and shown")
 section("Resolution and Upscaling")
 row("rend.Resolution", "choice", "E", "Internal Resolution",
-    "Internal render resolution. Higher is better, but more demanding on the GPU. Values higher than your display resolution "
-    "(but no more than double your display resolution) can be used for supersampling, which provides high-quality "
-    "antialiasing without reducing sharpness.", "F", was="Internal resolution",
+    "Internal render resolution. Higher is better, but more demanding on the GPU. Values higher than your Output "
+    "Resolution make the picture cleaner still: Anti-Aliasing's SSAA choices set them for you.", "f", was="Internal resolution",
     choices=["Native (480p)", "2x (960p)", "2.25x (1080p)", "3x (1440p)", "4x (1920p)", "4.5x (2160p)", "5x (2400p)", "6x (2880p)", "7x (3360p)",
              "8x (3840p)", "9x (4320p)", "10x (4800p)"], flags="g", demo=5)
 row("ps5.outputresolution", "choice", "M", "Output Resolution",
-    "The resolution sent to the TV. Choose the screen's own on a 1080p or 1440p TV: the picture is then brought down with the "
-    "filter chosen here, and the GPU has less to do.", was="Output resolution",
+    "The resolution sent to the TV. Choose the screen's own on a 1080p or 1440p TV: PSFlyCast then shrinks the "
+    "picture itself, instead of the console, and the GPU has less to do.", was="Output resolution",
     choices=["4K (3840 x 2160)", "1440p (2560 x 1440)", "1080p (1920 x 1080)"], flags="r", demo=0)
 row("ps5.upscaling", "choice", "E", "Screen Upscaling",
-    "How a picture smaller than the screen is stretched to it. Off is the closest to the game; CAS and FSR 1 Soft are "
-    "crisper; FSR 1 Sharp and NIS sharpen most, and add grain. Sharp Bilinear keeps pixels square in 2D games.",
-    was="Upscaling",
-    choices=["Off", "CAS", "FSR 1 Soft", "FSR 1 Sharp", "NIS", "Sharp Bilinear", "Scanlines", "CRT"], flags="g", demo=3)
-row("ps5.sharpening", "range", "M", "Sharpening", "Strength of NIS sharpening.", was="Sharpening",
-    flags="g", demo=50, unit="%", lo=0, hi=100, step=10)
+    "How a picture smaller than the screen is stretched to it. Off is the closest to the game; CAS and FSR 1 (soft) "
+    "are crisper; FSR 1 (sharp) and NIS sharpen most, and add grain. Sharp bilinear keeps pixels square in 2D games. "
+    "Scanlines and CRT imitate an old TV.",
+    was="Screen upscaling",
+    choices=["Off", "CAS", "FSR 1 (soft)", "FSR 1 (sharp)", "NIS", "Sharp bilinear", "Scanlines", "CRT"], flags="g", demo=3)
+row("ps5.sharpening", "choice", "M", "Sharpening", "Strength of NIS sharpening.", was="Sharpening",
+    flags="g", choices=["Soft", "Normal", "Sharp"], demo=1)
 row("ps5.antialiasing", "choice", "E", "Anti-Aliasing",
-    "Smooths jagged edges. SMAA: Over the finished picture, light. MSAA: 3D edges as they are drawn, textures stay sharp; "
-    "switches Transparency Sorting to Per-Triangle. SSAA: Draws everything larger, then shrinks it. The cleanest and the "
-    "heaviest.", was="SMAA",
+    "Smooths jagged edges. SMAA: Over the finished picture, light. MSAA: 3D edges as they are drawn, textures stay "
+    "sharp; switches Transparent Sorting to Per-triangle. SSAA: Draws everything larger, then shrinks it; the "
+    "cleanest and the heaviest. It sets Internal Resolution.", was="Anti-aliasing",
     choices=["Off", "SMAA", "MSAA 2x", "MSAA 2x + SMAA", "MSAA 4x", "MSAA 4x + SMAA", "SSAA Performance", "SSAA Balanced",
              "SSAA Quality", "SSAA Smooth", "SSAA Ultra"], flags="g", demo=1)
 row("rend.AnisotropicFiltering", "choice", "M", "Anisotropic Filtering",
@@ -87,23 +87,23 @@ row("rend.WidescreenGameHacks", "toggle", "M", "Widescreen Game Cheats",
     "Modify the game so that it displays in 16:9 anamorphic format and use horizontal screen stretching. Only some games are "
     "supported.", "F", was="Widescreen game patches", flags="g")
 row("rend.SuperWidescreen", "toggle", "X", "Super Widescreen",
-    "Use the full width of the screen or window when its aspect ratio is greater than 16:9.", "F", was="Super widescreen", flags="g")
-row("rend.StretchToFill", "toggle", "M", "Stretch to Fill", "Stretch the screen to fill the entire screen or window.", "F",
+    "Use the full width of the screen when its aspect ratio is greater than 16:9. Requires Widescreen.", "f", was="Super widescreen", flags="g")
+row("rend.StretchToFill", "toggle", "M", "Stretch to Fill", "Stretch the picture to fill the entire screen.", "f",
     was="Stretch to fill", flags="g")
 row("rend.ScreenStretching", "range", "X", "Horizontal Stretching", "Stretch the screen horizontally", "F",
-    was="Horizontal stretching", flags="g", demo=100, unit="%", lo=100, hi=250, step=5)
+    was="Horizontal stretching", flags="g", demo=100, unit="%", lo=100, hi=150, step=1)
 row("rend.Rotate90", "toggle", "M", "Rotate Screen 90°", "Rotate the screen 90° counterclockwise", "F",
     was="Rotate screen 90 degrees", flags="g")
 row("ps5.border", "choice", "M", "Beside the Picture",
-    "Fill the bars beside a 4:3 picture: black, a soft light taken from the picture, a gradient, a picture of your own, or the "
-    "picture carried on.", was="Beside the picture",
-    choices=["Black", "The Picture's Light", "Gradient", "Your Own Picture", "Carried On"], flags="g", demo=1)
+    "Fill the bars beside a 4:3 picture: black, a soft light taken from the picture, a gradient, My picture "
+    "(borders/<game ID>.png or default.png), or the picture carried on.", was="Beside the picture",
+    choices=["Black", "The picture's light", "Gradient", "My picture", "Carried on"], flags="g", demo=1)
 
 section("Textures")
 row("rend.TextureFiltering", "choice", "M", "Texture Filtering",
-    "Default: Use the game's default texture filtering. Force Nearest-Neighbor: Crisper appearance, but may cause various "
-    "rendering issues. Force Linear: Smoother appearance, but may cause various rendering issues.", "f",
-    was="Texture filtering", choices=["Default", "Force Nearest-Neighbor", "Force Linear"], flags="g", demo=2)
+    "Game default: The game's own texture filtering. Nearest (pixelated): Crisper appearance. Linear (smooth): "
+    "Smoother appearance. Forcing either may cause various rendering issues.", "f",
+    was="Texture filtering", choices=["Game default", "Nearest (pixelated)", "Linear (smooth)"], flags="g", demo=2)
 row("rend.Mipmaps", "toggle", "X", "Mipmaps",
     "Use smaller versions of textures when they appear farther away. Disable for a sharper but noisier picture.", was="Mipmaps",
     flags="g", demo=1)
@@ -113,11 +113,13 @@ row("rend.TextureUpscaleGpu", "choice", "M", "Texture Upscaling",
     was="Texture upscaling", choices=["Off", "Edge-Keeping", "Real-ESRGAN", "xBRZ (2D Pixel Art)"], flags="g", demo=0)
 row("rend.CustomTextures", "toggle", "M", "Load Custom Textures",
     "Load custom/high-res textures from data/textures/<game id>.", "F", was="Custom textures", flags="g")
-row("rend.DumpTextures", "toggle", "X", "Dump Textures", "Dump all textures into data/texdump/<game id>", "F",
-    was="Texture dump", flags="g")
+row("rend.DumpTextures", "choice", "X", "Dump Textures",
+    "Save the textures a game loads as PNG files, to be redrawn and loaded back with Load Custom Textures. 2D is "
+    "menus, HUD and sprites; 3D is the rest. Experimental.", "P",
+    was="Texture dump", flags="g", choices=["Off", "2D and 3D", "2D only", "3D only"])
 row("ps5.texdumpPlace", "choice", "X", "Dump Textures To",
     "Where dumped textures are saved, in a folder for each game.", was="Dump textures to",
-    choices=["Console Storage", "USB Drive"], flags="g")
+    choices=["Console storage", "USB drive", "Network share"], flags="g")
 row("rend.DumpUniqueTextures", "toggle", "X", "Discard Video and Animated Textures",
     "Skip dumping video (YUV) and already updated textures", "F", was="Skip changing textures", flags="g")
 row("ps5.texdumpStatus", "info", "X", "Textures Saved", "Textures dumped while a game runs with Dump Textures enabled.",
@@ -146,11 +148,11 @@ row("ps5.brightness", "range", "M", "Brightness", "Adjust the picture brightness
 row("ps5.contrast", "range", "M", "Contrast", "Adjust the picture contrast. 100% is the original.", was="Contrast",
     flags="g", demo=100, unit="%", lo=50, hi=150, step=5)
 row("ps5.saturation", "range", "M", "Colour", "Adjust colour saturation. 0% is black and white; 100% is the original.",
-    was="Colour", flags="g", demo=100, unit="%", lo=0, hi=200, step=10)
+    was="Colour", flags="g", demo=100, unit="%", lo=0, hi=150, step=5)
 row("ps5.gamma", "range", "M", "Gamma", "Adjust gamma. Higher values brighten the shadows; 100% is the original.", was="Gamma",
     flags="g", demo=100, unit="%", lo=50, hi=150, step=5)
-row("ps5.filmGrain", "range", "M", "Film Grain", "Add a fine, moving film grain over the picture, strongest in the mid-tones.",
-    was="Film grain", flags="g", demo=0, unit="%", lo=0, hi=100, step=10)
+row("ps5.filmGrain", "choice", "M", "Film Grain", "Add a fine, moving film grain over the picture, strongest in the mid-tones.",
+    was="Film grain", flags="g", choices=["Off", "Light", "Medium", "Strong"], demo=0)
 
 section("HDR")
 row("ps5.hdr", "toggle", "E", "HDR",
@@ -166,7 +168,7 @@ row("ps5.hdrAdjust", "action", "M", "Adjust HDR Brightness", "Show a test screen
 section("Frame Rate")
 row("ps5.framePacing", "choice", "M", "Frame Pacing",
     "Synchronizes the frame rate with the screen refresh rate. Sync to Display is the smoothest.", "f", was="Frame pacing",
-    choices=["Off", "VSync", "Sync to Display"], flags="g", demo=2)
+    choices=["Sync to display", "VSync", "Off"], flags="g", demo=2)
 row("ps5.hz120", "toggle", "M", "120 Hz Output", "Output at 120 Hz on a TV that supports it.", was="120 Hz output", flags="r", demo=1)
 row("ps5.vrr", "toggle", "M", "Variable Refresh Rate",
     "Show each frame as soon as it is ready, on a VRR display with 120 Hz output. Experimental.", was="Variable refresh rate",
@@ -175,15 +177,16 @@ row("ps5.framegen", "choice", "M", "Frame Generation",
     "Generate frames in between the game's own. Light adds one, Full as many as fit. Experimental.", was="Frame generation",
     choices=["Off", "Light", "Full"], flags="g")
 row("ps5.framegenMethod", "choice", "X", "Generation Method",
-    "How generated frames are made: by tracking how each part moved, with AMD FSR3 optical flow, or with a trained network.",
-    was="Generation method", choices=["PSFlyCast", "AMD FSR3", "MihawkGen"], flags="g")
+    "How generated frames are made. PSFlyCast's own: Tracks how each part moved. AMD FSR3 optical flow: Keeps text "
+    "and the HUD still. MihawkGen: Uses a small trained network.",
+    was="Generation method", choices=["PSFlyCast's own", "AMD FSR3 optical flow", "MihawkGen"], flags="g")
 row("ps5.framegenDebug", "toggle", "X", "Show the Movement",
     "Show generated frames' motion in colour, to check AMD FSR3 optical flow.", was="Show the movement", flags="g")
 row("ta.AutoSkipFrame", "choice", "X", "Automatic Frame Skipping",
-    "Disabled: No frame skipping. Normal: Skip a frame when the GPU and CPU are both running slow. Maximum: Skip a frame when "
-    "the GPU is running slow.", "f", was="Automatic frame skipping", choices=["Disabled", "Normal", "Maximum"], flags="g")
+    "Off: No frame skipping. Normal: Skip a frame when the GPU and CPU are both running slow. Maximum: Skip a frame "
+    "when the GPU is running slow.", "f", was="Automatic frame skipping", choices=["Off", "Normal", "Maximum"], flags="g")
 row("ta.skip", "range", "X", "Frame Skipping", "Number of frames to skip between two actually rendered frames", "F",
-    was="Frame skipping", flags="g", lo=0, hi=6, step=1)
+    was="Frame skipping", flags="g", lo=0, hi=5, step=1)
 row("rend.DelayFrameSwapping", "toggle", "X", "Delay Frame Swapping",
     "Useful to avoid flashing screen or glitchy videos. Not recommended on slow platforms", "F", was="Delay frame swapping", flags="g")
 
@@ -192,13 +195,13 @@ row("rend.ShowFPS", "toggle", "M", "Show FPS Counter", "Show on-screen frame/sec
 row("rend.FloatVMUs", "toggle", "M", "Show VMU In-game", "Show the VMU LCD screens while in-game", "F",
     was="Memory card screen", flags="g")
 row("ps5.vmuScreenSize", "range", "X", "VMU Screen Size", "Size of the VMU screen shown while in-game.",
-    was="Memory card screen size", flags="g", demo=100, unit="%", lo=50, hi=300, step=25)
+    was="Memory card screen size", flags="g", demo=100, unit="%", lo=50, hi=300, step=10)
 
 section("Rendering")
 row("pvr.rend", "choice", "M", "Transparent Sorting",
-    "Per Triangle: Sort transparent polygons per triangle. Fast but may produce graphical glitches. Per Strip: Faster but may "
-    "produce graphical glitches. Per Pixel: Slower but accurate.", "f", was="Transparency sorting",
-    choices=["Per Triangle", "Per Strip", "Per Pixel"], flags="g", demo=2)
+    "Per-triangle: Sort transparent polygons per triangle. Fast but may produce graphical glitches. Per-strip: Faster "
+    "but may produce graphical glitches. Per-pixel: Slower but accurate; draws without MSAA.", "f", was="Transparency sorting",
+    choices=["Per-triangle", "Per-strip", "Per-pixel"], flags="g", demo=2)
 row("rend.PerPixelLayers", "choice", "X", "Maximum Layers",
     "Maximum number of transparent layers. May need to be increased for some complex scenes. Decreasing it may improve "
     "performance.", "F", was="Per-pixel layers", choices=["8", "16", "32", "64", "96", "128"], flags="g", demo=4)
@@ -213,7 +216,8 @@ row("rend.FixUpscaleBleedingEdge", "toggle", "X", "Fix Upscale Bleeding Edge",
     "Helps with texture bleeding case when upscaling. Disabling it can help if pixels are warping when upscaling in 2D games "
     "(MVC2, CVS, KOF, etc.)", "F", was="Fix edge bleeding in upscaled pictures", flags="g", demo=1)
 row("rend.ScaleVertexPosition", "toggle", "X", "Scale Vertex Position",
-    "Helps with texture corruption and depth issues on AMD and Mali GPUs. Can also help other GPUs in some cases.", "F",
+    "Helps with texture corruption and depth issues on AMD GPUs, such as the PS5's. A few games draw better with it "
+    "disabled.", "f",
     was="Scale vertex position", flags="g", demo=1)
 
 section("Game Patches")
@@ -234,8 +238,9 @@ row("aica.Volume", "range", "E", "Volume Level", "Adjust the emulator's audio le
 row("aica.DSPEnabled", "toggle", "M", "Enable DSP",
     "Enable the Dreamcast Digital Sound Processor. Only recommended on fast platforms", "F", was="DSP emulation", flags="g", demo=1)
 row("aica.BufferSize", "choice", "X", "Audio Buffer",
-    "Set the maximum audio latency. A larger buffer stops crackling when a game runs slow.", was="Audio buffer",
-    choices=["Small", "Medium", "Large"], flags="g", demo=1)
+    "Set the maximum audio latency. A larger buffer stops crackling when a game runs slow, but delays the sound a "
+    "little.", was="Audio buffer",
+    choices=["32 ms", "64 ms", "96 ms", "128 ms", "192 ms", "256 ms"], flags="g", demo=1)
 row("ps5.soundOutput", "choice", "M", "Sound Output", "Stereo or mono, as set in the Dreamcast's system settings.",
     was="Sound output", choices=["Stereo", "Mono"], flags="g")
 row("ps5.ffSound", "toggle", "M", "Sound While Fast-Forwarding",
@@ -244,7 +249,7 @@ section("VMU")
 row("aica.VmuSound", "toggle", "M", "Enable VMU Sounds", "Play VMU beeps when enabled.", "F", was="VMU sounds", flags="g", demo=1)
 row("ps5.vmuSoundPlace", "choice", "X", "VMU Sound Output",
     "Where VMU beeps play: the TV, the speaker of the controller whose VMU beeps, or both.", was="VMU sound plays in",
-    choices=["TV", "Controller", "Both"], flags="g")
+    choices=["The TV", "The controller", "TV and controller"], flags="g")
 section("Menus")
 row("ps5.menuSounds", "toggle", "E", "Menu Sounds", "Play a soft sound when moving, selecting and going back.", was="Menu sounds", demo=1)
 row("ps5.startupSound", "toggle", "M", "Startup Sound", "Play sounds/startup.wav with the startup animation.",
@@ -253,48 +258,50 @@ row("ps5.startupSound", "toggle", "M", "Startup Sound", "Play sounds/startup.wav
 # ================================================================================ Controls
 area("Controls", "Controllers, sticks, light guns and other devices")
 section("Controller")
-row("ps5.vibration", "range", "E", "Vibration", "Rumble power", was="Vibration", flags="g", demo=100, unit="%", lo=0, hi=100, step=10)
+row("ps5.vibration", "range", "E", "Vibration", "Rumble power", was="Vibration", flags="", demo=100, unit="%", lo=0, hi=100, step=10)
 row("ps5.deadzone", "range", "M", "Dead Zone", "Minimum deflection to register as input", was="Stick dead zone",
-    flags="g", demo=10, unit="%", lo=0, hi=40, step=2)
+    flags="", demo=10, unit="%", lo=0, hi=40, step=2)
 row("ps5.stickDpad", "choice", "M", "Left Stick as D-Pad",
     "The left stick also works as the D-pad. Automatic enables it for arcade games without an analog stick.",
-    was="Left stick as D-pad", choices=["Off", "Automatic", "On"], flags="g", demo=1)
+    was="Left stick as D-pad", choices=["Automatic", "On", "Off"], flags="g", demo=1)
 row("ps5.turbo", "choice", "M", "Turbo Button", "Repeatedly press the chosen button while it is held.", was="Turbo button",
-    choices=["Off", "A", "B", "X", "Y"], flags="g")
-row("ps5.turboSpeed", "range", "X", "Turbo Speed", "How many times a second a turbo button is pressed.", was="Turbo speed",
-    flags="g", demo=10, lo=5, hi=30, step=1)
+    choices=["Off", "Cross", "Circle", "Square", "Triangle", "L1", "R1", "Cross and Square", "L1 and R1"], flags="g")
+row("ps5.turboSpeed", "choice", "X", "Turbo Speed", "How many times a second a turbo button is pressed.", was="Turbo speed",
+    flags="g", choices=["7 a second", "10 a second", "15 a second"], demo=1)
 row("ps5.controllerType", "choice", "M", "Controller Type",
     "Standard is the Dreamcast controller. Second Stick also reports the right stick, which only a few games read.",
     was="Controller type", choices=["Standard", "Second Stick"], flags="g")
 row("ps5.portA", "choice", "M", "Port A", "The device in port A: a controller, a light gun, or the Twin Stick.", was="Port A",
     choices=["Controller", "Light Gun", "Twin Stick"], flags="G")
-row("ps5.slot1", "choice", "M", "Expansion Slot 1", "The device in the controller's first slot, usually a VMU.",
-    was="Controller slot 1", choices=["VMU", "Rumble Pack", "Microphone", "None"], flags="g")
+row("ps5.slot1", "choice", "M", "Expansion Slot 1", "The device in the controller's first slot, usually the memory card (VMU) the game saves to.",
+    was="Controller slot 1", choices=["Memory card", "Rumble pack", "Microphone", "Nothing"], flags="g")
 row("ps5.slot2", "choice", "M", "Expansion Slot 2", "The device in the controller's second slot. Rumble needs the rumble pack.",
-    was="Controller slot 2", choices=["Rumble Pack", "VMU", "Microphone", "None"], flags="g")
+    was="Controller slot 2", choices=["Rumble pack", "Memory card", "Microphone"], flags="g")
 row("ps5.micVolume", "range", "X", "Microphone Volume",
     "Volume of the DualSense microphone when it acts as the Dreamcast microphone.", was="Microphone volume",
-    flags="g", demo=50, unit="%", lo=0, hi=100, step=10)
+    flags="g", demo=50, unit="%", lo=10, hi=200, step=10)
 row("ps5.peripherals", "choice", "X", "Peripherals",
-    "Plug in what the game's disc lists: a light gun, a keyboard or a mouse.", was="Peripherals",
-    choices=["As the Game Says", "Controllers Only"], flags="g")
+    "As chosen here: Only the devices these settings name. As the game says: Also plug in what the game's disc lists: "
+    "a light gun, a keyboard or a mouse.", was="Peripherals",
+    choices=["As chosen here", "As the game says"], flags="g")
 section("Players")
 row("ps5.controllers", "info", "M", "Controllers", "Another player joins by pressing the PS button on a second DualSense.",
     was="Controllers")
 row("ps5.lightBar", "toggle", "M", "Light Bar Colour", "Light the controller in its player's colour.",
     was="Light bar in the player's colour", demo=1)
 row("ps5.vmuB", "choice", "X", "Player 2 VMU", "The device in the second controller's first slot.", was="Player 2 memory card",
-    choices=["VMU", "None"], flags="g")
+    choices=["Memory card", "Rumble pack", "Nothing"], flags="g")
 row("ps5.vmuC", "choice", "X", "Player 3 VMU", "The device in the third controller's first slot.", was="Player 3 memory card",
-    choices=["VMU", "None"], flags="g")
+    choices=["Memory card", "Rumble pack", "Nothing"], flags="g")
 row("ps5.vmuD", "choice", "X", "Player 4 VMU", "The device in the fourth controller's first slot.", was="Player 4 memory card",
-    choices=["VMU", "None"], flags="g")
+    choices=["Memory card", "Rumble pack", "Nothing"], flags="g")
 section("Buttons and Profiles")
 row("ps5.profiles", "action", "E", "Controller Profiles",
     "Choose what each button, trigger and stick does, in four built-in profiles and four of your own.", was="Controller profiles")
 row("ps5.profile", "choice", "M", "Controller Profile",
-    "Use the controller alone, with the right stick as a mouse, or as a mouse and keyboard.", was="Controller profile",
-    choices=["Controller", "Right Stick Mouse", "Mouse and Keyboard"], flags="g")
+    "Use the controller alone, with the right stick as a mouse, as a mouse and keyboard, or with one of your own "
+    "profiles.", was="Controller profile",
+    choices=["Controller", "Controller and mouse", "Mouse and keyboard, WASD", "Mouse and keyboard, arrows", "Custom 1", "Custom 2", "Custom 3", "Custom 4"], flags="g")
 row("ps5.restoreLayout", "action", "M", "Restore Default Layout",
     "Restore the standard layout for console games, and the original button order for arcade games.",
     was="Restore the default layout")
@@ -304,20 +311,21 @@ row("ps5.menuVibration", "toggle", "M", "Menu Vibration", "Vibrate briefly when 
     was="Vibration in the menus", demo=1)
 section("Right Stick and Mouse")
 row("ps5.mouseSpeed", "range", "M", "Mouse Sensitivity", "Mouse speed at full right-stick deflection.", was="Mouse speed",
-    flags="g", demo=5, lo=1, hi=10, step=1)
+    flags="g", demo=5, lo=1, hi=20, step=1)
 row("ps5.mouseMove", "choice", "X", "Mouse Movement", "Move the mouse with the right stick, by turning the controller, or both.",
     was="Mouse movement", choices=["Right Stick", "Motion", "Both"], flags="g")
 row("ps5.rsDeadzone", "range", "X", "Right Stick Dead Zone", "Minimum right-stick deflection to register as input.",
-    was="Right stick dead zone", flags="g", demo=10, unit="%", lo=0, hi=40, step=2)
+    was="Right stick dead zone", flags="g", demo=10, unit="%", lo=0, hi=60, step=5)
 row("ps5.rsResponse", "choice", "X", "Right Stick Response",
-    "How deflection becomes movement. Precise is finer near the centre; Aggressive is quicker.", was="Right stick response",
-    choices=["Linear", "Precise", "Aggressive"], flags="g")
+    "How deflection becomes movement. Precise is finer near the centre; Aggressive is quicker there; S-curve is "
+    "slower at both ends.", was="Right stick response",
+    choices=["Linear", "Precise", "Aggressive", "S-curve"], flags="g")
 row("ps5.rsSmoothing", "range", "X", "Right Stick Smoothing", "Blend in part of the previous frame's input to soften jitter.",
     was="Right stick smoothing", flags="g", demo=0, unit="%", lo=0, hi=90, step=10)
-row("ps5.rsX", "choice", "X", "Right Stick Horizontal", "Normal, inverted or disabled.", was="Right stick left and right",
-    choices=["Normal", "Inverted", "Disabled"], flags="g")
-row("ps5.rsY", "choice", "X", "Right Stick Vertical", "Normal, inverted or disabled.", was="Right stick up and down",
-    choices=["Normal", "Inverted", "Disabled"], flags="g")
+row("ps5.rsX", "choice", "X", "Right Stick Horizontal", "Normal, inverted or off.", was="Right stick left and right",
+    choices=["Normal", "Inverted", "Off"], flags="g")
+row("ps5.rsY", "choice", "X", "Right Stick Vertical", "Normal, inverted or off.", was="Right stick up and down",
+    choices=["Normal", "Inverted", "Off"], flags="g")
 row("ps5.rsTurn", "toggle", "X", "Right Stick Turns",
     "Add the right stick's horizontal movement to the left stick, so games without second-stick support can turn with it.",
     was="Right stick turns like the left stick", flags="g")
@@ -327,11 +335,11 @@ section("Light Gun")
 row("ps5.gunAim", "choice", "M", "Light Gun Aiming", "Aim with the left stick, the touch pad, or by turning the controller.",
     was="Light gun aiming", choices=["Left Stick", "Touch Pad", "Motion"], flags="g")
 row("ps5.motionDir", "choice", "X", "Motion Aiming Direction", "Swap directions if the gun moves the wrong way.",
-    was="Motion aiming direction", choices=["Normal", "Swapped"], flags="g")
+    was="Motion aiming direction", choices=["As it is", "Left and right swapped", "Up and down swapped", "Both swapped"], flags="g")
 row("ps5.motionSpeed", "range", "X", "Motion Aiming Speed", "How far the gun moves when the controller turns.",
-    was="Motion aiming speed", flags="g", demo=100, unit="%", lo=25, hi=300, step=25)
-row("ps5.motionSmooth", "range", "X", "Motion Aiming Smoothing", "Steady the aim when the controller is held still.",
-    was="Motion aiming smoothing", flags="g", demo=50, unit="%", lo=0, hi=100, step=10)
+    was="Motion aiming speed", flags="g", demo=100, unit="%", lo=20, hi=300, step=10)
+row("ps5.motionSmooth", "choice", "X", "Motion Aiming Smoothing", "Steady the aim when the controller is held still.",
+    was="Motion aiming smoothing", flags="g", choices=["Off", "Low", "Medium", "High"], demo=1)
 row("ps5.crosshair", "toggle", "M", "Crosshair", "Show where each gun points.", "f", was="Light gun crosshair", flags="g", demo=1)
 section("Other Devices")
 row("ps5.move", "toggle", "M", "PlayStation Move",
@@ -361,7 +369,7 @@ row("ps5.view", "choice", "E", "Library View", "Show the games as shelves, a gri
 row("ps5.groupDiscs", "toggle", "M", "Group Discs", "Show a multi-disc game as one entry.", was="Group the discs of a game", demo=1)
 row("ps5.showHidden", "toggle", "X", "Show Hidden Games", "List hidden games again, dimmed, so they can be restored.",
     was="Show hidden games")
-row("ps5.hiddenInfo", "info", "X", "Hidden Games", "Hide a game from its page, under More. Hidden games appear in no list.",
+row("ps5.hiddenInfo", "info", "X", "Hidden Games", "Hide a game from its page, under Manage. Hidden games appear in no list.",
     was="Hidden games")
 row("ps5.scan", "action", "E", "Rescan Content", "Look for new games in every game folder.", "f", was="Scan for games")
 row("ps5.covers", "toggle", "M", "Fetch Box Art",
@@ -429,13 +437,13 @@ row("ps5.clearLogs", "action", "X", "Clear Log Files", "Delete the log files.", 
 area("Emulation", "The Dreamcast itself: region, BIOS, CPU and speed")
 section("System")
 row("Dreamcast.Region", "choice", "E", "Region", "BIOS region", "F", was="Region",
-    choices=["Japan", "USA", "Europe", "Default"], flags="g", demo=3)
+    choices=["Japan", "USA", "Europe", "Follow the game"], flags="g", demo=3)
 row("Dreamcast.Language", "choice", "M", "Dreamcast Language", "The language as configured in the Dreamcast BIOS", "F",
-    was="Language", choices=["Japanese", "English", "German", "French", "Spanish", "Italian", "Default"], flags="g", demo=6)
+    was="Language", choices=["Japanese", "English", "German", "French", "Spanish", "Italian", "Follow the game"], flags="g", demo=6)
 row("Dreamcast.Broadcast", "choice", "X", "Broadcast", "TV broadcasting standard for non-VGA modes", "F", was="Broadcast",
-    choices=["NTSC", "PAL", "PAL/M", "PAL/N", "Default"], flags="g", demo=4)
+    choices=["NTSC", "PAL", "PAL-M", "PAL-N", "Follow the game"], flags="g", demo=4)
 row("Dreamcast.Cable", "choice", "M", "Cable", "Video connection type. VGA gives the sharpest picture; some games require TV.",
-    was="Video cable", choices=["VGA", "RGB Component", "TV Composite"], flags="g")
+    was="Video cable", choices=["VGA", "RGB", "TV (composite)"], flags="g")
 row("Dreamcast.HLE_BIOS", "toggle", "M", "HLE BIOS", "Force high-level BIOS emulation", "F", was="Built-in BIOS", flags="g")
 row("Dreamcast.FastGDRomLoad", "toggle", "M", "Fast GD-ROM Loading",
     "Speeds up GD-ROM loading. Inaccurate: a few games need it disabled.", "f", was="Fast disc loading", flags="g", demo=1)
@@ -446,12 +454,13 @@ row("ForceFreePlay", "toggle", "M", "Naomi Free Play", "Configure Naomi games in
 section("CPU")
 row("Dynarec.Enabled", "toggle", "X", "Dynarec", "Use the dynamic recompiler. Recommended in most cases", "F", was="CPU recompiler",
     flags="g", demo=1)
-row("Sh4Clock", "range", "X", "SH4 Clock",
+row("Sh4Clock", "choice", "X", "SH4 Clock",
     "Over/Underclock the main SH4 CPU. Default is 200 MHz. Other values may crash, freeze or trigger unexpected nuclear reactions.",
-    "F", was="CPU clock", flags="g", demo=200, unit=" MHz", lo=100, hi=300, step=10)
+    "F", was="CPU clock", flags="g", choices=["100 MHz (half)", "150 MHz", "200 MHz (standard)", "220 MHz (+10%, the hardware mod)",
+    "240 MHz (+20%, the hardware mod)", "250 MHz", "300 MHz", "350 MHz", "400 MHz (double)"], demo=2)
 section("Speed")
 row("ps5.ffSpeed", "choice", "M", "Fast Forward Speed", "How fast fast forward runs the game.", was="Fast forward speed",
-    choices=["2x", "3x", "4x", "Unlimited"], demo=1)
+    choices=["2x", "3x", "4x", "6x", "8x", "Unlimited"], demo=1)
 
 # ================================================================================ Network
 area("Network", "Shares, netplay, online games and achievements")
@@ -472,12 +481,12 @@ row("ps5.netPassword", "action", "M", "Password", "The password for the shares, 
 row("ps5.netScan", "action", "M", "Rescan Network Folders", "Look for games on the shares again.", was="Scan the network folders now")
 section("Netplay")
 row("network.GGPO", "choice", "M", "Enable Netplay", "Enable networking using GGPO", "F", was="Netplay",
-    choices=["Off", "Player 1", "Player 2"])
+    choices=["Off", "Host: player 1", "Join: player 2"])
 row("network.server", "action", "M", "Peer", "Your peer IP address. Each player enters the other's.", "f", was="Other player")
 row("network.GGPODelay", "range", "M", "Frame Delay", "Sets Frame Delay, advisable for sessions with ping >100 ms", "F",
     was="Input delay", demo=0, lo=0, hi=20, step=1)
 row("ps5.netStick", "choice", "X", "Analog in Netplay", "How much of the left stick is sent to the other player.",
-    was="Left stick in netplay", choices=["Full", "D-Pad Only"])
+    was="Left stick in netplay", choices=["Not sent", "Left and right", "Every direction"])
 row("ps5.thisConsole", "info", "M", "This Console", "The address the other player enters.", was="This console")
 row("ps5.bothNeed", "info", "X", "Both Players Need", "The same game and the same save state, as <game>.state.net in data/savestates.",
     was="Both players need")
@@ -486,7 +495,7 @@ row("network.EnableUPnP", "toggle", "M", "Enable UPnP", "Automatically configure
 section("Dreamcast Online")
 row("ps5.dcOnline", "choice", "M", "Online Connection",
     "How a game's own online mode connects: the modem or the Broadband Adapter, through DCNet or directly.",
-    was="Dreamcast online", choices=["Modem", "Broadband Adapter", "Modem with DCNet", "Broadband Adapter with DCNet"])
+    was="Dreamcast online", choices=["Modem, through DCNet", "Broadband adapter, through DCNet", "Modem, direct", "Broadband adapter, direct"])
 row("network.ISPUsername", "action", "M", "ISP User Name", "The name a game's online mode signs in with.", "f", was="Name online")
 section("Achievements")
 row("achievements.Enabled", "toggle", "E", "Enable RetroAchievements", "Track your game achievements using RetroAchievements.org",
@@ -521,7 +530,7 @@ row("ps5.splash", "choice", "M", "Startup Animation", "The animation shown when 
 section("Screen Care")
 row("ps5.oled", "choice", "M", "OLED Care",
     "Shift the picture a few pixels in a slow loop so nothing stays lit in one place. Dim also darkens the menus when idle.",
-    was="OLED care", choices=["Off", "Pixel Shift", "Pixel Shift and Dim"])
+    was="OLED care", choices=["Off", "Pixel shift", "Pixel shift + dim when idle"])
 
 # ================================================================================ System
 area("System", "The console, logs, updates and what this build is")
@@ -531,7 +540,7 @@ row("ps5.threadedRecording", "toggle", "X", "Threaded Graphics Driver", "Record 
 row("ps5.gpuSpin", "range", "X", "GPU Wait: Spin", "How long a wait for the GPU keeps checking before it sleeps, in µs.",
     was="GPU wait: spin", flags="r", demo=1500, lo=0, hi=5000, step=250)
 row("ps5.gpuSleep", "range", "X", "GPU Wait: Sleep", "The longest that wait sleeps between checks, in µs.", was="GPU wait: sleep",
-    flags="r", demo=1000, lo=100, hi=5000, step=100)
+    flags="r", demo=1000, lo=100, hi=4000, step=100)
 row("ps5.shortQueue", "toggle", "X", "Short Display Queue", "Keep at most two frames waiting for the screen. Experimental.",
     was="Short display queue")
 row("ps5.priorities", "toggle", "X", "Sound and Controls First", "Run sound and the menus ahead of the emulator. Experimental.",
@@ -544,9 +553,9 @@ section("Logs")
 row("ps5.logs", "toggle", "M", "Write Logs", "Write the boot log and Flycast's log. When disabled, a crash leaves no report.",
     was="Write logs", flags="r", demo=1)
 row("ps5.logPlace", "choice", "X", "Log Location", "Keep the logs in PSFlyCast's folder, or on a USB drive.", was="Keep logs",
-    choices=["PSFlyCast's Folder", "USB Drive"], flags="r")
+    choices=["In PSFlyCast's folder", "On a USB drive"], flags="r")
 row("ps5.logSync", "choice", "X", "Log Saving", "How often the boot log is written to the drive.", was="Save logs to the drive",
-    choices=["Every 2 s", "Every 15 s", "On Exit", "Kept in Memory"], flags="r", demo=1)
+    choices=["Every 2 seconds", "Every 15 seconds", "When PSFlyCast ends", "Kept in memory"], flags="r", demo=1)
 row("ps5.logNow", "action", "X", "Write Log Now", "Write the boot log kept in memory to the drive now.", was="Write the log now")
 row("ps5.bootLog", "info", "X", "Boot Log", "Where this run's boot log is.", was="Boot log")
 section("Updates")
@@ -624,8 +633,11 @@ def review():
     return "\n".join(out)
 
 
+# Shown by rows whose labels are not literals: the kinds of folder, and the credits (a row for each part)
+NO_ROW = {"about.credits"} | {"folders." + k for k in ("bios", "state", "cover", "texture", "cheat", "video")}
+
 # Old rows that are choices of another row now
-MERGED = {"Down-sampling": "Anti-Aliasing", "Upscale textures up to": "Texture Upscaling"}
+MERGED = {"SMAA": "Anti-Aliasing", "Upscaling": "Screen Upscaling", "Down-sampling": "Anti-Aliasing", "Upscale textures up to": "Texture Upscaling"}
 
 
 def check():
@@ -634,6 +646,12 @@ def check():
     dup = {i for i in ids if ids.count(i) > 1}
     if dup:
         problems.append("ids twice: " + ", ".join(sorted(dup)))
+    # The console finds a setting's row by the label the row has in the code ("was"): with none it
+    # would be shown after the others, or not at all.
+    code = "".join(p.read_text(encoding="utf-8") for pattern in ("*.cpp", "*.inc", "*.h") for p in (ROOT / "shell/ps5").glob(pattern))
+    for _, _, r in rows():
+        if '"' + r["was"] + '"' not in code and r["id"] not in NO_ROW:
+            problems.append("no row in the code is called " + r["was"] + " (" + r["id"] + ")")
     if OLD.exists():
         was = {r["was"] for _, _, r in rows()} | {r["label"] for _, _, r in rows()}
         for line in OLD.read_text(encoding="utf-8").splitlines():

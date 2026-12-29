@@ -891,7 +891,7 @@ int main(int argc, char *argv[])
 		if (!usb.empty())
 			bootLogDir = emulatorLogDir = usb;
 		else
-			placeNote = ps5::elevated ? "no USB drive that can be written to" : "USB drives need the sandbox left (Settings > Library > USB)";
+			placeNote = ps5::elevated ? "no USB drive that can be written to" : "USB drives need the sandbox left (Settings > Games and Saves > USB Drives)";
 	}
 	ps5::diag::open(bootLogDir);
 	ps5::diag::mark("PSFlyCast, build %d; root folder: %s", PS5_BUILD_NUMBER, ps5::rootDir.c_str());
@@ -1075,7 +1075,7 @@ int main(int argc, char *argv[])
 		SaveSettings();
 		ps5::options().defaults = 3;
 		ps5::saveOptions();
-		ps5::diag::mark("settings: UPnP turned off (Settings > Online has it)");
+		ps5::diag::mark("settings: UPnP turned off (Settings > Network has it)");
 	}
 	if (ps5::options().defaults < 4)
 	{

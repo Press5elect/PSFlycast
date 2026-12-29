@@ -412,6 +412,22 @@ int main(int argc, char **argv)
 		p.hints = { { { "circle" }, "Back" }, { { "cross" }, "Change" } };
 		pui::drawPage(host, p);
 	}, false);
+	// Every choice of a setting, in the pane that says all about it.
+	for (const auto& [name, area, id] : { std::tuple{ "25-choices-texture-upscaling", 0, "rend.TextureUpscaleGpu" },
+			std::tuple{ "26-choices-longest", 4, "Sh4Clock" } })
+		picture(name, [&] {
+			int row = 0;
+			for (const pui::Setting& s : pui::settings())
+				if (s.area == area && !s.has('G'))
+				{
+					if (strstr(s.id, id) != nullptr)
+						break;
+					row++;
+				}
+			pui::focusForPicture(0, 0, area, row, 2);
+			pui::show(pui::Screen::SettingsArea);
+			pui::frame(host, pui::Input{});
+		}, false);
 	host.forGame = host.games[0].title;
 	host.available = [](const pui::Setting& s) { return s.has('g') || s.has('G'); };
 	host.running = 0;

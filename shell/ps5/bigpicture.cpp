@@ -3638,7 +3638,7 @@ const std::vector<GameOption>& gameOptions()
 				config::MapleExpansionDevices[0][0], G::Controls, true),
 		pick("Peripherals",
 				"As the game says plugs in what the game's disc lists: a light gun in port A, a keyboard or a mouse in a free port, and a microphone, a vibration pack or a memory card in the controller's second slot.",
-				"ps5.Peripherals", { "As in Settings", "As the game says" },
+				"ps5.Peripherals", { "As chosen here", "As the game says" },
 				{ ps5::pad::PeripheralsAsSettings, ps5::pad::PeripheralsFromGame }, ps5::pad::Peripherals, G::Controls, true),
 		onOff("Own memory card for each game",
 				"When enabled, each game has its own VMU on port 1 of controller A.",
@@ -4426,7 +4426,7 @@ void detailsPanel(ImDrawList *dl, Game& g, float t, bool selectDisk)
 	{
 		std::string overview = !g.art.overview.empty() ? g.art.overview
 				: g.art.busy ? "Looking for a description..."
-				: !config::FetchBoxart ? "No description: downloads are off in Settings > Library."
+				: !config::FetchBoxart ? "No description: Fetch Box Art is off in Settings > Games and Saves."
 				: "No description available.";
 		if (overview.size() > 700)
 			overview = cutBytes(overview, 700) + "...";
@@ -4650,7 +4650,7 @@ void detailsPanel(ImDrawList *dl, Game& g, float t, bool selectDisk)
 			break;
 		case ManageHide:
 			p.note = g.hidden ? "Puts the game back in the library's lists, as it was."
-					: "The game leaves every list. Settings > Library > Show hidden games lists it again, dimmed, "
+					: "The game leaves every list. Settings > Games and Saves > Show Hidden Games lists it again, dimmed, "
 						"and this row then brings it back.";
 			break;
 		case ManageCover:
@@ -5404,7 +5404,7 @@ void openCover(Game& g)
 	if (!collectionCovers(g) || coverUi.base.empty())
 		coverUi.cannot = "The collection's pictures are of Dreamcast discs: there is none to download for this game";
 	else if (!ps5::options().covers)
-		coverUi.cannot = "Downloads are off: Settings > Library has Download covers and descriptions";
+		coverUi.cannot = "Downloads are off: Fetch Box Art in Settings > Games and Saves";
 	else
 		ps5::covers::fetchAlternatives(coverUi.base);
 }
@@ -7667,7 +7667,7 @@ int networkStart(const std::string& status, bool canStartNow)
 		second = own.empty() ? "" : "This console: " + own;
 	}
 	if (netplay && config::NetworkServer.get().empty())
-		second += "      The other player's address is not set (Settings > Online)";
+		second += "      The other player's address is not set (Settings > Network)";
 
 	const float cover = 420;
 	const float w = cover + 64 + 760, x = (W - w) / 2, y = 96 + (H - 72 - 96 - cover) / 2;
@@ -7762,6 +7762,8 @@ struct Row
 	// the row stands for, whose value in the Settings tells whether the game
 	// has one of its own. Null in the Settings for every game.
 	std::shared_ptr<const GameOption> game;
+	bool perGame = false;				// a game can have a value of its own
+	bool nextStart = false;				// a game takes the change the next time it starts
 	std::string from;					// the category it is in (set when the categories are built: pins, search)
 };
 
@@ -7891,6 +7893,8 @@ Row optionRow(const GameOption& option)
 	}
 	r.get = option.get;
 	r.set = option.set;
+	r.perGame = option.key != nullptr;
+	r.nextStart = option.nextStart;
 	return r;
 }
 
@@ -7954,15 +7958,15 @@ std::vector<Category> buildGameCategories()
 		else if (option.nextStart && !stored)
 			r.desc += end + "Takes effect the next time this game starts.";
 		r.game = std::make_shared<const GameOption>(option);
-		cats[at].rows.push_back(std::move(r));
-	}
-	cats.erase(std::remove_if(cats.begin(), cats.end(), [](const Category& c) { return c.rows.empty(); }), cats.end());
-	return cats;
 		if (stored)
 		{
 			r.get = [game = r.game, id = storedGame.id] { return storedGameValue(id, *game); };
 			r.set = [game = r.game, id = storedGame.id](int v) { setStoredGameValue(id, *game, v); };
 		}
+		cats[at].rows.push_back(std::move(r));
+	}
+	cats.erase(std::remove_if(cats.begin(), cats.end(), [](const Category& c) { return c.rows.empty(); }), cats.end());
+	return cats;
 }
 
 std::vector<Category> buildCategories()
@@ -7988,7 +7992,7 @@ std::vector<Category> buildCategories()
 		// The size of the picture handed to the console. It tells a title 3840 x 2160 whatever the
 		// screen is (PS5_Vulkan's findings), so the player says it.
 		Row r{ Row::Choice, "Output resolution",
-				"The resolution sent to the TV. On a 1080p or 1440p screen choose its own: PSFlyCast then brings the picture down itself, with the filter you choose, instead of the console, and the GPU has less to do. The Supersampling presets follow it. Takes effect the next time PSFlyCast starts." };
+				"The resolution sent to the TV. On a 1080p or 1440p screen choose its own: PSFlyCast then brings the picture down itself, with the filter you choose, instead of the console, and the GPU has less to do. Anti-aliasing's SSAA choices follow it. Takes effect the next time PSFlyCast starts." };
 		r.choices = { "4K (3840 x 2160)", "1440p (2560 x 1440)", "1080p (1920 x 1080)" };
 		r.values = { 2160, 1440, 1080 };
 		r.get = [] { return ps5::options().outputLines; };
@@ -8356,7 +8360,7 @@ std::vector<Category> buildCategories()
 	}
 	{
 		Row r{ Row::Choice, "Keep logs",
-				"A USB drive keeps the logs' writes off the console's internal drive. It needs USB access (Settings > Library) and a drive that can be written to; with none, PSFlyCast's folder is used. The logs are then in PSFlyCast/logs on the drive. Takes effect the next time PSFlyCast starts.",
+				"A USB drive keeps the logs' writes off the console's internal drive. It needs USB Drives on (Settings > Games and Saves) and a drive that can be written to; with none, PSFlyCast's folder is used. The logs are then in PSFlyCast/logs on the drive. Takes effect the next time PSFlyCast starts.",
 				{ "In PSFlyCast's folder", "On a USB drive" }, { 0, 1 } };
 		r.get = [] { return ps5::options().logPlace; };
 		r.set = [](int v) { ps5::options().logPlace = std::clamp(v, 0, 1); ps5::saveOptions(); };
@@ -9292,11 +9296,11 @@ void leaveSettings()
 	st.inRows = false;
 	if (st.forGame)
 	{
+		storedGame = {};
 		// Back to the Settings for every game, as they were, for the next time.
 		st.forGame = false;
 		st.cats.clear();
 		st.cat = st.keptCat;
-		storedGame = {};
 		st.row = st.keptRow;
 		st.shownCat = -1;
 	}
@@ -9336,10 +9340,6 @@ void openGameSettings(const StoredGame& game = {})
 	gui_setState(GuiState::Settings);
 }
 
-// The Settings home: a search bar, a card for each area with two of its values, and the pinned rows.
-void settingsHome(ImDrawList *dl)
-{
-	const auto& defs = areaDefs();
 // "Game options" of a game's details: the same screen as the quick menu's.
 void openGameSettingsOf(const Game& g)
 {
@@ -9349,6 +9349,10 @@ void openGameSettingsOf(const Game& g)
 		openGameSettings({ det.gameId, g.media.fileName, g.title, gui_state });
 }
 
+// The Settings home: a search bar, a card for each area with two of its values, and the pinned rows.
+void settingsHome(ImDrawList *dl)
+{
+	const auto& defs = areaDefs();
 	const int areas = (int)defs.size();
 	const int cards = areas + 1;		// the last is the pinned rows
 	const int cols = 4;

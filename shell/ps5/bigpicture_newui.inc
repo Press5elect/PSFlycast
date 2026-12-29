@@ -67,6 +67,22 @@ void readPins()
 		fclose(f);
 	}
 	ns.savedPins = ns.host.pins;
+	// Settings that are choices of another one now keep their place as that one.
+	static const std::pair<const char *, const char *> merged[] = { { "ps5.smaa", "ps5.antialiasing" },
+			{ "ps5.supersampling", "ps5.antialiasing" }, { "ps5.downsampling", "ps5.antialiasing" },
+			{ "rend.MultiSampling", "ps5.antialiasing" }, { "extra:Video/Anti-aliasing", "ps5.antialiasing" },
+			{ "extra:Video/Screen upscaling", "ps5.upscaling" }, { "rend.TextureUpscale", "rend.TextureUpscaleGpu" },
+			{ "rend.MaxFilteredTextureSize", "rend.TextureUpscaleGpu" } };
+	std::vector<std::string> pins;
+	for (std::string pin : ns.host.pins)
+	{
+		for (const auto& [before, now] : merged)
+			if (pin == before)
+				pin = now;
+		if (std::find(pins.begin(), pins.end(), pin) == pins.end())
+			pins.push_back(pin);
+	}
+	ns.host.pins = std::move(pins);
 }
 
 void savePins()
@@ -236,16 +252,22 @@ void setUpHost()
 		case Row::Slider: return std::to_string(r->minValue) + r->unit + " to " + std::to_string(r->maxValue) + r->unit;
 		case Row::Choice:
 		{
-			std::string all;
-			for (const std::string& c : r->choices)
-				all += (all.empty() ? "" : ", ") + c;
-			if (all.size() > 34 && r->choices.size() > 1)
-				all = std::to_string(r->choices.size()) + ", " + r->choices.front() + " to " + r->choices.back();
-			return all;
+			return pui::choiceList(r->choices);
 		}
-		case Row::Action: return "Opens a screen";
-		default: return "Shown only";
+		default: return "";
 		}
+	};
+	h.appliesTo = [](const pui::Setting& s) -> std::string {
+		const Row *r = rowOf(s);
+		return st.forGame ? "This game only" : r != nullptr && r->perGame ? "Every game, or one game" : "Every game";
+	};
+	h.takesEffect = [](const pui::Setting& s) -> std::string {
+		const Row *r = rowOf(s);
+		if (r != nullptr && r->restart)
+			return "When PSFlyCast starts again";
+		if (!storedGame.id.empty())
+			return "When this game starts";
+		return r == nullptr || !r->nextStart ? "At once" : st.forGame ? "The next time this game starts" : "The next time a game starts";
 	};
 	h.changed = [](const pui::Setting& s) {
 		const Row *r = rowOf(s);
@@ -398,7 +420,7 @@ std::string runningTitle()
 }
 
 // The Settings, in the new interface: for every game, or for the running game (st.forGame, the
-// quick menu's "Game options"). Called by settings() in place of its own drawing, after the
+// quick menu's "Game options") or one from its details. Called by settings() in place of its own drawing, after the
 // dialogs and the keyboard have had the pad.
 void newSettings(ImDrawList *dl)
 {
@@ -421,7 +443,7 @@ void newSettings(ImDrawList *dl)
 	}
 	if (ns.boundTo != cats.data() || ns.boundSize != cats.size() || ns.boundForGame != st.forGame)
 		bindRows(st.forGame);
-	ns.host.forGame = st.forGame ? runningTitle() : "";
+	ns.host.forGame = !st.forGame ? "" : storedGame.title.empty() ? runningTitle() : storedGame.title;
 	ns.host.running = game_started ? 0 : -1;
 	refreshHost();
 	pui::Input pin;

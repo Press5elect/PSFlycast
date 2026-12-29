@@ -33,7 +33,7 @@ everything in it.
 |---|---|
 | ![Game details](screenshots/02-details.png) | ![The quick menu](screenshots/45-quick-menu-restart.png) |
 | ![A start-up animation](screenshots/47-splash.png) | ![The Ember skin](screenshots/31-skin-ember.png) |
-| ![Birds: the letters fly to the top bar](screenshots/48-splash-leaving.png) | ![Settings > Online](screenshots/50-settings-online.png) |
+| ![Birds: the letters fly to the top bar](screenshots/48-splash-leaving.png) | ![Settings > Network](screenshots/50-settings-online.png) |
 | ![Comet: a light writes the name](screenshots/98-splash-comet.png) | ![Sound line: the start-up sound winds up into the disc](screenshots/99-splash-sound-line.png) |
 | ![The library searched from the console's keyboard](screenshots/62-search.png) | ![Leaving from the library](screenshots/61-quit.png) |
 | ![The Favourites shelf](screenshots/70-favourites-shelf.png) | ![Game details > Manage](screenshots/71b-details-manage.png) |
@@ -91,14 +91,14 @@ build, as does Settings > About.
 
 Added:
 
-- **Anti-aliasing** (Settings > Video, a game's too; off by default): one setting for all of it. SMAA; MSAA
+- **Anti-aliasing** (Settings > Picture, a game's too; off by default): one setting for all of it. SMAA; MSAA
   2x and 4x, new, which smooth 3D shapes as they are drawn and leave textures sharp, alone or with SMAA; and
   SSAA Performance, Balanced, Quality, Smooth and Ultra, which draw the game larger than your screen and
   bring it down with a filter. SSAA Quality draws twice the screen's lines: 9x on a 4K screen, 6x at 1440p.
-- **Texture upscaling on the GPU** (Settings > Video, a game's too; off by default): the game's textures
+- **Texture upscaling on the GPU** (Settings > Picture, a game's too; off by default): the game's textures
   are redrawn four times larger. Edge-keeping gives smooth, clean edges at little cost; Real-ESRGAN, a
   trained network, also redraws the detail, over the frames that follow. It is OGBox's, through RTE.
-- **Output resolution** (Settings > Video): 4K, 1440p or 1080p, for the screen you have. It was always
+- **Output resolution** (Settings > Picture): 4K, 1440p or 1080p, for the screen you have. It was always
   4K, which the console shrinks for a smaller screen.
 - **2.25x** Internal resolution, a 1080p screen's own size.
 
@@ -110,6 +110,7 @@ Changed:
   called Lanczos. A setting saved with one of these keeps working.
 - **Fewer settings for the picture.** SMAA and Down-sampling are part of Anti-aliasing. xBRZ is a choice of Texture
   upscaling and has no size settings of its own. Upscaling is called Screen upscaling. What you had set is kept.
+- **Game options on a game's page** open the same screen as the quick menu's, before the game has run too.
 - **Lanczos down-sampling** reads every pixel it should above three times the screen's size.
 - **Less processor use while a game waits.** Many games, Windows CE ones most of all, spend much of the
   console's time going round a loop until the next picture or the next key, and the emulator ran every
@@ -119,6 +120,11 @@ Changed:
 
 Fixed:
 
+- **The Library stuttered while scrolling** through covers, the Grid most of all: each cover was read and
+  decoded while the screen waited for it. That is done beside the screen now, and the next rows' covers
+  are ready before they show. Covers not seen for a while no longer stay in memory.
+- **What the Settings say about a setting**: every choice is listed (Texture Upscaling said "4, Off to
+  xBRZ"), and descriptions, when a change takes effect and which games it is for match what it does.
 - **A game that moves its picture by a few pixels** was moved by too little above Native resolution, and
   a picture as large as the screen was blurred by half a pixel in doing so.
 
@@ -401,7 +407,7 @@ No games, BIOS files or keys come with PSFlyCast.
 | Tab | Shows |
 |---|---|
 | **Internal** | The games in `games/` in PSFlyCast's folder |
-| **USB** | The games on USB drives. Only there when Settings > Library > USB drives is on |
+| **USB** | The games on USB drives. Only there when Settings > Games and Saves > USB Drives is on |
 | **Network** | The games on the SMB share named in `network.cfg` |
 
 Each tab keeps its own place, and PSFlyCast opens on the tab you used last.
@@ -437,8 +443,8 @@ Everything is in the title's own folder, `/data/homebrew/PPSA99247/`
   file name (Redump names such as `Game (USA).chd` match), from GitHub or,
   when that does not answer, from thumbnails.libretro.com; else read from
   the disc image. To use your own, put `<game file name>.png` (or `.jpg`) in
-  `covers/`. Settings > Library turns downloading off.
-- **Descriptions:** with downloads on (Settings > Library), each game's
+  `covers/`. Settings > Games and Saves turns downloading off.
+- **Descriptions:** with downloads on (Settings > Games and Saves), each game's
   description and release date come from TheGamesDB, through Flycast's own
   scraper: a local disc is looked up by the ID on the disc, a game on the
   network share by its file name (the share is not read for this).
@@ -457,10 +463,10 @@ Everything is in the title's own folder, `/data/homebrew/PPSA99247/`
   - *Favourite.* A favourite is on a **Favourites** shelf of its tab, after
     Recently played, and has a star in the grid and in the list.
   - *Hide from the library.* The game leaves every list, the search's too.
-    Settings > Library > **Show hidden games** lists the hidden ones again,
+    Settings > Games and Saves > **Show Hidden Games** lists the hidden ones again,
     dimmed and marked with a struck-through eye, and the same row, now
-    **Show in the library again**, brings one back. Settings > Library >
-    Hidden games counts them. Nothing is deleted.
+    **Show in the library again**, brings one back. Settings > Games and Saves >
+    Hidden Games counts them. Nothing is deleted.
   - *Change cover* opens the choice of covers, below.
   - *Time played* and *Last played.* The time counts while the game itself
     runs: not in the quick menu, nor in the Settings. A game last started
@@ -488,7 +494,7 @@ Everything is in the title's own folder, `/data/homebrew/PPSA99247/`
   file with left/right on the first row. Your own `.cht` files go in `cheats/`.
 - **Your own logo:** a picture saved as `logo.png` in PSFlyCast's folder (square,
   with a transparent background) is shown in place of PSFlyCast's turning mark.
-- **USB drives:** Settings > Library > USB drives, then restart PSFlyCast. Games
+- **USB drives:** Settings > Games and Saves > USB Drives, then restart PSFlyCast. Games
   are read from a folder named `flycast` or `dreamcast` (also `dc`, `naomi`,
   `atomiswave`, `arcade`) at the top of the drive. This needs elfldr listening
   on port 9021 (the payload loader kstuff setups run): PSFlyCast sends it the
@@ -523,7 +529,7 @@ Everything is in the title's own folder, `/data/homebrew/PPSA99247/`
     request, and the screen says "Waiting for the network share (12 s)" while
     its disks spin up; Circle cancels. A server that is off, or a wrong
     address, fails after five seconds.
-  - **Load network games into memory** (Settings > Library, on by default).
+  - **Load network games into memory** (Settings > Games and Saves, on by default).
     On: the whole game is read into memory before it starts, with a progress
     bar, and the share is not used again while you play, so the NAS can go
     back to sleep. It takes about as long as copying the file over your
@@ -546,7 +552,7 @@ Everything is in the title's own folder, `/data/homebrew/PPSA99247/`
     and 120 Hz, and idles at 48 Hz before anything is shown. The driver takes
     that reading for a display in the 119.88 Hz mode, not for one that
     refused it.
-  - *Settings > Video > 120 Hz output* turns it off (from the next start of
+  - *Settings > Picture > 120 Hz Output* turns it off (from the next start of
     PSFlyCast), should a display take the mode badly.
   - *With USB drives on.* The driver asks for 119.88 Hz only when the
     title's `param.json` allows it, and reads that file from `/app0`.
@@ -554,7 +560,7 @@ Everything is in the title's own folder, `/data/homebrew/PPSA99247/`
     no `/app0`: from v1.1.0 the title names the file to the driver, so the
     mode can be taken there too. Not confirmed on a console yet.
 - **A game that draws wrong, or shows nothing:**
-  - *Scale vertex position* (Settings > Video, on by default; called Native depth interpolation before). The console's graphics chip is AMD's, as in the Xbox, and without
+  - *Scale vertex position* (Settings > Picture, on by default; called Native depth interpolation before). The console's graphics chip is AMD's, as in the Xbox, and without
     this option wall and floor textures warp and flicker as you move in
     some games. Flycast has it on for the Xbox for the same
     reason.
@@ -629,7 +635,7 @@ D-pad" is Automatic (that), On (every game, Dreamcast ones too) or Off, and a
 game can have its own choice.
 
 **Light guns.** In an arcade light-gun game the gun follows the left stick,
-as in Flycast. Settings > Controls > **Light gun aiming** makes it follow a
+as in Flycast. Settings > Controls > **Light Gun Aiming** makes it follow a
 finger on the touch pad (the pad is the screen, and the gun stays where the
 finger left it) or the controller's motion sensor (turn and tilt the
 controller; about 40 degrees cross the screen, and a touch on the pad puts
@@ -656,14 +662,14 @@ what was not saved is lost. The options that wait for a start (region,
 cable, BIOS, patches, the controller's second slot) take effect with it,
 and "Auto load state" is passed over for that one start.
 
-**CPU clock** (Game options, and Settings > System for every game) runs the
+**CPU clock** (Game options, and Settings > Emulation for every game) runs the
 Dreamcast's processor slower or faster than its 200 MHz, from 100 to
 400 MHz. Overclocking smooths a game that slows down or whose frame rate
 is uneven; it does not make a 30 fps game run at 60, and some games break
 or run too fast with it. It takes effect when the game resumes.
 
 **Rewind** (experimental, off by default) goes back a little way in a game.
-With Settings > System > **Rewind** on, a snapshot of the whole machine is
+With Settings > Games and Saves > **Rewind** on, a snapshot of the whole machine is
 taken every 5 seconds of play, as Save state would make one, and the last
 3 minutes of them are kept, compressed, in memory: 384 MiB at most, the
 oldest dropped first. The quick menu then has **Rewind**, a list of those
@@ -725,7 +731,7 @@ one source, are shown as one entry with the number of discs on its cover.
   it (most games) the save carries over. Save
   states are kept per disc. Options and cheats are kept under the ID on the
   disc, which the discs of most games share (Details shows it).
-- Settings > Library > Group the discs of a game turns the grouping off;
+- Settings > Games and Saves > Group Discs turns the grouping off;
   each disc is then an entry, as before.
 
 **Game patches: 60 FPS and widescreen.** PSFlyCast can apply patches of the
@@ -779,7 +785,7 @@ further away with it on.
 
 **Rumble:** the controller holds a memory card and a rumble pack (Flycast's
 own default is two memory cards, with which nothing rumbles).
-Settings > Controls > Controller slot 2 puts a second memory card back; the
+Settings > Controls > Expansion Slot 2 puts a second memory card back; the
 saves on it are kept in `data/` either way.
 
 **More players:** each DualSense is a signed-in user's. A second, third or
@@ -797,7 +803,7 @@ first pad that is connected.
 
 New in v1.1.0.
 
-Settings > System > **Memory cards** opens the memory card manager, while
+Settings > Games and Saves > **VMU Manager** opens the memory card manager, while
 no game is loaded: Flycast keeps a loaded game's cards open, and a card
 changed under it would lose what the game saves next, so with a game loaded
 the row says to quit it first.
@@ -912,7 +918,7 @@ auto save/load states, fast loading, CPU recompiler, rewind, the memory card man
 build, checking for updates, credits). The
 defaults: Vulkan, 3x resolution (1440p), 4x anisotropic filtering.
 
-![Settings > Video, with the CRT filter chosen](screenshots/90-settings-video-crt.png)
+![Settings > Picture, with the CRT filter chosen](screenshots/90-settings-video-crt.png)
 
 **Screen upscaling** (Video) has two picture filters after its FSR 1 choices.
 **Scanlines** shows the game's own 240 or 480 lines the way a tube draws
@@ -943,8 +949,8 @@ Neither is confirmed on a console yet.
 
 The Dreamcast's **language** follows the console's the first time this
 version starts, where the Dreamcast has it (Japanese, English, German,
-French, Spanish, Italian) and it was still English; Settings > System >
-Language changes it.
+French, Spanish, Italian) and it was still English; Settings > Emulation >
+Dreamcast Language changes it.
 
 **Variable refresh rate** (Video, off by default, experimental) is for a
 display with VRR and 120 Hz output on: the output is asked to leave its
@@ -962,7 +968,7 @@ broadband adapter, and by default connects them through DCNet, its service
 for the games whose servers were brought back. Up to build 39 no name could
 be looked up from the title ("A non-recoverable error occurred during
 database lookup"), so none of it connected. Names are now looked up by the
-console's own resolver. Settings > Online > **Dreamcast online** chooses the
+console's own resolver. Settings > Network > **Online Connection** chooses the
 modem or the broadband adapter, through DCNet or directly, and **Name
 online** is the name such a game signs in with, typed on the console's
 keyboard.
@@ -970,11 +976,11 @@ keyboard.
 **Netplay** is Flycast's own (GGPO): two players in one game, each on a
 console or a PC running Flycast, over the home network or the internet.
 
-1. Both: Settings > Online > **Netplay**. One is **Host: player 1**, the
+1. Both: Settings > Network > **Enable Netplay**. One is **Host: player 1**, the
    other **Join: player 2**.
 2. Both: **Other player**, the other's address: its numbers set with the
    D-pad, or typed on the console's keyboard (Square), where a name on the
-   network works too and is looked up. Settings > Online > This console
+   network works too and is looked up. Settings > Network > This Console
    shows yours. Over the internet it is the router's public address,
    and UDP port 19713 has to reach the console (forward it in the router, or
    try **Open the router's port (UPnP)**).

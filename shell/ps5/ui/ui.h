@@ -128,6 +128,10 @@ struct Palette
 	ImU32 accent = IM_COL32(26, 159, 255, 255), onAccent = IM_COL32(255, 255, 255, 255);
 };
 
+// Every choice of a setting in one text, for the pane that says all about it: a dot between two (a
+// choice's own words can have a comma), and a line never ends within one.
+std::string choiceList(const std::vector<std::string>& choices);
+
 struct Host
 {
 	Palette palette;
@@ -167,7 +171,8 @@ struct Host
 	std::function<Kind(const Setting&)> kind;
 	std::function<std::string(const Setting&)> value;
 	std::function<void(const Setting&, int)> step;
-	std::function<std::string(const Setting&)> choices;	// "Native (480p) to 10x (4800p)", as bound
+	std::function<std::string(const Setting&)> choices;	// every choice, or the range, as bound
+	std::function<std::string(const Setting&)> appliesTo, takesEffect;	// as bound (none: by the table's flags)
 	std::function<int(const Setting&)> get;
 	std::function<void(const Setting&, int)> set;
 	std::function<std::string(const Setting&)> text;

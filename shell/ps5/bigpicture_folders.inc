@@ -174,7 +174,7 @@ void browseFolder(const std::string& title, const std::string& path, std::functi
 		if (places.empty())
 		{
 			ps5::sound::cue(ps5::sound::Cue::Refuse);
-			os_notify("No place to choose a folder from", 4000, "A USB drive (Settings > Library > USB drives), a network share or the console's storage");
+			os_notify("No place to choose a folder from", 4000, "A USB drive (Settings > Games and Saves > USB Drives), a network share or the console's storage");
 			return;
 		}
 		std::vector<std::string> names;

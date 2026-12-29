@@ -734,10 +734,46 @@ std::vector<Item> itemsFor()
 // The pane that says everything about the focused setting.
 void detail(const Setting& s, float x, float y, float w)
 {
-	const float pad = 36;
-	const float descH = measure(reg(), 21, s.desc, w - 2 * pad).y;
-	const float labelH = measure(bold(), 30, s.label, w - 2 * pad).y;
-	const float h = pad + 56 + labelH + 16 + descH + 34 + 4 * 46 + 40 + pad;
+	const float pad = 36, inner = w - 2 * pad;
+	const Kind kind = kindOf(s);
+	const bool changes = kind == Kind::Toggle || kind == Kind::Choice || kind == Kind::Range;
+	std::string choices;
+	if (H->choices)
+		choices = H->choices(s);
+	else if (kind == Kind::Choice)
+		choices = choiceList(std::vector<std::string>(s.choices.begin(), s.choices.end()));
+	else if (kind == Kind::Range)
+		choices = std::to_string(s.lo) + s.unit + " to " + std::to_string(s.hi) + s.unit;
+	else if (kind == Kind::Toggle)
+		choices = "On or Off";
+	struct Fact
+	{
+		const char *icon, *name;
+		std::string value;
+	};
+	// What only does or shows something has none of these.
+	std::vector<Fact> facts;
+	if (changes)
+	{
+		if (!choices.empty())
+			facts.push_back({ ICON_FA_LIST, kind == Kind::Range ? "Range" : "Choices", choices });
+		facts.push_back({ ICON_FA_LAYER_GROUP, "Applies to", H->appliesTo ? H->appliesTo(s) : forGame() ? "This game only"
+				: s.has('G') ? "One game" : s.has('g') ? "Every game, or one game" : "Every game" });
+		facts.push_back({ ICON_FA_CLOCK, "Takes effect", H->takesEffect ? H->takesEffect(s)
+				: s.has('r') ? "When PSFlyCast starts again" : s.has('n') ? "The next time a game starts" : "At once" });
+	}
+	if (!forGame())
+		facts.push_back({ ICON_FA_SLIDERS, "Level", levelNames[(int)s.level] });
+	// A value too long for its line goes under its name, whole.
+	const auto wraps = [&](const Fact& f) { return measure(bold(), 19, f.value).x > inner - 180; };
+	const auto heightOf = [&](const Fact& f) { return 46 + (wraps(f) ? measure(bold(), 19, f.value, inner - 30).y + 12 : 0); };
+	float factsH = 0;
+	for (const Fact& f : facts)
+		factsH += heightOf(f);
+	const bool flycasts = s.source == 'F' || s.source == 'f';
+	const float descH = measure(reg(), 21, s.desc, inner).y;
+	const float labelH = measure(bold(), 30, s.label, inner).y;
+	const float h = pad + 62 + labelH + 16 + descH + 30 + factsH + (flycasts ? 40 : 0) + pad;
 	surface(x, y, w, h, 28);
 	glow(x + w - 60, y + 40, 260, alpha(col::focus, 0.10f));
 	float cy = y + pad;
@@ -746,39 +782,22 @@ void detail(const Setting& s, float x, float y, float w)
 	const ImVec2 is = measure(reg(), 20, areaIcon(s.area));
 	text(reg(), 20, x + pad + 22 - is.x / 2, cy + 22 - is.y / 2, col::focus, areaIcon(s.area));
 	const std::string where = std::string(areas()[(size_t)s.area].name) + "  \xC2\xB7  " + s.section;
-	text(reg(), 18, x + pad + 58, cy + 11, col::faint, fit(reg(), 18, where, w - 2 * pad - 60));
+	text(reg(), 18, x + pad + 58, cy + 11, col::faint, fit(reg(), 18, where, inner - 60));
 	cy += 62;
-	cy += text(bold(), 30, x + pad, cy, col::text, s.label, w - 2 * pad) + 16;
-	cy += text(reg(), 21, x + pad, cy, mix(col::sub, col::text, 0.4f), s.desc, w - 2 * pad) + 30;
-	const auto fact = [&](const char *icon, const char *k, const std::string& v) {
-		dl->AddLine(V(x + pad, cy), V(x + w - pad, cy), alpha(col::text, 0.07f), 1.5f * S);
-		text(reg(), 16, x + pad, cy + 15, col::faint, icon);
-		text(reg(), 19, x + pad + 30, cy + 12, col::faint, k);
-		const std::string shownV = fit(bold(), 19, v, w - 2 * pad - 180);
-		text(bold(), 19, x + w - pad - measure(bold(), 19, shownV).x, cy + 12, col::text, shownV);
-		cy += 46;
-	};
-	std::string choices;
-	if (s.kind == Kind::Choice && !s.choices.empty())
+	cy += text(bold(), 30, x + pad, cy, col::text, s.label, inner) + 16;
+	cy += text(reg(), 21, x + pad, cy, mix(col::sub, col::text, 0.4f), s.desc, inner) + 30;
+	for (const Fact& f : facts)
 	{
-		for (const char *n : s.choices)
-			choices += (choices.empty() ? "" : ", ") + std::string(n);
-		if (measure(bold(), 19, choices).x > w - 2 * pad - 180)
-			choices = std::to_string(s.choices.size()) + ", " + s.choices.front() + " to " + s.choices.back();
+		dl->AddLine(V(x + pad, cy), V(x + w - pad, cy), alpha(col::text, 0.07f), 1.5f * S);
+		text(reg(), 16, x + pad, cy + 15, col::faint, f.icon);
+		text(reg(), 19, x + pad + 30, cy + 12, col::faint, f.name);
+		if (wraps(f))
+			text(bold(), 19, x + pad + 30, cy + 44, col::text, f.value, inner - 30);
+		else
+			text(bold(), 19, x + w - pad - measure(bold(), 19, f.value).x, cy + 12, col::text, f.value);
+		cy += heightOf(f);
 	}
-	else if (s.kind == Kind::Range)
-		choices = std::to_string(s.lo) + s.unit + " to " + std::to_string(s.hi) + s.unit;
-	else if (s.kind == Kind::Toggle)
-		choices = "On or Off";
-	else
-		choices = s.kind == Kind::Action ? "Opens a screen" : "Shown only";
-	if (H->choices)
-		choices = H->choices(s);
-	fact(ICON_FA_LIST, "Choices", choices);
-	fact(ICON_FA_LAYER_GROUP, "Applies to", s.has('G') ? "One game" : s.has('g') ? "Every game, or one game" : "Every game");
-	fact(ICON_FA_CLOCK, "Takes effect", s.has('r') ? "When PSFlyCast starts again" : s.has('n') ? "At the next game" : "At once");
-	fact(ICON_FA_SLIDERS, "Level", levelNames[(int)s.level]);
-	if (s.source == 'F' || s.source == 'f')
+	if (flycasts)
 		text(reg(), 16, x + pad, cy + 14, col::faint, "Description from Flycast");
 }
 
@@ -1879,6 +1898,21 @@ void show(Screen screen)
 Screen current()
 {
 	return st.screen;
+}
+
+std::string choiceList(const std::vector<std::string>& choices)
+{
+	std::string all;
+	for (const std::string& choice : choices)
+	{
+		all += all.empty() ? "" : " \xC2\xB7 ";
+		for (char c : choice)
+			if (c == ' ' && all.back() != ',')		// (after a comma a long one may break)
+				all += "\xC2\xA0";
+			else
+				all += c;
+	}
+	return all;
 }
 
 #ifdef PUI_PREVIEW	// a screen of the PC pictures only (shell/ps5/tests/ui): the console draws its own
