@@ -12,7 +12,7 @@ which a release's source notice points to; this page is what a developer needs b
 | PS5_Mesa | `../PS5_Mesa`, branch `psflycast-radv-27` made by the script | base `75238ae4db32` (PS5_Mesa main of 2026-11-17), gives tree `facc48aeb0b0` (revision `fa0787ccf8d0` with signed commits, another without) | `shell/ps5/mesa/BASE`; `build-radv-psflycast.sh` (`EXPECTED_TREE=`) |
 | The driver patches | `shell/ps5/mesa/0001` to `0023`: PSSwanStation's `ps5/patches/PS5_Mesa` as they are; `0024` to `0026`: OGBox's | in this repository | the script requires the revision they give, and what the title relies on by subject and by commit |
 | Payload SDK fork | github.com/mihawk-99/PS5_PayloadSDK, its `platform/tools/setup-sdk.sh` | `88d6e41` (SDK v0.45) | README's `sdk=` line |
-| libsmb2 | `../libsmb2` | `0419ccc` (master, 26 December 2026; a guest asks for an anonymous session itself, `SMB2_SEC_NONE`; the console's arc4random as its random source, `shell/ps5/smb/config.h`) | README's checkout line; `shell/ps5/ps5.cmake` lists its files by name |
+| libsmb2 | `../libsmb2` | `0c773fc` (master, 29 December 2026; a guest asks for an anonymous session itself, `SMB2_SEC_NONE`; the console's arc4random as its random source, `shell/ps5/smb/config.h`) | README's checkout line; `shell/ps5/ps5.cmake` lists its files by name |
 | RTE | `shell/ps5/third_party/rte`, a copy of github.com/Press5elect/rte | `d3f971b` | copied by hand, unmodified; its shaders are in the copy as SPIR-V |
 | FFmpeg, mbedTLS | `../deps-src/ffmpeg-n9.1`, `../deps-src/mbedtls-3.6.8` | n9.1, v3.6.8 | README's clone lines |
 | libretro-database | `../libretro-database` (the cheat files) | its master | none |
