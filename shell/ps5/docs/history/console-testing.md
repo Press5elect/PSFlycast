@@ -5,7 +5,14 @@ first. Each later version adds its own paragraph at the top. Say plainly what wa
 
 ## v1.4.8
 
-Test build 143 has not run on a console yet. Its picture was measured on a PC (the software Vulkan
+Test build 144 has not run on a console yet. Its texture upscaling was compared on a PC (the software
+Vulkan renderer) on 70 textures from seven games, made smaller, upscaled and held against the
+originals: of eight filters Edge-keeping was closest at 4x, and Real-ESRGAN the sharpest with the best
+edges. In a game with photographic backgrounds and one with 3D scenes the pictures were looked at, and
+the first was run through the Vulkan validation layer. What Real-ESRGAN costs PSFlyCast on the console's
+GPU is not known; OGBox runs it there at 2 ms a frame.
+
+Test build 143 has not run on a console either. Its picture was measured on a PC (the software Vulkan
 renderer, seven games' 3D, against the same moment drawn at 8640 lines): on a 4K screen 9x and then 6x are
 closest, then 4.5x with MSAA 4x and SMAA. In four of the games every size from 4.5x to 10x was also brought
 down to 1080, 1440 and 2160 lines: with Lanczos each size is closer than the one below it on all three.

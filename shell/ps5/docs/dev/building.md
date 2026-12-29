@@ -5,7 +5,7 @@ which a release's source notice points to; this page is what a developer needs b
 
 ## The pins
 
-| Part | Where | Revision (build 143) | Moved by |
+| Part | Where | Revision (build 144) | Moved by |
 | --- | --- | --- | --- |
 | Flycast | `upstream` = github.com/flyinghead/flycast, branch `dev` | `fca27f0ac` | a merge commit (`Merge Flycast dev <rev> (<date>)`) |
 | PS5_Vulkan | `../PS5_Vulkan`, unmodified | `7f492b4` | README's checkout line |
@@ -13,6 +13,7 @@ which a release's source notice points to; this page is what a developer needs b
 | The driver patches | `shell/ps5/mesa/0001` to `0023`: PSSwanStation's `ps5/patches/PS5_Mesa` as they are; `0024` to `0026`: OGBox's | in this repository | the script requires the revision they give, and what the title relies on by subject and by commit |
 | Payload SDK fork | github.com/mihawk-99/PS5_PayloadSDK, its `platform/tools/setup-sdk.sh` | `88d6e41` (SDK v0.45) | README's `sdk=` line |
 | libsmb2 | `../libsmb2` | `0419ccc` (master, 26 December 2026; a guest asks for an anonymous session itself, `SMB2_SEC_NONE`; the console's arc4random as its random source, `shell/ps5/smb/config.h`) | README's checkout line; `shell/ps5/ps5.cmake` lists its files by name |
+| RTE | `shell/ps5/third_party/rte`, a copy of github.com/Press5elect/rte | `d3f971b` | copied by hand, unmodified; its shaders are in the copy as SPIR-V |
 | FFmpeg, mbedTLS | `../deps-src/ffmpeg-n9.1`, `../deps-src/mbedtls-3.6.8` | n9.1, v3.6.8 | README's clone lines |
 | libretro-database | `../libretro-database` (the cheat files) | its master | none |
 
@@ -70,7 +71,7 @@ stops at its own sample's link; the host tool and `libc.prx` are made before tha
 
 ## What each version was built with
 
-v1.4.8 (test build 143) has the parts of v1.4.7: nothing newer on 29 December in Flycast's `dev` or libsmb2.
+v1.4.8 (test build 144) has the parts of v1.4.7 and RTE: nothing newer on 29 December in Flycast's `dev` or libsmb2.
 
 v1.4.7 is made with Flycast `dev` at `fca27f0ac` (27 December), libsmb2 `0419ccc` (26 December), the driver with `shell/ps5/mesa` 0024-0026 (`fa0787ccf8d0`, tree `facc48aeb0b0`), and the two
 payloads' startup code from upstream's payload SDK `ca939c8` (27 December): the installed SDK's
