@@ -91,25 +91,25 @@ build, as does Settings > About.
 
 Added:
 
-- **MSAA 4x** (Settings > Video, a game's too; off by default): the edges of 3D shapes are smoothed as
-  they are drawn, and textures stay as sharp as they are. For Per-triangle and Per-strip sorting.
+- **Anti-aliasing** (Settings > Video, a game's too; off by default): one setting for all of it. SMAA; MSAA
+  2x and 4x, new, which smooth 3D shapes as they are drawn and leave textures sharp, alone or with SMAA; and
+  SSAA Performance, Balanced, Quality, Smooth and Ultra, which draw the game larger than your screen and
+  bring it down with a filter. SSAA Quality draws twice the screen's lines: 9x on a 4K screen, 6x at 1440p.
 - **Texture upscaling on the GPU** (Settings > Video, a game's too; off by default): the game's textures
   are redrawn four times larger. Edge-keeping gives smooth, clean edges at little cost; Real-ESRGAN, a
   trained network, also redraws the detail, over the frames that follow. It is OGBox's, through RTE.
 - **Output resolution** (Settings > Video): 4K, 1440p or 1080p, for the screen you have. It was always
   4K, which the console shrinks for a smaller screen.
-- **Supersampling presets** that follow it: Maximum, Quality, Balanced, Smooth, Performance and Custom.
-  Quality draws twice the screen's lines: 9x on a 4K screen, 6x at 1440p, 4.5x at 1080p.
 - **2.25x** Internal resolution, a 1080p screen's own size.
-- **Gaussian** down-sampling, the smoothest.
 
 Changed:
 
 - **Choices that made next to no difference to the picture are gone**, after measuring them on seven games' 3D
-  against the same moment drawn at 8640 lines. Upscaling: FSR 1 is FSR 1 (soft) now, which is
+  against the same moment drawn at 8640 lines. Screen upscaling: FSR 1 is FSR 1 (soft) now, which is
   closer to the game, and CAS has one strength; Sharpening is NIS's. Down-sampling: Bilinear is Soft now, and Sharp is
   called Lanczos. A setting saved with one of these keeps working.
-- **Pixel art upscaling** is the new name of the xBRZ texture upscaling. It works as before.
+- **Fewer settings for the picture.** SMAA and Down-sampling are part of Anti-aliasing. xBRZ is a choice of Texture
+  upscaling and has no size settings of its own. Upscaling is called Screen upscaling. What you had set is kept.
 - **Lanczos down-sampling** reads every pixel it should above three times the screen's size.
 - **Less processor use while a game waits.** Many games, Windows CE ones most of all, spend much of the
   console's time going round a loop until the next picture or the next key, and the emulator ran every
@@ -914,7 +914,7 @@ defaults: Vulkan, 3x resolution (1440p), 4x anisotropic filtering.
 
 ![Settings > Video, with the CRT filter chosen](screenshots/90-settings-video-crt.png)
 
-**Upscaling** (Video) has two picture filters after its FSR 1 choices.
+**Screen upscaling** (Video) has two picture filters after its FSR 1 choices.
 **Scanlines** shows the game's own 240 or 480 lines the way a tube draws
 them, whatever the internal resolution is and however large the picture is
 drawn; **CRT** adds the tube's mask of red, green and blue stripes, its

@@ -1206,7 +1206,7 @@ int main(int argc, char *argv[])
 		ps5::options().defaults = 11;
 		ps5::saveOptions();
 	}
-	// A Supersampling preset follows the screen: another Output resolution since the last start
+	// An SSAA choice follows the screen: another Output resolution since the last start
 	// makes it that screen's. (A game's own values stay as they are.)
 	if (ps5::options().presetLines != ps5::screenLines())
 	{
@@ -1224,6 +1224,7 @@ int main(int argc, char *argv[])
 	}
 	// What a new install has for each setting, for the Settings' "changed from default".
 	bigpicture::captureSettingDefaults();
+	bigpicture::renamePins();
 	ps5::update::init();
 	ps5::pipelineWarmInit();
 	ps5::cheats::init();

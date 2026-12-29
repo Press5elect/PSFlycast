@@ -55,7 +55,7 @@ Compatibility depends on the game, its data, BIOS requirements and emulator sett
 
 - Internal-resolution scaling for higher-resolution rendering.
 - AMD FidelityFX Super Resolution 1 (FSR 1) upscaling.
-- SMAA and supersampling down-sampling options.
+- Anti-aliasing: SMAA, MSAA and SSAA (supersampling).
 - CRT and scanline presentation filters.
 - HDR10 output and experimental frame-generation options.
 

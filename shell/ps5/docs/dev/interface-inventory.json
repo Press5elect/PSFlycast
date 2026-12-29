@@ -1004,10 +1004,14 @@
   "Z / C"
  ],
  "acknowledged": {
-  "Upscale textures up to": "\"Upscale pixel art up to\": it goes with Pixel art upscaling, the new name of the xBRZ texture upscaling",
-  "Sharp (SSAA, Lanczos)": "Down-sampling's Sharp is called Lanczos now (the same value)",
-  "Soft (SSAA)": "Down-sampling's Soft is called Soft",
-  "Bilinear": "Down-sampling's Bilinear is Soft now: the same picture up to twice the screen's size, and Soft's is better beyond",
+  "Upscale textures up to": "gone: xBRZ is a choice of Texture upscaling, for textures up to 256 x 256; a larger size chosen before is kept",
+  "256 x 256": "a choice of \"Upscale textures up to\"",
+  "512 x 512": "a choice of \"Upscale textures up to\"",
+  "1024 x 1024": "a choice of \"Upscale textures up to\"",
+  "Down-sampling": "Anti-aliasing's SSAA choices set it",
+  "Sharp (SSAA, Lanczos)": "Down-sampling has no row now: Anti-aliasing's SSAA choices set it, and a value saved before is kept",
+  "Soft (SSAA)": "Down-sampling has no row now: Anti-aliasing's SSAA choices set it, and a value saved before is kept",
+  "Bilinear": "Down-sampling has no row now: Anti-aliasing's SSAA choices set it, and a value saved before is kept",
   "FSR 1": "FSR 1 (soft) now, which is nearly the same picture and closer to the game; a saved FSR 1 is shown and drawn as that",
   "Strength of NIS and CAS sharpening.": "NIS alone now: CAS's three strengths looked nearly the same, and CAS has one",
   "Native depth interpolation": "renamed \"Scale vertex position\" with Flycast's own (Flycast dev 003a77fb0): the same setting, its old value read",

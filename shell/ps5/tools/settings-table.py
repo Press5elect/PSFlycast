@@ -56,25 +56,19 @@ row("ps5.outputresolution", "choice", "M", "Output Resolution",
     "The resolution sent to the TV. Choose the screen's own on a 1080p or 1440p TV: the picture is then brought down with the "
     "filter chosen here, and the GPU has less to do.", was="Output resolution",
     choices=["4K (3840 x 2160)", "1440p (2560 x 1440)", "1080p (1920 x 1080)"], flags="r", demo=0)
-row("ps5.upscaling", "choice", "E", "Upscaling",
+row("ps5.upscaling", "choice", "E", "Screen Upscaling",
     "How a picture smaller than the screen is stretched to it. Off is the closest to the game; CAS and FSR 1 Soft are "
     "crisper; FSR 1 Sharp and NIS sharpen most, and add grain. Sharp Bilinear keeps pixels square in 2D games.",
     was="Upscaling",
     choices=["Off", "CAS", "FSR 1 Soft", "FSR 1 Sharp", "NIS", "Sharp Bilinear", "Scanlines", "CRT"], flags="g", demo=3)
 row("ps5.sharpening", "range", "M", "Sharpening", "Strength of NIS sharpening.", was="Sharpening",
     flags="g", demo=50, unit="%", lo=0, hi=100, step=10)
-row("ps5.supersampling", "choice", "E", "Supersampling",
-    "Draw games larger than the screen, then bring the picture down with a filter. Cleanest and crispest, for much more GPU "
-    "work. The presets follow the Output Resolution; Performance is the lightest.",
-    was="Supersampling", choices=["Maximum", "Quality", "Balanced", "Smooth", "Performance", "Custom"], flags="g", demo=5)
-row("ps5.downsampling", "choice", "M", "Down-Sampling",
-    "How a picture rendered larger than the screen is reduced. Soft averages the pixels, Lanczos keeps edges crisp, "
-    "Gaussian is the smoothest.", was="Down-sampling", choices=["Soft", "Lanczos", "Gaussian"], flags="g", demo=0)
-row("rend.MultiSampling", "choice", "M", "MSAA",
-    "Smooth the edges of 3D shapes as they are drawn, without softening textures. Works with Per-Triangle and Per-Strip "
-    "sorting, not Per-Pixel.", was="MSAA", choices=["Off", "4x"], flags="g", demo=0)
-row("ps5.smaa", "toggle", "M", "SMAA",
-    "Smooth jagged edges with SMAA 1x, textures' too.", was="SMAA", flags="g", demo=1)
+row("ps5.antialiasing", "choice", "E", "Anti-Aliasing",
+    "Smooths jagged edges. SMAA: Over the finished picture, light. MSAA: 3D edges as they are drawn, textures stay sharp; "
+    "switches Transparency Sorting to Per-Triangle. SSAA: Draws everything larger, then shrinks it. The cleanest and the "
+    "heaviest.", was="SMAA",
+    choices=["Off", "SMAA", "MSAA 2x", "MSAA 2x + SMAA", "MSAA 4x", "MSAA 4x + SMAA", "SSAA Performance", "SSAA Balanced",
+             "SSAA Quality", "SSAA Smooth", "SSAA Ultra"], flags="g", demo=1)
 row("rend.AnisotropicFiltering", "choice", "M", "Anisotropic Filtering",
     "Higher values make textures viewed at oblique angles look sharper, but are more demanding on the GPU. This option only "
     "has a visible impact on mipmapped textures.", "F", was="Anisotropic filtering", choices=["Off", "2x", "4x", "8x", "16x"],
@@ -114,16 +108,9 @@ row("rend.Mipmaps", "toggle", "X", "Mipmaps",
     "Use smaller versions of textures when they appear farther away. Disable for a sharper but noisier picture.", was="Mipmaps",
     flags="g", demo=1)
 row("rend.TextureUpscaleGpu", "choice", "M", "Texture Upscaling",
-    "Redraw the game's textures 4x larger on the GPU. Edge-Keeping: Smoother, cleaner edges, at little cost. Real-ESRGAN: "
-    "A trained network that also redraws the detail; uses more of the GPU. Replaces Pixel Art Upscaling.",
-    choices=["Off", "Edge-Keeping", "Real-ESRGAN"], flags="g", demo=0)
-row("rend.TextureUpscale", "choice", "X", "Pixel Art Upscaling",
-    "Upscale textures with the xBRZ algorithm. Only for certain 2D games. Uses the CPU. Has no effect while Texture Upscaling "
-    "is on.", "f", was="Texture upscaling",
-    choices=["Off", "2x", "4x", "6x"], flags="g")
-row("rend.MaxFilteredTextureSize", "choice", "X", "Pixel Art Max Size",
-    "Textures larger than this dimension squared will not be upscaled by Pixel Art Upscaling", "f", was="Upscale textures up to",
-    choices=["64", "128", "256", "512", "1024"], flags="g", demo=2)
+    "Redraw the game's textures larger. Edge-Keeping: Smoother, cleaner edges, at little cost. Real-ESRGAN: A trained network "
+    "that also redraws the detail; uses more of the GPU. xBRZ: For hand-drawn 2D games only; uses the CPU.",
+    was="Texture upscaling", choices=["Off", "Edge-Keeping", "Real-ESRGAN", "xBRZ (2D Pixel Art)"], flags="g", demo=0)
 row("rend.CustomTextures", "toggle", "M", "Load Custom Textures",
     "Load custom/high-res textures from data/textures/<game id>.", "F", was="Custom textures", flags="g")
 row("rend.DumpTextures", "toggle", "X", "Dump Textures", "Dump all textures into data/texdump/<game id>", "F",
@@ -637,6 +624,10 @@ def review():
     return "\n".join(out)
 
 
+# Old rows that are choices of another row now
+MERGED = {"Down-sampling": "Anti-Aliasing", "Upscale textures up to": "Texture Upscaling"}
+
+
 def check():
     problems = []
     ids = [r["id"] for _, _, r in rows()]
@@ -647,7 +638,7 @@ def check():
         was = {r["was"] for _, _, r in rows()} | {r["label"] for _, _, r in rows()}
         for line in OLD.read_text(encoding="utf-8").splitlines():
             line = line.strip()
-            if line and not line.startswith("#") and line not in was:
+            if line and not line.startswith("#") and line not in was and MERGED.get(line) not in was:
                 problems.append("no place for the old setting: " + line)
     if INC.exists() and INC.read_text(encoding="utf-8") != bake():
         problems.append(f"{INC.relative_to(ROOT)} is not what bake writes: run settings-table.py bake")

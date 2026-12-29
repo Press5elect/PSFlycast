@@ -868,7 +868,7 @@ the new defaults for what it still had at the old ones.)
 
 - **Internal resolution.** 2.25x is a 1080p screen's own size, 3x a 1440p one's and
   4.5x a 4K one's. Every size above your screen's makes the picture cleaner still, up
-  to the largest, 10x (see Supersampling below): most of the way is made by twice the
+  to the largest, 10x (see Anti-aliasing below): most of the way is made by twice the
   screen's lines, and each further step gives less. If a game slows down or stays
   black, go lower, and use per-triangle Transparency sorting at the highest settings.
 - **Transparency sorting.** Per-triangle orders see-through surfaces one
@@ -883,7 +883,7 @@ the new defaults for what it still had at the old ones.)
   sorting can order at one pixel: 32 is enough for most games, and more is
   slower. For a few games Flycast sets a number of its own, which is shown
   as that number with "Flycast's, for this game".
-- **Upscaling.** With FSR 1 a picture rendered below the screen's resolution
+- **Screen upscaling.** With FSR 1 a picture rendered below the screen's resolution
   is stretched to it by AMD's FidelityFX Super Resolution 1.0, which keeps
   edges clean and sharpens the result, instead of the plain stretch. It is
   the way to a sharp 4K picture when a high internal resolution is too heavy
@@ -947,23 +947,20 @@ the new defaults for what it still had at the old ones.)
   frame once from then on.
 - **Anisotropic filtering** at 16x keeps floors and walls sharp into the
   distance.
-- **Texture upscaling** (Off, Edge-keeping, Real-ESRGAN; off by default)
-  redraws the game's textures four times larger on the GPU (twice, above 512
-  texels), once a texture has kept the same picture for a quarter of a second.
+- **Texture upscaling** (off by default) redraws the game's textures larger.
   **Edge-keeping** makes edges smooth and clean and costs little.
   **Real-ESRGAN** is a trained network that also redraws the detail: the
   sharpest, but it guesses, so small lettering or faces can come out a little
   different. It works through the textures over the frames that follow, in the
   time the GPU has left; until then a texture is shown with Edge-keeping.
   Backgrounds put together from small tiles stay with Edge-keeping, as the
-  tiles would no longer match. Textures that change all the time, texture
-  packs and rendered pictures are left as they are. It uses up to 2 GB of
-  memory.
-- **Pixel art upscaling** redraws textures 2 to 6 times larger with xBRZ, on
-  the CPU. It suits flat, drawn 2D art, not photographs or 3D. **Upscale pixel
-  art up to** chooses how large a texture may be and still be upscaled; larger
-  sizes use much more memory and can make a game hitch when it loads them. It
-  has no effect while Texture upscaling is on.
+  tiles would no longer match. Both draw four times larger on the GPU (twice,
+  above 512 texels), once a texture has kept the same picture for a quarter of
+  a second, and use up to 2 GB of memory. Textures that change all the time,
+  texture packs and rendered pictures are left as they are.
+  **xBRZ** is for flat, drawn 2D art, not photographs or 3D: four times larger,
+  on the CPU, for textures up to 256 x 256. A size chosen in an earlier version
+  is kept.
 - **Custom textures.** If you have a texture pack for a game, put it in
   `data/textures/<the game's ID>/` and turn this on. Game details shows the
   ID. No packs come with PSFlyCast.
@@ -985,7 +982,7 @@ the new defaults for what it still had at the old ones.)
   turn Custom textures on. A dump can be large: a game can have thousands of
   textures.
 
-**The look of an old TV.** **Upscaling** has two more choices after FSR 1,
+**The look of an old TV.** **Screen upscaling** has two more choices after FSR 1,
 which are picture filters and not upscalers:
 
 - **Scanlines** draws the game's own lines (240 or 480 of them) with dark
@@ -1033,42 +1030,36 @@ choose your screen's own. At 4K on a smaller screen the picture is right too, bu
 shrinks it, in its own way; at the screen's own size PSFlyCast does it with the filter you
 chose, and the GPU has less to do. Not yet run on a console at 1440p or 1080p.
 
-**Supersampling** (Settings > Video). Draws the game larger than the screen and brings
-the picture down to it with a filter: the cleanest and crispest picture, for much more
-GPU work. A preset is an Internal resolution and a Down-sampling filter together:
+**Anti-aliasing** (Settings > Video; off by default; a game can have its own) smooths jagged
+edges. From the lightest to the heaviest:
 
-| Preset | On a 1080p screen | On a 1440p screen | On a 4K screen | Filter |
+- **SMAA** goes over the finished picture and smooths every edge it finds, textures' too. Light.
+- **MSAA 2x** and **MSAA 4x** smooth the edges of 3D shapes as they are drawn, and leave textures
+  as sharp as they are. They do not smooth what is inside a texture (fences, leaves); **+ SMAA**
+  does that as well. MSAA cannot work with Per-pixel transparency sorting, so choosing it switches
+  that to Per-triangle, and choosing Per-pixel again turns MSAA off. Full framebuffer emulation
+  draws without it.
+- **SSAA** (supersampling) draws everything larger than the screen and brings it down with a
+  filter: the cleanest and crispest picture, for much more GPU work. It sets Internal resolution
+  for you, and leaving it gives back the size you had:
+
+| SSAA | On a 1080p screen | On a 1440p screen | On a 4K screen | Filter |
 |---|---|---|---|---|
-| Maximum | 10x (4800 lines) | 10x | 10x | Lanczos |
-| Quality | 4.5x (2160 lines) | 6x (2880 lines) | 9x (4320 lines) | Lanczos |
-| Balanced | 4x (1920 lines) | 4.5x (2160 lines) | 7x (3360 lines) | Lanczos |
-| Smooth | 4.5x | 6x | 9x | Gaussian |
 | Performance | 3x (1440 lines) | 4x (1920 lines) | 6x (2880 lines) | Lanczos |
+| Balanced | 4x (1920 lines) | 4.5x (2160 lines) | 7x (3360 lines) | Lanczos |
+| Quality | 4.5x (2160 lines) | 6x (2880 lines) | 9x (4320 lines) | Lanczos |
+| Smooth | 4.5x | 6x | 9x | Gaussian |
+| Ultra | 10x (4800 lines) | 10x | 10x | Lanczos |
 
-The screen is your Output resolution. Quality is twice its lines. On a 1080p or 1440p screen
-there is a lot left above that, for a GPU with room to spare: any larger Internal resolution, or
-Maximum.
+The screen is your Output resolution; Quality draws twice its lines. If you change Output
+resolution, an SSAA choice in the Settings becomes the new screen's; a game's own stays as it is.
+If a game slows down or its transparent parts glitch, choose SSAA Performance, or Per-triangle
+under Transparency sorting: per-pixel sorting needs several times the memory and work at these
+sizes. An Internal resolution of your own above the screen's lines is brought down with a plain
+average, or with the filter an earlier version saved.
 
-**Custom** is your own two values, and gives back those you had before a preset. If you change
-Output resolution, a preset in the Settings becomes the new screen's; a value of your own, or a
-game's own, stays as it is. If a game slows down or its transparent parts glitch,
-choose Performance, or Per-triangle under Transparency sorting: per-pixel sorting needs
-several times the memory and work at these sizes.
-
-**Down-sampling** alone says how a picture larger than the screen is brought down to it:
-**Soft** averages every pixel a screen pixel covers; **Lanczos** keeps edges crisp;
-**Gaussian** is the smoothest.
-
-**MSAA** (Off, 4x; off by default) smooths the edges of 3D shapes as they are drawn, and
-leaves textures as sharp as they are. It works with Per-triangle and Per-strip under
-Transparency sorting, not with Per-pixel, and not with Full framebuffer emulation. It
-does not smooth what is inside a texture (fences, leaves). Not yet run on a console.
-
-**SMAA** smooths the jagged edges the game leaves, textures' too, at the size the picture
-is shown, after the down-sampling, or before it is upscaled when the picture is smaller
-than the screen. At the screen's own size, MSAA and SMAA together come closest to
-a supersampled picture. At twice the screen's lines and up neither is needed. A game can have its own values for all
-of these.
+At the screen's own size, MSAA 4x + SMAA comes closest to SSAA. MSAA 2x has not been run yet:
+the PC it is tested on has only 4x.
 
 **HDR** (Settings > Video, off by default; from OGBox). The picture goes to an
 HDR TV as HDR10 (BT.2020 colours, the PQ curve). **HDR white level** is how
@@ -1088,7 +1079,7 @@ yet.
 is set to the console's (Japanese, English, German, French, Spanish or
 Italian) if you had not changed it. Settings > System > Language changes it.
 
-**More ways to upscale and to tune the picture.** Besides FSR 1, **Upscaling**
+**More ways to upscale and to tune the picture.** Besides FSR 1, **Screen upscaling**
 offers **CAS** (AMD Contrast Adaptive Sharpening), **NIS** (NVIDIA Image Scaling)
 and **Sharp bilinear** (square, clean pixels for 2D games at Native or 2x; above half the
 screen's lines it looks like Off). **Sharpening** (Soft,

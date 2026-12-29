@@ -3067,6 +3067,12 @@ struct GameOption
 	int unmatched = -1;
 	// Values no longer offered that players' settings still have, and the one each is now.
 	std::vector<std::pair<int, int>> retired;
+	// Of a combined choice: makes the parts' values what they come to, before a choice is looked for.
+	void (*comesTo)(std::vector<int>& values) = nullptr;
+	// Of a combined choice whose parts have rows of their own as well: what a part becomes when a
+	// choice that sets it is left for one that does not (Any: it stays). A game keeps its own value of
+	// a part that its choice leaves alone.
+	std::vector<int> left;
 };
 
 std::shared_ptr<GamepadDevice> pad1();
@@ -3166,18 +3172,41 @@ GameOption::Part part(const char *key, T& opt)
 	return { key, std::is_same_v<V, bool>, [&opt] { return (int)opt.get(); }, [&opt](int v) { opt.set((V)v); } };
 }
 
-// Which choice the parts' values make: the first whose values they all have.
-int comboOf(const GameOption& option, const std::vector<int>& values)
+// Which choice the parts' values make: of those whose values they all have, the one that says the most.
+int comboOf(const GameOption& option, std::vector<int> values)
 {
+	if (option.comesTo != nullptr)
+		option.comesTo(values);
+	int best = option.unmatched;
+	int bestSaid = -1;
 	for (size_t c = 0; c < option.combos.size(); c++)
 	{
 		bool same = true;
+		int said = 0;
 		for (size_t i = 0; i < values.size() && same; i++)
-			same = option.combos[c][i] == GameOption::Any || option.combos[c][i] == values[i];
-		if (same)
-			return (int)c;
+			if (option.combos[c][i] != GameOption::Any)
+			{
+				same = option.combos[c][i] == values[i];
+				said++;
+			}
+		if (same && said > bestSaid)
+		{
+			best = (int)c;
+			bestSaid = said;
+		}
 	}
-	return option.unmatched;
+	return best;
+}
+
+// The choice the parts' values in effect make.
+std::function<int()> choiceInEffect(const GameOption& option)
+{
+	return [option] {
+		std::vector<int> values;
+		for (const GameOption::Part& part : option.parts)
+			values.push_back(part.get());
+		return comboOf(option, values);
+	};
 }
 
 // One choice over several options (GameOption::parts).
@@ -3190,12 +3219,7 @@ GameOption combined(const char *label, const char *desc, std::vector<const char 
 	o.parts = std::move(parts);
 	o.combos = std::move(combos);
 	const GameOption copy = o;
-	o.get = [copy] {
-		std::vector<int> values;
-		for (const GameOption::Part& p : copy.parts)
-			values.push_back(p.get());
-		return comboOf(copy, values);
-	};
+	o.get = choiceInEffect(o);
 	o.set = [copy](int choice) {
 		if (choice < 0 || choice >= (int)copy.combos.size())
 			return;
@@ -3272,8 +3296,93 @@ const char *internalResolutionWords()
 	const std::string lines = std::to_string(ps5::screenLines());
 	static const std::string words = "Internal render resolution. Higher is better, but more demanding on the GPU. Native is the Dreamcast's own 640 x 480. "
 			"Your Output resolution has " + lines + " lines: " + timesNative(ps5::screenLines())
-			+ " draws exactly those, and every size above it makes the picture cleaner still (Supersampling).";
+			+ " draws exactly those, and every size above it makes the picture cleaner still (Anti-aliasing's SSAA choices).";
 	return words.c_str();
+}
+
+// Every way of smoothing edges, one at a time or together where that helps: SMAA over the finished
+// picture (ps5_aa.h), MSAA as the 3D shapes are drawn (rend/vulkan/drawer.cpp), and SSAA, the whole
+// picture drawn larger than the screen and brought down with a filter (ps5_supersampling.h).
+GameOption antiAliasing()
+{
+	namespace ss = ps5::supersampling;
+	constexpr int Any = GameOption::Any;
+	constexpr int PerTriangle = (int)RenderType::Vulkan;
+	enum { Msaa, Smaa, Sorting, Size, Filter };
+	static const std::pair<ss::Preset, const char *> presets[] = { { ss::Performance, "SSAA Performance" },
+			{ ss::Balanced, "SSAA Balanced" }, { ss::Quality, "SSAA Quality" }, { ss::Smooth, "SSAA Smooth" },
+			{ ss::Ultra, "SSAA Ultra" } };
+	static std::string labels[std::size(presets)];
+
+	std::vector<const char *> names = { "Off", "SMAA", "MSAA 2x", "MSAA 2x + SMAA", "MSAA 4x", "MSAA 4x + SMAA" };
+	std::vector<std::vector<int>> combos = {
+		{ 1, 0, Any, Any, Any }, { 1, 1, Any, Any, Any },
+		{ 2, 0, PerTriangle, Any, Any }, { 2, 1, PerTriangle, Any, Any },
+		{ 4, 0, PerTriangle, Any, Any }, { 4, 1, PerTriangle, Any, Any },
+	};
+	const int firstSsaa = (int)combos.size();
+	for (size_t i = 0; i < std::size(presets); i++)
+	{
+		const int lines = ss::linesFor(presets[i].first, ps5::screenLines());
+		labels[i] = std::string(presets[i].second) + " (" + timesNative(lines) + ")";
+		names.push_back(labels[i].c_str());
+		combos.push_back({ 1, 0, Any, lines, ss::filterFor(presets[i].first) });
+	}
+	GameOption o = combined("Anti-aliasing",
+			"Smooths jagged edges. SMAA: over the finished picture, light. MSAA: 3D edges as they are drawn, textures stay sharp; switches Transparency sorting to Per-triangle. SSAA: draws everything larger, then shrinks it. The cleanest and the heaviest; sets Internal resolution.",
+			std::move(names),
+			{ part("config.rend.MultiSampling", config::MultiSampling), part("ps5.SMAA", ps5::aa::Smaa),
+					part("config.pvr.rend", config::RendererType), part("config.rend.Resolution", config::RenderResolution),
+					part("ps5.Downsampling", ps5::aa::Downsampling) },
+			std::move(combos), GameOption::Video);
+	// Per-pixel sorting draws without MSAA, whatever its setting says.
+	o.comesTo = [](std::vector<int>& values) {
+		if (values[Sorting] != PerTriangle)
+			values[Msaa] = 1;
+	};
+	o.left = { Any, Any, Any, ps5::screenLines(), 0 };
+	o.get = choiceInEffect(o);
+	// SSAA and MSAA give back the size and the sorting there were before them.
+	o.set = [get = o.get, choose = o.set, parts = o.parts, left = o.left, firstSsaa](int v) {
+		static int size = 0, filter = 0, sorting = -1;
+		const auto isSsaa = [&](int choice) { return choice >= firstSsaa; };
+		const auto isMsaa = [&](int choice) { return choice >= 2 && choice < firstSsaa; };
+		const int now = get();
+		if (v == now)
+			return;
+		if (isSsaa(v) && !isSsaa(now))
+		{
+			size = parts[Size].get();
+			filter = parts[Filter].get();
+		}
+		else if (!isSsaa(v) && isSsaa(now))
+		{
+			parts[Size].set(size != 0 ? size : left[Size]);
+			parts[Filter].set(size != 0 ? filter : left[Filter]);
+		}
+		if (isMsaa(v) && !isMsaa(now))
+			sorting = parts[Sorting].get();
+		else if (!isMsaa(v) && isMsaa(now) && sorting >= 0)
+			parts[Sorting].set(sorting);
+		choose(v);
+	};
+	return o;
+}
+
+// The graphics chip's (rend/vulkan/texture_enhancer.h), or xBRZ on the processor, for drawn 2D art: it
+// also does textures whose picture keeps changing, such as a sprite's.
+GameOption textureUpscaling()
+{
+	constexpr int Any = GameOption::Any;
+	GameOption o = combined("Texture upscaling",
+			"Redraw the game's textures larger. Edge-keeping: smoother, cleaner edges, at little cost. Real-ESRGAN: a trained network that also redraws the detail; uses more of the GPU. xBRZ: for hand-drawn 2D games only; uses the CPU.",
+			{ "Off", "Edge-keeping", "Real-ESRGAN", "xBRZ (2D pixel art)" },
+			{ part("config.rend.TextureUpscaleGpu", config::TextureUpscaleGpu), part("config.rend.TextureUpscale2", config::TextureUpscale),
+					part("config.rend.MaxFilteredTextureSize", config::MaxFilteredTextureSize) },
+			{ { 0, 1, Any }, { 1, Any, Any }, { 2, Any, Any }, { 0, 4, 256 } }, GameOption::Video);
+	o.unmatched = 3;		// xBRZ at another size, from when that had rows of its own: it stays as it was
+	o.get = choiceInEffect(o);
+	return o;
 }
 
 const std::vector<GameOption>& gameOptions()
@@ -3307,6 +3416,14 @@ const std::vector<GameOption>& gameOptions()
 				{ "Native (480p)", "2x (960p)", "2.25x (1080p)", "3x (1440p)", "4x (1920p)", "4.5x (2160p)", "5x (2400p)",
 						"6x (2880p)", "7x (3360p)", "8x (3840p)", "9x (4320p)", "10x (4800p)" },
 				{ std::begin(ps5::supersampling::Sizes), std::end(ps5::supersampling::Sizes) }, config::RenderResolution, G::Video),
+		antiAliasing(),
+		retire(pick("Screen upscaling", "How a picture smaller than the screen is stretched to it. Off is the closest to the game; CAS and FSR 1 (soft) are crisper; FSR 1 (sharp) and NIS sharpen most, and add grain. Sharp bilinear keeps pixels square, for 2D games up to 2x. Scanlines and CRT imitate an old TV.",
+				"ps5.Upscaling", { "Off", "CAS", "FSR 1 (soft)", "FSR 1 (sharp)", "NIS", "Sharp bilinear", "Scanlines", "CRT" },
+				{ ps5::UpscalingOff, ps5::UpscalingCas, ps5::UpscalingFsrSoft, ps5::UpscalingFsrSharp, ps5::UpscalingNis,
+						ps5::UpscalingSharpBilinear, ps5::UpscalingScanlines, ps5::UpscalingCrt },
+				ps5::Upscaling, G::Video), { { ps5::UpscalingFsr, ps5::UpscalingFsrSoft } }),
+		pick("Sharpening", "How strongly NIS, a choice of Screen upscaling, sharpens.", "ps5.Sharpening", { "Soft", "Normal", "Sharp" }, { 0, 1, 2 },
+				ps5::Sharpening, G::Video),
 		onOff("Widescreen", "Draw geometry outside of the normal 4:3 aspect ratio. May produce graphical glitches in the revealed areas.", "config.rend.WideScreen",
 				config::Widescreen, G::Video),
 		[] {
@@ -3364,15 +3481,7 @@ const std::vector<GameOption>& gameOptions()
 				"config.rend.Original16BitColour", config::Original16Bit, G::Video),
 		onOff("Flicker filter", "Apply the console's vertical softening in TV modes. When disabled, lines are sharper but may shimmer.",
 				"config.rend.FlickerFilter", config::FlickerFilter, G::Video),
-		pick("Texture upscaling",
-				"Redraw the game's textures 4x larger on the GPU. Edge-keeping: smoother, cleaner edges, at little cost. Real-ESRGAN: a trained network that also redraws the detail, over the frames that follow; uses more of the GPU. Replaces Pixel art upscaling.",
-				"config.rend.TextureUpscaleGpu", { "Off", "Edge-keeping", "Real-ESRGAN" }, { 0, 1, 2 }, config::TextureUpscaleGpu,
-				G::Video),
-		pick("Pixel art upscaling", "Upscale textures with xBRZ to enhance hand-drawn 2D pixel art. Should only be used with 2D pixelated games. Uses the CPU. Has no effect while Texture upscaling is on.", "config.rend.TextureUpscale2",
-				{ "Off", "2x", "3x", "4x", "5x", "6x" }, { 1, 2, 3, 4, 5, 6 }, config::TextureUpscale, G::Video),
-		pick("Upscale pixel art up to", "Textures larger than this are not upscaled by Pixel art upscaling. Larger sizes use more memory and may cause stutter.",
-				"config.rend.MaxFilteredTextureSize", { "256 x 256", "512 x 512", "1024 x 1024" }, { 256, 512, 1024 },
-				config::MaxFilteredTextureSize, G::Video),
+		textureUpscaling(),
 		onOff("Custom textures", "Load custom/high-res textures from data/textures/<game id>.",
 				"config.rend.CustomTextures", config::CustomTextures, G::Video),
 		pick("Texture dump",
@@ -3420,66 +3529,6 @@ const std::vector<GameOption>& gameOptions()
 				config::IntegerScale, G::Video),
 		onOff("Smooth scaling", "Scales the output with linear interpolation. Will use nearest neighbor interpolation otherwise. Disable with integer scaling.", "config.rend.LinearInterpolation",
 				config::LinearInterpolation, G::Video),
-		retire(pick("Upscaling", "How a picture smaller than the screen is stretched to it. Off is the closest to the game; CAS and FSR 1 (soft) are crisper; FSR 1 (sharp) and NIS sharpen most, and add grain. Sharp bilinear keeps pixels square, for 2D games up to 2x. Scanlines and CRT imitate an old TV.",
-				"ps5.Upscaling", { "Off", "CAS", "FSR 1 (soft)", "FSR 1 (sharp)", "NIS", "Sharp bilinear", "Scanlines", "CRT" },
-				{ ps5::UpscalingOff, ps5::UpscalingCas, ps5::UpscalingFsrSoft, ps5::UpscalingFsrSharp, ps5::UpscalingNis,
-						ps5::UpscalingSharpBilinear, ps5::UpscalingScanlines, ps5::UpscalingCrt },
-				ps5::Upscaling, G::Video), { { ps5::UpscalingFsr, ps5::UpscalingFsrSoft } }),
-		// Rendering larger than the screen (ps5_aa.h). Presets first: a size and the filter that brings
-		// it down; any other pair is the player's own.
-		[] {
-			namespace ss = ps5::supersampling;
-			static const char *const presets[] = { "Maximum", "Quality", "Balanced", "Smooth", "Performance" };
-			static std::string labels[ss::Count];
-			std::vector<const char *> names;
-			std::vector<std::vector<int>> pairs;
-			for (int p = 0; p < ss::Count; p++)
-			{
-				const int lines = ss::linesFor((ss::Preset)p, ps5::screenLines());
-				const int filter = ss::filterFor((ss::Preset)p);
-				labels[p] = std::string(presets[p]) + " (" + timesNative(lines) + (filter == 3 ? ", Gaussian)" : ", Lanczos)");
-				names.push_back(labels[p].c_str());
-				pairs.push_back({ lines, filter });
-			}
-			names.push_back("Custom");
-			pairs.push_back({ GameOption::Any, GameOption::Any });
-			GameOption o = combined("Supersampling",
-					"Draw games larger than the screen and bring the picture down with a filter: the cleanest and crispest picture, for more GPU work. The presets are for your Output resolution: Quality and Smooth draw twice its lines, Balanced one and a half times, Performance a third more, Maximum as many as there are. If a game slows down or glitches, choose a lighter one or Per-triangle sorting. Custom is your own Internal resolution and Down-sampling.",
-					names,
-					{ part("config.rend.Resolution", config::RenderResolution), part("ps5.Downsampling", ps5::aa::Downsampling) },
-					pairs, GameOption::Video);
-			// Custom gives back the pair there was before a preset was chosen.
-			const int custom = (int)o.combos.size() - 1;
-			o.set = [custom, get = o.get, preset = o.set](int v) {
-				static int before[2] = { 0, 0 };
-				if (v != custom)
-				{
-					if (get() == custom)
-					{
-						before[0] = config::RenderResolution;
-						before[1] = ps5::aa::Downsampling;
-					}
-					preset(v);
-				}
-				else if (get() != custom && before[0] != 0)
-				{
-					config::RenderResolution.set(before[0]);
-					ps5::aa::Downsampling.set(before[1]);
-				}
-			};
-			return o;
-		}(),
-		retire(pick("Down-sampling",
-				"How a picture larger than the screen is brought down to it. Soft averages every pixel a screen pixel covers; Lanczos keeps edges crisp; Gaussian is the smoothest.",
-				"ps5.Downsampling", { "Soft", "Lanczos", "Gaussian" }, { 0, 2, 3 }, ps5::aa::Downsampling, G::Video), { { 1, 0 } }),
-		pick("MSAA",
-				"Smooth the edges of 3D shapes as they are drawn (multisampling), without softening textures. Works with Per-triangle and Per-strip sorting, not Per-pixel. Goes well with SMAA at the screen's own size.",
-				"config.rend.MultiSampling", { "Off", "4x" }, { 1, 4 }, config::MultiSampling, G::Video),
-		onOff("SMAA",
-				"Smooth the jagged edges the game leaves, textures' too, at the size the picture is shown; on a picture smaller than the screen, before it is upscaled.",
-				"ps5.SMAA", ps5::aa::Smaa, G::Video),
-		pick("Sharpening", "Strength of NIS sharpening.", "ps5.Sharpening", { "Soft", "Normal", "Sharp" }, { 0, 1, 2 },
-				ps5::Sharpening, G::Video),
 		pick("Film grain", "Add a fine, moving film grain over the picture, strongest in the mid-tones.",
 				"ps5.FilmGrain", { "Off", "Light", "Medium", "Strong" }, { 0, 1, 2, 3 }, ps5::FilmGrain, G::Video),
 		range("Brightness", "Adjust the picture brightness. 100% is the original.", "ps5.Brightness", 50, 150, 5, "%", G::Video,
@@ -3804,7 +3853,15 @@ int gameOptionChoice(const std::string& id, const GameOption& option)
 				values.push_back(part.isBool ? (config::loadBool(id, part.key, false) ? 1 : 0) : config::loadInt(id, part.key, 0));
 			}
 		}
-		return own ? comboOf(option, values) : -1;
+		if (!own || option.left.empty())
+			return own ? comboOf(option, values) : -1;
+		// (A part the choice leaves alone is another row's.)
+		const int choice = comboOf(option, values);
+		for (size_t i = 0; i < option.parts.size(); i++)
+			if ((choice < 0 || option.combos[choice][i] != GameOption::Any)
+					&& std::find(entries.begin(), entries.end(), option.parts[i].key) != entries.end())
+				return choice;
+		return -1;
 	}
 	const char *key = option.key;
 	if (std::find(entries.begin(), entries.end(), key) == entries.end())
@@ -3819,8 +3876,10 @@ int gameOptionChoice(const std::string& id, const GameOption& option)
 // A game's own value for an option, gone: it follows the Settings again.
 void clearGameOption(const std::string& id, const GameOption& option)
 {
-	for (const GameOption::Part& part : option.parts)
-		config::deleteEntry(id, part.key);
+	const int choice = option.left.empty() ? -1 : gameOptionChoice(id, option);
+	for (size_t i = 0; i < option.parts.size(); i++)
+		if (option.left.empty() || (choice >= 0 && option.combos[choice][i] != GameOption::Any))
+			config::deleteEntry(id, option.parts[i].key);
 	if (option.parts.empty())
 	{
 		config::deleteEntry(id, option.key);
@@ -3846,6 +3905,11 @@ void setGameOptionChoice(const std::string& id, const GameOption& option, int ch
 			else
 				config::saveInt(id, option.parts[i].key, value);
 		}
+		// The Settings' value of a part this choice leaves alone may be another choice's.
+		if (!option.left.empty() && gameOptionChoice(id, option) != choice)
+			for (size_t i = 0; i < option.parts.size(); i++)
+				if (option.combos[choice][i] == GameOption::Any && option.left[i] != GameOption::Any)
+					config::saveInt(id, option.parts[i].key, option.left[i]);
 		return;
 	}
 	if (const char *old = oldKeyOf(option.key))
@@ -9019,7 +9083,7 @@ struct AreaDef
 const std::vector<AreaDef>& areaDefs()
 {
 	static const std::vector<AreaDef> defs = {
-		{ ICON_FA_DISPLAY, "Picture", { "Video" }, { "Internal resolution", "Upscaling" } },
+		{ ICON_FA_DISPLAY, "Picture", { "Video" }, { "Internal resolution", "Anti-aliasing" } },
 		{ ICON_FA_VOLUME_HIGH, "Sound", { "Audio" }, { "Volume", "Menu sounds" } },
 		{ ICON_FA_GAMEPAD, "Controls", { "Controls" }, { "Vibration", "PlayStation Move" } },
 		{ ICON_FA_FOLDER_OPEN, "Games and saves", { "Library", "Folders" }, { "Open on", "Library view" } },
@@ -9380,6 +9444,26 @@ void settingsHome(ImDrawList *dl)
 
 // ---- the new interface's Settings (shell/ps5/ui)
 #include "bigpicture_newui.inc"
+
+// A pinned row that has another name now, or is a choice of another row, keeps its place.
+void renamePins()
+{
+	static const std::pair<const char *, const char *> renamed[] = { { "Upscaling", "Screen upscaling" },
+			{ "SMAA", "Anti-aliasing" }, { "Down-sampling", "Anti-aliasing" }, { "Upscale textures up to", "Texture upscaling" } };
+	auto& pins = ps5::options().pins;
+	bool changed = false;
+	for (const auto& [before, now] : renamed)
+	{
+		int *const pin = std::find(std::begin(pins), std::end(pins), pinId("Video", before));
+		if (pin == std::end(pins))
+			continue;
+		const int id = pinId("Video", now);
+		*pin = std::find(std::begin(pins), std::end(pins), id) == std::end(pins) ? id : 0;
+		changed = true;
+	}
+	if (changed)
+		ps5::saveOptions();
+}
 
 void captureSettingDefaults()
 {

@@ -276,7 +276,7 @@ int main(int argc, char **argv)
 		values[s.id] = s.demo;
 	// A few settings changed from their default, for the dots and the Changed card.
 	values["rend.Resolution"] = 5;
-	values["ps5.smaa"] = 1;
+	values["ps5.antialiasing"] = 1;
 	values["rend.WideScreen"] = 0;
 	values["ps5.upscaling"] = 3;
 	values["ps5.circleConfirms"] = 0;
@@ -284,7 +284,7 @@ int main(int argc, char **argv)
 	for (const pui::Setting& s : pui::settings())
 		defaults[s.id] = s.demo;
 	defaults["rend.Resolution"] = 4;
-	defaults["ps5.smaa"] = 0;
+	defaults["ps5.antialiasing"] = 0;
 	host.get = [](const pui::Setting& s) { return values[s.id]; };
 	host.set = [](const pui::Setting& s, int v) { values[s.id] = v; };
 	host.changed = [&](const pui::Setting& s) { return s.kind != pui::Kind::Action && s.kind != pui::Kind::Info && values[s.id] != defaults[s.id]; };

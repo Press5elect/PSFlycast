@@ -1,5 +1,5 @@
 /*
-	PSFlyCast - Settings > Video > Supersampling: the size each preset draws at, from the screen's.
+	PSFlyCast - Settings > Video > Anti-aliasing's SSAA: the size each preset draws at, from the screen's.
 
 	Copyright 2026 Press5elect and the PSFlyCast contributors
 	SPDX-License-Identifier: GPL-3.0-or-later
@@ -19,13 +19,13 @@ namespace ps5::supersampling
 inline constexpr int Sizes[] = { 480, 960, 1080, 1440, 1920, 2160, 2400, 2880, 3360, 3840, 4320, 4800 };
 inline constexpr int Largest = 4800;
 
-enum Preset { Maximum, Quality, Balanced, Smooth, Performance, Count };
+enum Preset { Ultra, Quality, Balanced, Smooth, Performance, Count };
 
 constexpr int linesFor(Preset preset, int screen)
 {
 	// In sixths of the screen's lines.
 	const int sixths = preset == Balanced ? 9 : preset == Performance ? 8 : 12;
-	if (preset != Maximum)
+	if (preset != Ultra)
 		for (int size : Sizes)
 			if (size * 6 >= screen * sixths)
 				return size;
@@ -51,7 +51,7 @@ constexpr std::pair<int, int> forScreen(std::pair<int, int> now, int from, int t
 static_assert(linesFor(Quality, 1080) == 2160 && linesFor(Quality, 1440) == 2880 && linesFor(Quality, 2160) == 4320);
 static_assert(linesFor(Balanced, 1080) == 1920 && linesFor(Balanced, 1440) == 2160 && linesFor(Balanced, 2160) == 3360);
 static_assert(linesFor(Performance, 1080) == 1440 && linesFor(Performance, 1440) == 1920 && linesFor(Performance, 2160) == 2880);
-static_assert(linesFor(Maximum, 1080) == 4800 && linesFor(Smooth, 2160) == 4320);
+static_assert(linesFor(Ultra, 1080) == 4800 && linesFor(Smooth, 2160) == 4320);
 static_assert(forScreen({ 4320, 2 }, 2160, 1080) == std::pair(2160, 2) && forScreen({ 2160, 3 }, 1080, 2160) == std::pair(4320, 3));
 static_assert(forScreen({ 1440, 0 }, 2160, 1080) == std::pair(1440, 0) && forScreen({ 4800, 2 }, 2160, 1080) == std::pair(4800, 2));
 }
