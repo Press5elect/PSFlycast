@@ -278,7 +278,7 @@ int main(int argc, char **argv)
 	values["rend.Resolution"] = 4;
 	values["ps5.smaa"] = 1;
 	values["rend.WideScreen"] = 0;
-	values["ps5.upscaling"] = 1;
+	values["ps5.upscaling"] = 3;
 	values["ps5.circleConfirms"] = 0;
 	std::map<std::string, int> defaults;
 	for (const pui::Setting& s : pui::settings())

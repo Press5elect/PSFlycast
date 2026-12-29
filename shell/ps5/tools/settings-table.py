@@ -53,15 +53,25 @@ row("rend.Resolution", "choice", "E", "Internal Resolution",
     choices=["Native (480p)", "2x (960p)", "3x (1440p)", "4x (1920p)", "4.5x (2160p)", "5x (2400p)", "6x (2880p)", "7x (3360p)",
              "8x (3840p)", "9x (4320p)", "10x (4800p)"], flags="g", demo=4)
 row("ps5.upscaling", "choice", "E", "Upscaling",
-    "Upscale the final picture to the screen. FSR 1, NIS and CAS sharpen it; Sharp Bilinear keeps pixels crisp; the CRT "
-    "filters imitate a television.", was="Upscaling",
-    choices=["Off", "FSR 1 Sharp", "FSR 1 Soft", "NIS", "CAS", "Sharp Bilinear", "Scanlines", "CRT"], flags="g", demo=1)
-row("ps5.sharpening", "range", "M", "Sharpening", "Strength of NIS and CAS sharpening.", was="Sharpening",
+    "How a picture smaller than the screen is stretched to it. Off is the closest to the game; CAS and FSR 1 Soft are "
+    "crisper; FSR 1 Sharp and NIS sharpen most, and add grain. Sharp Bilinear keeps pixels square in 2D games.",
+    was="Upscaling",
+    choices=["Off", "CAS", "FSR 1 Soft", "FSR 1 Sharp", "NIS", "Sharp Bilinear", "Scanlines", "CRT"], flags="g", demo=3)
+row("ps5.sharpening", "range", "M", "Sharpening", "Strength of NIS sharpening.", was="Sharpening",
     flags="g", demo=50, unit="%", lo=0, hi=100, step=10)
+row("ps5.supersampling", "choice", "E", "Supersampling",
+    "Draw games larger than the screen, then bring the picture down with a filter. Cleanest and crispest, for much more GPU "
+    "work. Performance is the lightest.",
+    was="Supersampling", choices=["Quality (9x, Lanczos)", "Smooth (9x, Gaussian)", "Performance (6x, Lanczos)", "Custom"],
+    flags="g", demo=3)
 row("ps5.downsampling", "choice", "M", "Down-Sampling",
-    "How a picture rendered larger than the screen is reduced. Soft averages every pixel, Sharp uses a Lanczos filter.",
-    was="Down-sampling", choices=["Bilinear", "Soft", "Sharp"], demo=0)
-row("ps5.smaa", "toggle", "M", "SMAA", "Smooth jagged edges with SMAA 1x. Costs a little GPU time.", was="SMAA", demo=1)
+    "How a picture rendered larger than the screen is reduced. Soft averages the pixels, Lanczos keeps edges crisp, "
+    "Gaussian is the smoothest.", was="Down-sampling", choices=["Soft", "Lanczos", "Gaussian"], flags="g", demo=0)
+row("rend.MultiSampling", "choice", "M", "MSAA",
+    "Smooth the edges of 3D shapes as they are drawn, without softening textures. Works with Per-Triangle and Per-Strip "
+    "sorting, not Per-Pixel.", was="MSAA", choices=["Off", "4x"], flags="g", demo=0)
+row("ps5.smaa", "toggle", "M", "SMAA",
+    "Smooth jagged edges with SMAA 1x, textures' too.", was="SMAA", flags="g", demo=1)
 row("rend.AnisotropicFiltering", "choice", "M", "Anisotropic Filtering",
     "Higher values make textures viewed at oblique angles look sharper, but are more demanding on the GPU. This option only "
     "has a visible impact on mipmapped textures.", "F", was="Anisotropic filtering", choices=["Off", "2x", "4x", "8x", "16x"],

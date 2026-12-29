@@ -1004,6 +1004,11 @@
   "Z / C"
  ],
  "acknowledged": {
+  "Sharp (SSAA, Lanczos)": "Down-sampling's Sharp is called Lanczos now (the same value)",
+  "Soft (SSAA)": "Down-sampling's Soft is called Soft",
+  "Bilinear": "Down-sampling's Bilinear is Soft now: the same picture up to twice the screen's size, and Soft's is better beyond",
+  "FSR 1": "FSR 1 (soft) now, which is nearly the same picture and closer to the game; a saved FSR 1 is shown and drawn as that",
+  "Strength of NIS and CAS sharpening.": "NIS alone now: CAS's three strengths looked nearly the same, and CAS has one",
   "Native depth interpolation": "renamed \"Scale vertex position\" with Flycast's own (Flycast dev 003a77fb0): the same setting, its old value read",
   "ID  ": "a game's page shows the game's ID as the fact \"ID\" of its overview",
   "Disc Drive": "the top bar's Disc place (the disc drive's games are still there, under it)",

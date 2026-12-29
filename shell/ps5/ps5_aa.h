@@ -14,10 +14,13 @@
 namespace ps5::aa
 {
 // Settings > Video. Down-sampling, for a picture rendered larger than its place on the screen
-// (Internal resolution above the screen's): 0 Bilinear (the quad's one tap, as before), 1 Soft
-// (SSAA: every texel a screen pixel covers, averaged), 2 Sharp (SSAA with Lanczos-2). SMAA: SMAA
-// 1x over the picture at the size it is shown (after the down-sampling), or at its own size
-// before FSR stretches it.
+// (Internal resolution above the screen's): 0 and 1 Soft (SSAA: every texel a screen pixel covers,
+// averaged; 0, the default, leaves it to the quad's one tap where that is the same), 2 Lanczos
+// (Lanczos 2), 3 Gaussian. Lanczos 3, a Kaiser sinc and Mitchell-Netravali were measured on seven
+// games' 3D against ones drawn at 8640 lines and left out: they look nearly like Lanczos (or lie
+// between it and the Gaussian) and are no closer. SMAA: SMAA 1x (High; Ultra was no closer either)
+// over the picture at the size it is shown (after the down-sampling), or at its own size before FSR
+// stretches it.
 extern config::Option<int> Downsampling;
 extern config::Option<bool> Smaa;
 

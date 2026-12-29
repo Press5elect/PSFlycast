@@ -3064,6 +3064,8 @@ struct GameOption
 	// The choice shown when the parts' values are none of the combos (-1: none
 	// of them, shown as the number).
 	int unmatched = -1;
+	// Values no longer offered that players' settings still have, and the one each is now.
+	std::vector<std::pair<int, int>> retired;
 };
 
 std::shared_ptr<GamepadDevice> pad1();
@@ -3100,6 +3102,20 @@ GameOption pick(const char *label, const char *desc, const char *key, std::vecto
 	GameOption o{ label, desc, key, false, std::move(names), std::move(values), category, nextStart };
 	o.get = [&opt] { return (int)opt.get(); };
 	o.set = [&opt](int v) { opt.set((std::decay_t<decltype(opt.get())>)v); };
+	return o;
+}
+
+// A choice some of whose values are no longer offered (GameOption::retired).
+GameOption retire(GameOption o, std::vector<std::pair<int, int>> values)
+{
+	o.retired = std::move(values);
+	o.get = [get = o.get, retired = o.retired] {
+		const int value = get();
+		for (const auto& [old, now] : retired)
+			if (old == value)
+				return now;
+		return value;
+	};
 	return o;
 }
 
@@ -3383,12 +3399,51 @@ const std::vector<GameOption>& gameOptions()
 				config::IntegerScale, G::Video),
 		onOff("Smooth scaling", "Scales the output with linear interpolation. Will use nearest neighbor interpolation otherwise. Disable with integer scaling.", "config.rend.LinearInterpolation",
 				config::LinearInterpolation, G::Video),
-		pick("Upscaling", "Upscale the final picture. FSR 1, NIS and CAS sharpen it; Sharp bilinear keeps pixels crisp. Scanlines and CRT imitate an old TV.",
-				"ps5.Upscaling", { "Off", "FSR 1 (soft)", "FSR 1", "FSR 1 (sharp)", "Sharp bilinear", "NIS", "CAS", "Scanlines", "CRT" },
-				{ ps5::UpscalingOff, ps5::UpscalingFsrSoft, ps5::UpscalingFsr, ps5::UpscalingFsrSharp, ps5::UpscalingSharpBilinear,
-						ps5::UpscalingNis, ps5::UpscalingCas, ps5::UpscalingScanlines, ps5::UpscalingCrt },
-				ps5::Upscaling, G::Video),
-		pick("Sharpening", "Strength of NIS and CAS sharpening.", "ps5.Sharpening", { "Soft", "Normal", "Sharp" }, { 0, 1, 2 },
+		retire(pick("Upscaling", "How a picture smaller than the screen is stretched to it. Off is the closest to the game; CAS and FSR 1 (soft) are crisper; FSR 1 (sharp) and NIS sharpen most, and add grain. Sharp bilinear keeps pixels square, for 2D games up to 2x. Scanlines and CRT imitate an old TV.",
+				"ps5.Upscaling", { "Off", "CAS", "FSR 1 (soft)", "FSR 1 (sharp)", "NIS", "Sharp bilinear", "Scanlines", "CRT" },
+				{ ps5::UpscalingOff, ps5::UpscalingCas, ps5::UpscalingFsrSoft, ps5::UpscalingFsrSharp, ps5::UpscalingNis,
+						ps5::UpscalingSharpBilinear, ps5::UpscalingScanlines, ps5::UpscalingCrt },
+				ps5::Upscaling, G::Video), { { ps5::UpscalingFsr, ps5::UpscalingFsrSoft } }),
+		// Rendering larger than the screen (ps5_aa.h). Presets first: a size and the filter that brings
+		// it down; any other pair is the player's own.
+		[] {
+			GameOption o = combined("Supersampling",
+					"Draw games larger than the screen and bring the picture down with a filter: the cleanest and crispest picture, for much more GPU work. If a game slows down or glitches, choose Performance or Per-triangle sorting. Custom is your own Internal resolution and Down-sampling.",
+					{ "Quality (9x, Lanczos)", "Smooth (9x, Gaussian)", "Performance (6x, Lanczos)", "Custom" },
+					{ part("config.rend.Resolution", config::RenderResolution), part("ps5.Downsampling", ps5::aa::Downsampling) },
+					{ { 4320, 2 }, { 4320, 3 }, { 2880, 2 }, { GameOption::Any, GameOption::Any } },
+					GameOption::Video);
+			// Custom gives back the pair there was before a preset was chosen.
+			const int custom = (int)o.combos.size() - 1;
+			o.set = [custom, get = o.get, preset = o.set](int v) {
+				static int before[2] = { 0, 0 };
+				if (v != custom)
+				{
+					if (get() == custom)
+					{
+						before[0] = config::RenderResolution;
+						before[1] = ps5::aa::Downsampling;
+					}
+					preset(v);
+				}
+				else if (get() != custom && before[0] != 0)
+				{
+					config::RenderResolution.set(before[0]);
+					ps5::aa::Downsampling.set(before[1]);
+				}
+			};
+			return o;
+		}(),
+		retire(pick("Down-sampling",
+				"How a picture larger than the screen is brought down to it. Soft averages every pixel a screen pixel covers; Lanczos keeps edges crisp; Gaussian is the smoothest.",
+				"ps5.Downsampling", { "Soft", "Lanczos", "Gaussian" }, { 0, 2, 3 }, ps5::aa::Downsampling, G::Video), { { 1, 0 } }),
+		pick("MSAA",
+				"Smooth the edges of 3D shapes as they are drawn (multisampling), without softening textures. Works with Per-triangle and Per-strip sorting, not Per-pixel. Goes well with SMAA at 4.5x.",
+				"config.rend.MultiSampling", { "Off", "4x" }, { 1, 4 }, config::MultiSampling, G::Video),
+		onOff("SMAA",
+				"Smooth the jagged edges the game leaves, textures' too, at the size the picture is shown; on a picture smaller than the screen, before it is upscaled.",
+				"ps5.SMAA", ps5::aa::Smaa, G::Video),
+		pick("Sharpening", "Strength of NIS sharpening.", "ps5.Sharpening", { "Soft", "Normal", "Sharp" }, { 0, 1, 2 },
 				ps5::Sharpening, G::Video),
 		pick("Film grain", "Add a fine, moving film grain over the picture, strongest in the mid-tones.",
 				"ps5.FilmGrain", { "Off", "Light", "Medium", "Strong" }, { 0, 1, 2, 3 }, ps5::FilmGrain, G::Video),
@@ -3662,6 +3717,9 @@ int choiceOf(const GameOption& option, int value)
 	for (size_t i = 0; i < option.values.size(); i++)
 		if (option.values[i] == value)
 			return (int)i;
+	for (const auto& [old, now] : option.retired)
+		if (old == value)
+			return choiceOf(option, now);
 	if (option.step > 0)
 	{
 		// A value between two steps of a range: the nearer one.
@@ -7831,17 +7889,6 @@ std::vector<Category> buildCategories()
 				"Show each frame as soon as it is ready, on a VRR display with 120 Hz output. Takes effect the next time PSFlyCast starts. Experimental." };
 		r.get = [] { return ps5::options().vrr ? 1 : 0; };
 		r.set = [](int v) { ps5::options().vrr = v != 0; ps5::saveOptions(); };
-		video.rows.push_back(r);
-	}
-	// SSAA's down-sampling and SMAA (ps5_aa.h, from OGBox). Change at once.
-	video.rows.push_back(choice("Down-sampling",
-			"When the internal resolution is higher than the screen: Bilinear takes four of the picture's pixels for each screen pixel and lets the rest flicker; Soft (SSAA) averages every pixel a screen pixel covers, the smoothest; Sharp (SSAA with Lanczos) keeps edges crisper, with a slight halo. Fine patterns that the screen cannot show are smoothed rather than left to shimmer.",
-			{ "Bilinear", "Soft (SSAA)", "Sharp (SSAA, Lanczos)" }, { 0, 1, 2 }, ps5::aa::Downsampling));
-	{
-		Row r{ Row::Toggle, "SMAA",
-				"Smooth the jagged edges the game leaves (SMAA 1x), at the size the picture is shown, after the down-sampling; on a picture smaller than the screen, before it is upscaled. Costs a little GPU time; not tested on a console yet." };
-		r.get = [] { return ps5::aa::Smaa ? 1 : 0; };
-		r.set = [](int v) { ps5::aa::Smaa.set(v != 0); };
 		video.rows.push_back(r);
 	}
 	// HDR output (ps5_hdr.h, from OGBox). Changes at once.

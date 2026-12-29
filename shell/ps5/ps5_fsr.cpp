@@ -287,12 +287,9 @@ LookConstants currentLook(float outHeight)
 	return lookConstants(ps5::FilmGrain, ps5::Brightness, ps5::Contrast, ps5::Saturation, ps5::Gamma, outHeight, frame++);
 }
 
-// CAS's sharpness, from the setting.
-float casSharpness()
-{
-	static const float sharpness[3] = { 0.2f, 0.5f, 0.8f };
-	return sharpness[std::clamp((int)ps5::Sharpening, 0, 2)];
-}
+// CAS's sharpness: the closest to a picture drawn at the screen's size. 0.5 and 0.8, once a choice,
+// look nearly the same (measured on seven games' 3D: one pixel in a thousand changes by up to 16 of 255).
+constexpr float CasSharpness = 0.2f;
 
 // How many lines the game's video mode makes a picture of: 240 when it is not
 // interlaced at 15 kHz (as getPvrFramebufferSize has it), 480 when it is
@@ -305,15 +302,7 @@ float gameLines()
 // The sharpening, in stops: 0 is the sharpest.
 float sharpnessStops()
 {
-	switch (ps5::Upscaling)
-	{
-	case UpscalingFsrSharp:
-		return 0.f;
-	case UpscalingFsrSoft:
-		return 1.f;
-	default:
-		return 0.25f;
-	}
+	return ps5::Upscaling == UpscalingFsrSharp ? 0.f : 1.f;
 }
 
 struct State
@@ -807,7 +796,7 @@ bool drawLook(vk::CommandBuffer commandBuffer, int kind, int scale, vk::ImageVie
 		// The picture CAS reads is the game's (scaled by CAS itself) or the FSR target (already its size).
 		const float inW = scale != 0 ? (float)extent.width : (float)width;
 		const float inH = scale != 0 ? (float)extent.height : (float)height;
-		casConstants(constants.const0, constants.const1, casSharpness(), inW, inH, (float)width, (float)height);
+		casConstants(constants.const0, constants.const1, CasSharpness, inW, inH, (float)width, (float)height);
 	}
 	commandBuffer.bindPipeline(vk::PipelineBindPoint::eGraphics, pipeline);
 	commandBuffer.setViewport(0, vk::Viewport((float)left, (float)top, (float)width, (float)height, 0.f, 1.f));

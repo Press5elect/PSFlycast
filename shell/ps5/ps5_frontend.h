@@ -43,14 +43,16 @@ void trimHeap(const char *why);
 extern config::Option<bool> SyncToDisplay;
 
 // "Upscaling": how the game's picture is stretched to the screen when it is
-// rendered smaller: the emulator's own filter, or FSR 1 at one of three
+// rendered smaller: the emulator's own filter, or FSR 1 at one of two
 // sharpnesses (ps5_fsr.cpp). A setting, and a game can have its own. The
 // last two are picture filters instead: the picture is not upscaled by FSR
 // but drawn through a filter (ps5_crt.glsl.h), at any size. The values are
 // saved in users' settings: they keep their meaning.
 enum
 {
-	UpscalingOff, UpscalingFsr, UpscalingFsrSharp, UpscalingFsrSoft,
+	UpscalingOff,
+	UpscalingFsr,			// 1: no longer offered (nearly the same as Soft, and is Soft now)
+	UpscalingFsrSharp, UpscalingFsrSoft,
 	UpscalingScanlines,		// 4: the game's 240 or 480 lines, as a tube draws them
 	UpscalingCrt,			// 5: and the tube's mask, glow and darker corners
 	UpscalingSharpBilinear,	// 6: each texel grown by the whole number of times it fits, only the steps blended
@@ -59,7 +61,7 @@ enum
 };
 extern config::Option<int> Upscaling;
 // The picture's look, drawn with whatever the Upscaling is: the sharpening of
-// NIS and CAS (0 soft, 1 normal, 2 sharp), film grain (0 off, 1 light, 2 medium,
+// NIS (0 soft, 1 normal, 2 sharp), film grain (0 off, 1 light, 2 medium,
 // 3 strong) and the colours in per cent (100 is as the game made them).
 // Settings, and a game can have its own (ps5_fsr.cpp).
 extern config::Option<int> Sharpening;

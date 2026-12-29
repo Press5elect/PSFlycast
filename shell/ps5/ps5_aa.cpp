@@ -11,8 +11,10 @@
 	third_party/smaa), compiled here as the title's other shaders are. As OGBox does it: a picture
 	larger than its place on the screen is brought down to that size first, SMAA runs over that, and
 	the result is shown 1:1; a picture no larger is SMAA'd at its own size, and FSR or the quad
-	scales it as before. Every pass renders into an image of its own at the work size, cleared, in
-	render passes whose dependencies order them after the frame before's reads.
+	scales it as before. Lanczos (OGBox's Sharp) and Gaussian are PSFlyCast's own here: two passes,
+	along the lines and then down them, with a half-float picture between, so a wide filter costs a
+	few reads of a texel and none is cut short. Every pass renders into an image of its own at the
+	work size, cleared, in render passes whose dependencies order them after the frame before's reads.
 */
 #include "ps5_aa.h"
 #include "ps5_diag.h"
@@ -27,6 +29,7 @@
 #include "third_party/smaa/SearchTex.h"
 
 #include <array>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <vector>
@@ -54,47 +57,14 @@ void main()
 // OGBox's ssaa.frag (OGBox by Press5elect).
 const char Ssaa[] = R"(
 layout (set = 0, binding = 0) uniform sampler2D u_tex;
-layout (push_constant) uniform PC { vec4 metrics; } pc;   // .x 1: sharp; the viewport's w, h in .zw
+layout (push_constant) uniform PC { vec4 metrics; } pc;   // the viewport's w, h in .zw
 layout (location = 0) in vec2 v_uv;
 layout (location = 0) out vec4 o;
-
-const float PI = 3.14159265;
-
-float lanczos2(float x)
-{
-	x = abs(x);
-	if (x < 1e-4)
-		return 1.0;
-	if (x >= 2.0)
-		return 0.0;
-	float px = PI * x;
-	return 2.0 * sin(px) * sin(px * 0.5) / (px * px);
-}
 
 void main()
 {
 	vec2 tex = vec2(textureSize(u_tex, 0));
 	vec2 ratio = max(tex / max(pc.metrics.zw, vec2(1.0)), vec2(1.0));
-	if (pc.metrics.x > 0.5) {
-		vec2 c = v_uv * tex - 0.5;
-		vec2 reach = min(2.0 * ratio, vec2(6.0));
-		ivec2 lo = ivec2(floor(c - reach)) + 1, hi = ivec2(floor(c + reach));
-		ivec2 size = ivec2(tex) - 1;
-		vec3 sum = vec3(0.0);
-		float wsum = 0.0;
-		for (int y = lo.y; y <= hi.y; y++) {
-			float wy = lanczos2((float(y) - c.y) / ratio.y);
-			if (wy == 0.0)
-				continue;
-			for (int x = lo.x; x <= hi.x; x++) {
-				float w = wy * lanczos2((float(x) - c.x) / ratio.x);
-				sum += w * texelFetch(u_tex, clamp(ivec2(x, y), ivec2(0), size), 0).rgb;
-				wsum += w;
-			}
-		}
-		o = vec4(clamp(sum / max(wsum, 1e-4), 0.0, 1.0), 1.0);
-		return;
-	}
 	ivec2 n = min(ivec2(ceil(ratio * 0.5)), ivec2(4));
 	vec2 step = ratio / vec2(n) / tex;
 	vec2 start = v_uv - 0.5 * ratio / tex + 0.5 * step;
@@ -103,6 +73,49 @@ void main()
 		for (int x = 0; x < n.x; x++)
 			sum += textureLod(u_tex, start + step * vec2(x, y), 0.0).rgb;
 	o = vec4(sum / float(n.x * n.y), 1.0);
+}
+)";
+
+// Lanczos 2 and a Gaussian (PSFlyCast's), one direction at a time (kinds as Downsampling's values).
+const char Filter[] = R"(
+layout (set = 0, binding = 0) uniform sampler2D u_tex;
+layout (push_constant) uniform PC { vec4 p; } pc;	// the filter, 1: down the lines (0: along them), the size made, the size read
+layout (location = 0) in vec2 v_uv;
+layout (location = 0) out vec4 o;
+
+float sinc(float x)
+{
+	x *= 3.14159265;
+	return abs(x) < 1e-4 ? 1.0 : sin(x) / x;
+}
+
+// x in pixels made; 0 from 2 on.
+float weight(int kind, float x)
+{
+	if (abs(x) >= 2.0)
+		return 0.0;
+	return kind == 2 ? sinc(x) * sinc(x / 2.0)	// Lanczos 2
+			: exp(-2.0 * x * x);		// Gaussian, sigma 0.5
+}
+
+void main()
+{
+	int kind = int(pc.p.x);
+	bool down = pc.p.y > 0.5;
+	float ratio = max(pc.p.w / pc.p.z, 1.0);
+	ivec2 at = ivec2(gl_FragCoord.xy);
+	float centre = (float(down ? at.y : at.x) + 0.5) * pc.p.w / pc.p.z - 0.5;
+	float reach = 2.0 * ratio;
+	int last = int(pc.p.w) - 1;
+	vec3 sum = vec3(0.0);
+	float total = 0.0;
+	for (int i = int(ceil(centre - reach)); i <= int(floor(centre + reach)); i++) {
+		float w = weight(kind, (float(i) - centre) / ratio);
+		int j = clamp(i, 0, last);
+		sum += w * texelFetch(u_tex, down ? ivec2(at.x, j) : ivec2(j, at.y), 0).rgb;
+		total += w;
+	}
+	o = vec4(sum / total, 1.0);
 }
 )";
 
@@ -179,12 +192,17 @@ void main()
 }
 )";
 
+// Downsampling's values, for the log. 0 was the quad's one tap: the same picture as Soft's down to
+// half the size, and less than Soft's beyond.
+const char *const downNames[] = { "Soft down-sampling", "Soft down-sampling", "Lanczos down-sampling", "Gaussian down-sampling" };
+
 VulkanContext *context()
 {
 	return VulkanContext::Instance();
 }
 
-constexpr vk::Format Rgba = vk::Format::eR8G8B8A8Unorm, Rg = vk::Format::eR8G8Unorm;
+constexpr vk::Format Rgba = vk::Format::eR8G8B8A8Unorm, Rg = vk::Format::eR8G8Unorm,
+		Wide = vk::Format::eR16G16B16A16Sfloat;
 
 struct Target
 {
@@ -195,7 +213,7 @@ struct Target
 // The descriptor sets that read one source picture.
 struct SourceSets
 {
-	vk::UniqueDescriptorSet ssaa, edge, blend;
+	vk::UniqueDescriptorSet ssaa, edge, blend;		// ssaa: the filters' first pass too
 	vk::ImageView blendFrom;	// what edge and blend read (the source, or the down-sampled image)
 };
 
@@ -204,13 +222,13 @@ struct State
 	vk::UniqueDescriptorSetLayout setLayout;
 	vk::UniqueSampler linear, point;
 	vk::UniquePipelineLayout layout;
-	vk::UniqueRenderPass rgbaPass, rgPass;
-	vk::UniquePipeline ssaa, edge, weight, blend;
+	vk::UniqueRenderPass rgbaPass, rgPass, widePass;
+	vk::UniquePipeline ssaa, filterAcross, filterDown, edge, weight, blend;
 	std::unique_ptr<Texture> area, search;
-	vk::UniqueDescriptorSet weightSet;
+	vk::UniqueDescriptorSet weightSet, acrossSet;
 	// The work images, at the work size.
-	vk::Extent2D downSize{}, smaaSize{};
-	Target down, edges, weights, out;
+	vk::Extent2D downSize{}, acrossSize{}, smaaSize{};
+	Target across, down, edges, weights, out;
 	// Per swapchain image: written again each time that image's frame runs the passes, after
 	// its fence. Never kept by view: a view made later can have the handle of one gone.
 	std::vector<SourceSets> sets;
@@ -328,23 +346,26 @@ void makeState(vk::CommandBuffer cmd)
 	s.layout = device.createPipelineLayoutUnique(vk::PipelineLayoutCreateInfo(vk::PipelineLayoutCreateFlags(), s.setLayout.get(), range));
 	s.rgbaPass = makePass(Rgba);
 	s.rgPass = makePass(Rg);
+	s.widePass = makePass(Wide);
 	const vk::UniqueShaderModule vertex = compile(vk::ShaderStageFlagBits::eVertex, { Vertex });
 	const vk::UniqueShaderModule ssaa = compile(vk::ShaderStageFlagBits::eFragment, { Ssaa });
 	s.ssaa = makePipeline(*vertex, *ssaa, *s.rgbaPass);
-	const char *const vsOnly = "#define SMAA_INCLUDE_PS 0\n";
-	const char *const psOnly = "#define SMAA_INCLUDE_VS 0\n";
-	const vk::UniqueShaderModule edgeVs = compile(vk::ShaderStageFlagBits::eVertex, { SmaaTop, vsOnly, SmaaSource, EdgeVs });
-	const vk::UniqueShaderModule edgeFs = compile(vk::ShaderStageFlagBits::eFragment, { SmaaTop, psOnly, SmaaSource, EdgeFs });
-	const vk::UniqueShaderModule weightVs = compile(vk::ShaderStageFlagBits::eVertex, { SmaaTop, vsOnly, SmaaSource, WeightVs });
-	const vk::UniqueShaderModule weightFs = compile(vk::ShaderStageFlagBits::eFragment, { SmaaTop, psOnly, SmaaSource, WeightFs });
-	const vk::UniqueShaderModule blendVs = compile(vk::ShaderStageFlagBits::eVertex, { SmaaTop, vsOnly, SmaaSource, BlendVs });
-	const vk::UniqueShaderModule blendFs = compile(vk::ShaderStageFlagBits::eFragment, { SmaaTop, psOnly, SmaaSource, BlendFs });
-	s.edge = makePipeline(*edgeVs, *edgeFs, *s.rgPass);
-	s.weight = makePipeline(*weightVs, *weightFs, *s.rgbaPass);
-	s.blend = makePipeline(*blendVs, *blendFs, *s.rgbaPass);
+	const vk::UniqueShaderModule filter = compile(vk::ShaderStageFlagBits::eFragment, { Filter });
+	s.filterAcross = makePipeline(*vertex, *filter, *s.widePass);
+	s.filterDown = makePipeline(*vertex, *filter, *s.rgbaPass);
+	auto smaa = [&](const char *vertexEntry, const char *fragmentEntry, vk::RenderPass pass) {
+		const vk::UniqueShaderModule vs = compile(vk::ShaderStageFlagBits::eVertex,
+				{ SmaaTop, "#define SMAA_INCLUDE_PS 0\n", SmaaSource, vertexEntry });
+		const vk::UniqueShaderModule fs = compile(vk::ShaderStageFlagBits::eFragment,
+				{ SmaaTop, "#define SMAA_INCLUDE_VS 0\n", SmaaSource, fragmentEntry });
+		return makePipeline(*vs, *fs, pass);
+	};
+	s.edge = smaa(EdgeVs, EdgeFs, *s.rgPass);
+	s.weight = smaa(WeightVs, WeightFs, *s.rgbaPass);
+	s.blend = smaa(BlendVs, BlendFs, *s.rgbaPass);
 	s.area = table(cmd, areaTexBytes, AREATEX_WIDTH, AREATEX_HEIGHT, 2);
 	s.search = table(cmd, searchTexBytes, SEARCHTEX_WIDTH, SEARCHTEX_HEIGHT, 1);
-	ps5::diag::mark("aa: ready (SSAA's down-sampling and SMAA 1x)");
+	ps5::diag::mark("aa: ready (down-sampling and SMAA)");
 }
 
 void makeTarget(Target& t, vk::Format format, vk::RenderPass pass, vk::Extent2D size, const char *name)
@@ -358,10 +379,11 @@ void makeTarget(Target& t, vk::Format format, vk::RenderPass pass, vk::Extent2D 
 }
 
 // The work images at their sizes; made again (after the frames in flight) when a size changes.
-void makeTargets(vk::Extent2D downSize, vk::Extent2D smaaSize)
+// acrossSize: the filters' picture between their two passes, as wide as the one made and as high as the one read.
+void makeTargets(vk::Extent2D downSize, vk::Extent2D acrossSize, vk::Extent2D smaaSize)
 {
 	State& s = *state;
-	if (downSize != s.downSize || smaaSize != s.smaaSize)
+	if (downSize != s.downSize || acrossSize != s.acrossSize || smaaSize != s.smaaSize)
 		context()->WaitIdle();
 	if (downSize != s.downSize)
 	{
@@ -371,6 +393,18 @@ void makeTargets(vk::Extent2D downSize, vk::Extent2D smaaSize)
 		s.downSize = downSize;
 		s.sets.clear();
 		ps5::diag::mark("aa: down-sampling to %u x %u", downSize.width, downSize.height);
+	}
+	if (acrossSize != s.acrossSize)
+	{
+		s.across = Target();
+		s.acrossSet.reset();
+		if (acrossSize.width != 0)
+		{
+			makeTarget(s.across, Wide, *s.widePass, acrossSize, "SSAA filtered across");
+			s.acrossSet = allocate();
+			write(*s.acrossSet, 0, *s.point, s.across.image->GetImageView());
+		}
+		s.acrossSize = acrossSize;
 	}
 	if (smaaSize != s.smaaSize)
 	{
@@ -441,22 +475,27 @@ void pass(vk::CommandBuffer cmd, vk::RenderPass renderPass, const Target& target
 
 vk::ImageView apply(vk::CommandBuffer cmd, bool fresh, vk::ImageView view, vk::Extent2D& extent, const vk::Rect2D& region)
 {
-	const int downMode = std::clamp((int)Downsampling, 0, 2);
+	const int downMode = std::clamp((int)Downsampling, 0, (int)std::size(downNames) - 1);
 	const bool smaa = Smaa;
 	if (failed || config::Rotate90 || !view || extent.width == 0 || extent.height == 0 || region.extent.width == 0
-			|| region.extent.height == 0 || (downMode == 0 && !smaa))
+			|| region.extent.height == 0)
 		return view;
-	const bool down = downMode != 0 && (extent.width > region.extent.width || extent.height > region.extent.height);
+	const bool larger = extent.width > region.extent.width || extent.height > region.extent.height;
+	// The default leaves to the quad what its one tap averages as well: a picture up to twice its place.
+	const bool down = larger && (downMode != 0 || smaa || extent.width > 2 * region.extent.width
+			|| extent.height > 2 * region.extent.height);
+	const bool filtered = down && downMode >= 2;
 	if (!down && !smaa)
 		return view;
 	const vk::Extent2D downSize = down ? region.extent : vk::Extent2D();
 	const vk::Extent2D work = down ? region.extent : extent;
 	const vk::Extent2D smaaSize = smaa ? work : vk::Extent2D();
 	const int mode = downMode * 2 + (smaa ? 1 : 0);
+	const vk::Extent2D acrossSize = filtered ? vk::Extent2D(work.width, extent.height) : vk::Extent2D();
 	try {
 		if (!state)
 			makeState(cmd);
-		makeTargets(downSize, smaaSize);
+		makeTargets(downSize, acrossSize, smaaSize);
 		State& s = *state;
 		if (!fresh && s.lastSource == view && s.lastExtent == extent && s.lastMode == mode && s.lastResult)
 		{
@@ -465,9 +504,16 @@ vk::ImageView apply(vk::CommandBuffer cmd, bool fresh, vk::ImageView view, vk::E
 			return s.lastResult;
 		}
 		SourceSets& sets = setsFor(view);
-		if (down)
+		if (filtered)
 		{
-			const float metrics[4] = { downMode == 2 ? 1.f : 0.f, 0.f, (float)work.width, (float)work.height };
+			const float across[4] = { (float)downMode, 0.f, (float)work.width, (float)extent.width };
+			const float downwards[4] = { (float)downMode, 1.f, (float)work.height, (float)extent.height };
+			pass(cmd, *s.widePass, s.across, acrossSize, *s.filterAcross, *sets.ssaa, across);
+			pass(cmd, *s.rgbaPass, s.down, work, *s.filterDown, *s.acrossSet, downwards);
+		}
+		else if (down)
+		{
+			const float metrics[4] = { 0.f, 0.f, (float)work.width, (float)work.height };
 			pass(cmd, *s.rgbaPass, s.down, work, *s.ssaa, *sets.ssaa, metrics);
 		}
 		vk::ImageView result = down ? s.down.image->GetImageView() : view;
@@ -480,8 +526,8 @@ vk::ImageView apply(vk::CommandBuffer cmd, bool fresh, vk::ImageView view, vk::E
 			result = s.out.image->GetImageView();
 		}
 		if (s.lastMode != mode)
-			ps5::diag::mark("aa: %s%s on %u x %u, shown at %u x %u", down ? (downMode == 2 ? "Sharp down-sampling" : "Soft down-sampling") : "",
-					smaa ? (down ? " and SMAA" : "SMAA") : "", extent.width, extent.height, work.width, work.height);
+			ps5::diag::mark("aa: %s%s%s on %u x %u, shown at %u x %u", down ? downNames[downMode] : "", down && smaa ? " and " : "",
+					smaa ? "SMAA" : "", extent.width, extent.height, work.width, work.height);
 		s.lastSource = view;
 		s.lastExtent = extent;
 		s.lastMode = mode;
