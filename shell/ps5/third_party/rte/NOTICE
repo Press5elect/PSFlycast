@@ -1,0 +1,88 @@
+RTE - Runtime Texture Enhancement for apps that use Vulkan
+Copyright (C) 2026 Press5elect
+
+RTE is free software: you can redistribute it and/or modify it under the terms of the GNU General
+Public License as published by the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version (LICENSE). It is distributed in the hope that it will be
+useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+FOR A PARTICULAR PURPOSE.
+
+
+ADDITIONAL TERMS: ATTRIBUTION (GPL-3.0, section 7(b))
+
+These terms apply to the parts of RTE whose copyright Press5elect holds: every file of this
+repository whose header names Press5elect. They are added under section 7(b) of the GNU General
+Public License, version 3, which allows a copyright holder to require that author attributions be
+preserved. There are two:
+
+  "RTE by Press5elect"      for every file of this repository whose header names Press5elect;
+  "OGBox by Press5elect"    as well, for the parts made from OGBox's changes to hakuX
+                            (github.com/Press5elect/OGBox, ps5/patches/hakux: tex/texup.h, the
+                            texture upscaling's filter, sizes and image cache; tex/texbc.h, the
+                            block encoder) and from OGBox's FSR1 shaders' changes
+                            (shaders/glsl/ogbox: fsr1.frag, rcas.frag), which these files name in
+                            their header.
+
+Anyone who conveys these parts, or a work based on them or containing them, in source or object
+form, whole or in part, must keep the author attribution that applies to them
+
+  1. in the copyright notices of every source file that contains them (the Press5elect lines may
+     not be removed), and in this NOTICE file, which goes with every copy of the source; and
+  2. in the Appropriate Legal Notices of the work: where the work has an interactive user
+     interface, on its About page or its equivalent, and in the legal notices that go with its
+     binaries.
+
+This holds however the work based on these parts is made: copied, changed, translated into
+another language, merged into another program, or produced from them in whole or in part by an
+AI system or any other automated tool. A work based on these parts whose author attributions were
+left out is conveyed in breach of the licence.
+
+The terms do not restrict running RTE, or changing it for your own use without passing it on: the
+licence lets everyone do that, and section 7 does not allow those freedoms to be taken away.
+
+
+OTHER AUTHORS' PARTS
+
+AMD FidelityFX Super Resolution 1.0 (EASU and RCAS)
+  Copyright (c) 2021 Advanced Micro Devices, Inc. All rights reserved.
+  MIT licence: licenses/FidelityFX-FSR-LICENSE.txt.
+  In: shaders/easu.comp, shaders/rcas.comp, src/reference_fsr.cpp, and their SPIR-V in
+  src/spirv/rte_spirv.inc. AMD's ffx_fsr1.h FsrEasuF and FsrRcasF (the 32-bit paths), as ported
+  to GLSL by OGBox and changed by RTE for textures (each file's header says how). AMD's copyright
+  notice and permission notice go with every copy of these parts, in source and in binaries.
+
+FSRCNN_Tensorflow's trained FSRCNN models (x2, x3, x4)
+  By Saafke (github.com/Saafke/FSRCNN_Tensorflow), Apache License 2.0:
+  licenses/FSRCNN_Tensorflow-LICENSE.txt.
+  In: src/fsrcnn_weights.inc (the models' weights as floats, extracted unchanged from the
+  repository's .pb files at revision 6a4812c4ef1c4f5947d79beafa32a05a6eb4a94d by
+  tools/make-fsrcnn-weights.py, which checks each file's SHA-256), and so in the library's binary.
+  RTE's shaders and C++ that run the network (shaders/fsrcnn.comp, src/reference_fsrcnn.cpp) are
+  RTE's own, written from the FSRCNN paper (Dong, Loy and Tang, "Accelerating the Super-Resolution
+  Convolutional Neural Network", ECCV 2016). The repository has no NOTICE file; its licence goes
+  with every copy of the weights, in source and in binaries.
+
+Real-ESRGAN's trained compact model realesr-general-x4v3
+  Copyright (c) 2021, Xintao Wang (github.com/xinntao/Real-ESRGAN), BSD 3-Clause License:
+  licenses/Real-ESRGAN-LICENSE.txt.
+  In: src/esr_weights.inc (the release v0.2.5.0 file realesr-general-x4v3.pth, SHA-256
+  8dc7edb9ac80ccdc30c3a5dca6616509367f05fbc184ad95b731f05bece96292, its weights rounded to half
+  precision by tools/make-esr-weights.py), and so in the library's binary. RTE's shaders and C++
+  that run the network (SRVGGNetCompact, as Real-ESRGAN's realesrgan/archs/srvgg_arch.py defines
+  it) are RTE's own. The licence's copyright notice, conditions and disclaimer go with every copy
+  of the weights, in source and in binaries.
+
+xBRZ 1.8
+  Copyright (C) Zenju (zenju AT gmx DOT de), GNU General Public License version 3:
+  tests/xbrz/License.txt (the same licence as RTE's own, LICENSE).
+  In: tests/xbrz/ (xBRZ 1.8 unchanged: xbrz.cpp, xbrz.h, xbrz_config.h, xbrz_tools.h,
+  Changelog.txt, License.txt; built into the GPU tests only, as the reference), and ported to GLSL
+  by RTE in shaders/xbrz.comp and shaders/xbrz_tables.glsl (made from xbrz.cpp by
+  tools/xbrz-tables.cpp), and so in their SPIR-V in src/spirv/rte_spirv.inc and the library's
+  binary. xBRZ's header also grants a linking exception for MAME, FreeFileSync, Snes9x and ePSXe;
+  RTE's port does not extend it. Zenju's copyright notice goes with every copy of these parts.
+
+Third-party code, shaders or model weights added later are listed here with their licences, and
+keep their own notices.
+
+Where each part of RTE came from is recorded in PROVENANCE.md.

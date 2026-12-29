@@ -1,0 +1,78 @@
+#version 450
+/*
+ * RTE - Runtime Texture Enhancement
+ * FidelityFX Super Resolution 1.0, Robust Contrast Adaptive Sharpening (RCAS): AMD's ffx_fsr1.h
+ * FsrRcasF (the 32-bit path, v1.20210629), by way of OGBox's GLSL port (shaders/glsl/ogbox/rcas.frag).
+ * Copyright (c) 2021 Advanced Micro Devices, Inc. All rights reserved. MIT (licenses/FidelityFX-FSR-LICENSE.txt).
+ * RTE's changes: Copyright (C) 2026 Press5elect, GPL-3.0-or-later; keep the attributions
+ * "RTE by Press5elect" and "OGBox by Press5elect" (NOTICE).
+ *
+ * EASU's second pass for a texture. Binding 0 is easu.comp's premultiplied result (rgba16f,
+ * dstW x dstH, built with RTE_PREMUL), read 1:1 at the invocation's own texel, its edges wrapped
+ * or clamped as the texture's are; binding 2 is the original source (srcW x srcH), read only for
+ * the colour of a texel that comes out transparent (its nearest source texel's, as the other
+ * filters keep it); binding 1 the result, rgba8. push constant con: FsrRcasCon's con.x
+ * (exp2(-stops)). RCAS on premultiplied RGBA: the lobe the most limiting of the four components'
+ * (AMD's limiter on R, G and B, with OGBox's guards, and the same on alpha), all four sharpened by
+ * it alike, no denoise. Not AMD's alpha pass-through: sharpening the colour of a cut-out's edge
+ * but not its alpha darkens the edge (a red disc's rim fell to 234 of 255 at alpha 96 in the
+ * reference test); one lobe for all four keeps a uniform colour exact and alpha within its taps.
+ * The resolve divides exactly where AMD takes APrxMedRcpF1: that approximation darkens a flat
+ * area by about a byte in 255, which a frame redrawn each refresh hides but a texture filtered
+ * once keeps (the reference test's solid colours showed it); a texture pays the division once.
+ * Then unpremultiplied. Its reference is rte::easu_rcas (rte/reference.h).
+ */
+#extension GL_GOOGLE_include_directive : require
+layout(local_size_x = 8, local_size_y = 8) in;
+#include "rte_common.glsl"
+layout(set = 0, binding = 0) uniform sampler2D uTmp;
+layout(set = 0, binding = 1, rgba8) uniform writeonly image2D uDst;
+layout(set = 0, binding = 2) uniform sampler2D uSrc;
+
+#define FSR_RCAS_LIMIT (0.25 - (1.0 / 16.0))
+
+vec4 tmp(ivec2 q)
+{
+    ivec2 sz = ivec2(int(p.dstW), int(p.dstH));
+    q.x = (p.wrap & 1u) != 0u ? (q.x + sz.x) % sz.x : clamp(q.x, 0, sz.x - 1);
+    q.y = (p.wrap & 2u) != 0u ? (q.y + sz.y) % sz.y : clamp(q.y, 0, sz.y - 1);
+    return texelFetch(uTmp, q, 0);
+}
+
+// one channel's lobe: max(-hitMin, hitMax), each left out where its divisor is 0 (OGBox)
+float lobeOf(float mn4, float mx4, float e)
+{
+    float lo = mx4 > 0.0 ? -(min(mn4, e) * (1.0 / (4.0 * mx4))) : -1.0;
+    float hi = mn4 < 1.0 ? (1.0 - max(mx4, e)) * (1.0 / (4.0 * mn4 - 4.0)) : -1.0;
+    return max(lo, hi);
+}
+
+void main()
+{
+    ivec2 op = ivec2(gl_GlobalInvocationID.xy);
+    if (op.x >= int(p.dstW) || op.y >= int(p.dstH)) {
+        return;
+    }
+    //    b
+    //  d e f
+    //    h
+    vec4 b = tmp(op + ivec2(0, -1));
+    vec4 d = tmp(op + ivec2(-1, 0));
+    vec4 e = tmp(op);
+    vec4 f = tmp(op + ivec2(1, 0));
+    vec4 h = tmp(op + ivec2(0, 1));
+    vec4 mn4 = min(min(b, d), min(f, h));
+    vec4 mx4 = max(max(b, d), max(f, h));
+    float lobe = max(max(lobeOf(mn4.r, mx4.r, e.r), lobeOf(mn4.g, mx4.g, e.g)),
+                     max(lobeOf(mn4.b, mx4.b, e.b), lobeOf(mn4.a, mx4.a, e.a)));
+    lobe = max(-FSR_RCAS_LIMIT, min(lobe, 0.0)) * p.con;
+    float rcpL = 1.0 / (4.0 * lobe + 1.0);
+    vec4 r = clamp((lobe * b + lobe * d + lobe * h + lobe * f + e) * rcpL, 0.0, 1.0);
+    vec3 c = r.rgb;
+    float a = r.a;
+    vec2 sp = (vec2(op) + 0.5) / float(p.f) - 0.5;
+    vec2 fp = floor(sp);
+    ivec2 nq = ivec2(fp) + ivec2(sp.x - fp.x >= 0.5 ? 1 : 0, sp.y - fp.y >= 0.5 ? 1 : 0);
+    vec3 nc = texelFetch(uSrc, rte_addr(nq), 0).rgb;
+    imageStore(uDst, op, vec4(a > 1.0 / 512.0 ? min(c / a, vec3(1.0)) : nc, a));
+}

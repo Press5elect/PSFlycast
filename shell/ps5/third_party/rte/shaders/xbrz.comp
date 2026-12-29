@@ -1,0 +1,191 @@
+#version 450
+/*
+ * RTE - Runtime Texture Enhancement
+ * Copyright (C) 2026 Press5elect
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * Additional terms (GPL-3.0 section 7(b)): keep the attribution "RTE by Press5elect"; see NOTICE.
+ *
+ * xBRZ for pixel art, fonts and menus: a port of xBRZ 1.8 by Zenju (GPL-3.0; tests/xbrz/, its
+ * licence in tests/xbrz/License.txt), its ARGB variant (colour distance and gradients with alpha),
+ * at 2x to 6x. Two changes from xBRZ itself: past the texture's edge the texels repeat or wrap, as
+ * the sampler would (xBRZ's ARGB scaler reads transparent there), and the arithmetic is 32-bit
+ * float (xBRZ's is double: a near tie on a smooth gradient may go the other way; on pixel art the
+ * tests find no texel that differs). Its reference is xBRZ itself, run by the GPU tests
+ * (tests/gpu/xbrz_ref.cpp).
+ *
+ * One invocation per output texel: the source texel's 5 x 5 neighbourhood, the four corners'
+ * blend types (xBRZ's preProcessCorners on the four 4 x 4 kernels that touch the texel), then the
+ * four rotations' blendPixel in xBRZ's order, each writing this texel only if its routine touches
+ * it (shaders/xbrz_tables.glsl, made from xBRZ's own Scaler2x..Scaler6x by tools/xbrz-tables.cpp).
+ * A pass whose output is not f times its source (2 <= f <= 6) takes the nearest texel.
+ */
+#extension GL_GOOGLE_include_directive : require
+layout(local_size_x = 8, local_size_y = 8) in;
+#include "rte_common.glsl"
+#include "xbrz_tables.glsl"
+layout(set = 0, binding = 0) uniform sampler2D uSrc;
+layout(set = 0, binding = 1, rgba8) uniform writeonly image2D uDst;
+
+/* xBRZ's ScalerCfg defaults */
+const float kEqualColorTolerance = 30.0;
+const float kCenterDirectionBias = 4.0;
+const float kDominantDirectionThreshold = 3.6;
+const float kSteepDirectionThreshold = 2.2;
+
+uvec4 K[25];                    /* the 5 x 5 neighbourhood, K[(y + 2) * 5 + x + 2]: r, g, b, a */
+
+uvec4 texel(ivec2 q)
+{
+    return uvec4(round(clamp(texelFetch(uSrc, rte_addr(q), 0), 0.0, 1.0) * 255.0));
+}
+
+uvec4 at(int x, int y)
+{
+    return K[(y + 2) * 5 + x + 2];
+}
+
+bool same(uvec4 a, uvec4 b)
+{
+    return all(equal(a, b));
+}
+
+/* distYCbCrBuffered: each difference halved toward zero and doubled (xBRZ's table index), then
+ * the BT.2020 YCbCr length; ColorDistanceARGB's alpha on top */
+float dist(uvec4 p1, uvec4 p2)
+{
+    ivec3 dd = ivec3(p1.rgb) - ivec3(p2.rgb);
+    vec3 d = vec3(sign(dd) * ((abs(dd) >> 1) << 1));
+    const float kB = 0.0593, kR = 0.2627, kG = 1.0 - kB - kR;
+    const float sB = 0.5 / (1.0 - kB), sR = 0.5 / (1.0 - kR);
+    float y = kR * d.r + kG * d.g + kB * d.b;
+    float cb = sB * (d.b - y), cr = sR * (d.r - y);
+    float c = sqrt(y * y + cb * cb + cr * cr);
+    float a1 = float(p1.a) / 255.0, a2 = float(p2.a) / 255.0;
+    return a1 < a2 ? a1 * c + 255.0 * (a2 - a1) : a2 * c + 255.0 * (a1 - a2);
+}
+
+/* preProcessCorners for the 4 x 4 kernel whose F is at (x, y): the blend types of F, G, J, K */
+uvec4 corners(int x, int y)
+{
+    uvec4 a = at(x - 1, y - 1), b = at(x, y - 1), c = at(x + 1, y - 1);
+    uvec4 e = at(x - 1, y), f = at(x, y), g = at(x + 1, y), h = at(x + 2, y);
+    uvec4 i = at(x - 1, y + 1), j = at(x, y + 1), k = at(x + 1, y + 1), l = at(x + 2, y + 1);
+    uvec4 n = at(x, y + 2), o = at(x + 1, y + 2);
+    uvec4 r = uvec4(0u);        /* f, g, j, k */
+    if ((same(f, g) && same(j, k)) || (same(f, j) && same(g, k))) {
+        return r;
+    }
+    float jg = dist(i, f) + dist(f, c) + dist(n, k) + dist(k, h) + kCenterDirectionBias * dist(j, g);
+    float fk = dist(e, j) + dist(j, o) + dist(b, g) + dist(g, l) + kCenterDirectionBias * dist(f, k);
+    if (jg < fk) {
+        uint t = kDominantDirectionThreshold * jg < fk ? 2u : 1u;
+        if (!same(f, g) && !same(f, j)) {
+            r.x = t;
+        }
+        if (!same(k, j) && !same(k, g)) {
+            r.w = t;
+        }
+    } else if (fk < jg) {
+        uint t = kDominantDirectionThreshold * fk < jg ? 2u : 1u;
+        if (!same(j, f) && !same(j, k)) {
+            r.z = t;
+        }
+        if (!same(g, f) && !same(g, k)) {
+            r.y = t;
+        }
+    }
+    return r;
+}
+
+/* xBRZ's gradientARGB<M, N>(front, back) */
+uvec4 gradient(uint m, uint n, uvec4 front, uvec4 back)
+{
+    uint wf = front.a * m, wb = back.a * (n - m), ws = wf + wb;
+    if (ws == 0u) {
+        return uvec4(0u);
+    }
+    return uvec4((front.rgb * wf + back.rgb * wb) / ws, ws / n);
+}
+
+/* the 3 x 3 kernel's a..i under each rotation (xBRZ's get_x<ROT_n>) */
+const int kRot[36] = int[36](0, 1, 2, 3, 4, 5, 6, 7, 8,
+                             6, 3, 0, 7, 4, 1, 8, 5, 2,
+                             8, 7, 6, 5, 4, 3, 2, 1, 0,
+                             2, 5, 8, 1, 4, 7, 0, 3, 6);
+
+uvec4 k3(int rot, int idx)
+{
+    int s = kRot[rot * 9 + idx];
+    return at(s % 3 - 1, s / 3 - 1);
+}
+
+bool eq(uvec4 a, uvec4 b)
+{
+    return dist(a, b) < kEqualColorTolerance;
+}
+
+void main()
+{
+    ivec2 op = ivec2(gl_GlobalInvocationID.xy);
+    if (op.x >= int(p.dstW) || op.y >= int(p.dstH)) {
+        return;
+    }
+    int f = int(p.f);
+    if (f < 2 || f > 6 || p.dstW != p.srcW * p.f || p.dstH != p.srcH * p.f) {
+        ivec2 q = ivec2(uvec2(op) * uvec2(p.srcW, p.srcH) / uvec2(p.dstW, p.dstH));
+        imageStore(uDst, op, texelFetch(uSrc, rte_addr(q), 0));
+        return;
+    }
+    ivec2 sp = op / f, cell = op - sp * f;
+    for (int y = -2; y <= 2; y++) {
+        for (int x = -2; x <= 2; x++) {
+            K[(y + 2) * 5 + x + 2] = texel(sp + ivec2(x, y));
+        }
+    }
+    /* the texel's blend byte: top left, top right, bottom right, bottom left, two bits each */
+    uint blend = corners(-1, -1).w | corners(0, -1).z << 2 | corners(0, 0).x << 4 | corners(-1, 0).y << 6;
+    uvec4 col = at(0, 0);
+    if (blend != 0u) {
+        for (int rot = 0; rot < 4; rot++) {
+            uint b = ((blend << (2 * rot)) | (blend >> (8 - 2 * rot))) & 0xffu;
+            if (((b >> 4) & 3u) == 0u) {
+                continue;
+            }
+            uvec4 kb = k3(rot, 1), kc = k3(rot, 2), kd = k3(rot, 3), ke = k3(rot, 4), kf = k3(rot, 5);
+            uvec4 kg = k3(rot, 6), kh = k3(rot, 7), ki = k3(rot, 8);
+            bool line;
+            if (((b >> 4) & 3u) >= 2u) {
+                line = true;
+            } else if (((b >> 2) & 3u) != 0u && !eq(ke, kg)) {
+                line = false;
+            } else if (((b >> 6) & 3u) != 0u && !eq(ke, kc)) {
+                line = false;
+            } else if (!eq(ke, ki) && eq(kg, kh) && eq(kh, ki) && eq(ki, kf) && eq(kf, kc)) {
+                line = false;
+            } else {
+                line = true;
+            }
+            uvec4 px = dist(ke, kf) <= dist(ke, kh) ? kf : kh;
+            int routine = 4;    /* corner */
+            if (line) {
+                float fg = dist(kf, kg), hc = dist(kh, kc);
+                bool shallow = kSteepDirectionThreshold * fg <= hc && !same(ke, kg) && !same(kd, kg);
+                bool steep = kSteepDirectionThreshold * hc <= fg && !same(ke, kc) && !same(kb, kc);
+                routine = shallow ? (steep ? 2 : 0) : (steep ? 1 : 3);
+            }
+            /* this texel in the rotated block (xBRZ's OutputMatrix, undone) */
+            ivec2 rc = rot == 0 ? ivec2(cell.y, cell.x)
+                     : rot == 1 ? ivec2(cell.x, f - 1 - cell.y)
+                     : rot == 2 ? ivec2(f - 1 - cell.y, f - 1 - cell.x)
+                                : ivec2(f - 1 - cell.x, cell.y);
+            uint idx = kXbrzBase[f - 2] + uint(routine * f * f + rc.x * f + rc.y);
+            uint code = (kXbrzOps[idx >> 2] >> (8u * (idx & 3u))) & 0xffu;
+            if (code == 1u) {
+                col = px;
+            } else if (code >= 2u) {
+                col = gradient(kXbrzM[code - 2u], kXbrzN[code - 2u], px, col);
+            }
+        }
+    }
+    imageStore(uDst, op, vec4(col) / 255.0);
+}

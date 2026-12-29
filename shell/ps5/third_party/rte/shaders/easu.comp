@@ -1,0 +1,153 @@
+#version 450
+/*
+ * RTE - Runtime Texture Enhancement
+ * FidelityFX Super Resolution 1.0, Edge Adaptive Spatial Upsampling (EASU): AMD's ffx_fsr1.h
+ * FsrEasuF (the 32-bit path), by way of OGBox's GLSL port (shaders/glsl/ogbox/fsr1.frag).
+ * Copyright (c) 2021 Advanced Micro Devices, Inc. All rights reserved. MIT (licenses/FidelityFX-FSR-LICENSE.txt).
+ * RTE's changes: Copyright (C) 2026 Press5elect, GPL-3.0-or-later; keep the attributions
+ * "RTE by Press5elect" and "OGBox by Press5elect" (NOTICE).
+ *
+ * RTE's changes, for textures rather than a frame: a compute pass, one output texel an invocation;
+ * the source addressed as the texture is (wrapped or clamped, rte_addr); alpha: the twelve taps
+ * are premultiplied RGBA, the direction and the lobes from the premultiplied colour's luma as AMD
+ * takes them from the colour, all four components weighted alike and clamped to the four nearest
+ * taps' range as AMD clamps the colour. Without RTE_PREMUL the result is unpremultiplied (a texel
+ * that comes out transparent keeps its nearest source texel's colour) into rgba8; with it the
+ * premultiplied result goes into rgba16f for RCAS (rcas.comp), rounded to half floats here. Its reference is rte::easu_premul
+ * (rte/reference.h).
+ */
+#extension GL_GOOGLE_include_directive : require
+layout(local_size_x = 8, local_size_y = 8) in;
+#include "rte_common.glsl"
+layout(set = 0, binding = 0) uniform sampler2D uSrc;
+#ifdef RTE_PREMUL
+layout(set = 0, binding = 1, rgba16f) uniform writeonly image2D uDst;
+#else
+layout(set = 0, binding = 1, rgba8) uniform writeonly image2D uDst;
+#endif
+
+vec4 tex(ivec2 q)
+{
+    vec4 c = texelFetch(uSrc, rte_addr(q), 0);
+    return vec4(c.rgb * c.a, c.a);
+}
+
+float luma(vec4 c) { return c.b * 0.5 + (c.r * 0.5 + c.g); }
+
+void easuSet(inout vec2 dir, inout float len, vec2 pp, bool biS, bool biT, bool biU, bool biV,
+             float lA, float lB, float lC, float lD, float lE)
+{
+    float w = 0.0;
+    if (biS) w = (1.0 - pp.x) * (1.0 - pp.y);
+    if (biT) w = pp.x * (1.0 - pp.y);
+    if (biU) w = (1.0 - pp.x) * pp.y;
+    if (biV) w = pp.x * pp.y;
+    float dc = lD - lC, cb = lC - lB;
+    float lenX = max(abs(dc), abs(cb));
+    lenX = 1.0 / max(lenX, 1.0 / 65536.0);
+    float dirX = lD - lB;
+    dir.x += dirX * w;
+    lenX = clamp(abs(dirX) * lenX, 0.0, 1.0);
+    lenX *= lenX;
+    len += lenX * w;
+    float ec = lE - lC, ca = lC - lA;
+    float lenY = max(abs(ec), abs(ca));
+    lenY = 1.0 / max(lenY, 1.0 / 65536.0);
+    float dirY = lE - lA;
+    dir.y += dirY * w;
+    lenY = clamp(abs(dirY) * lenY, 0.0, 1.0);
+    lenY *= lenY;
+    len += lenY * w;
+}
+
+void easuTap(inout vec4 aC, inout float aW, vec2 off, vec2 dir, vec2 len, float lob, float clp, vec4 c)
+{
+    vec2 v = vec2(off.x * dir.x + off.y * dir.y, off.x * -dir.y + off.y * dir.x);
+    v *= len;
+    float d2 = min(v.x * v.x + v.y * v.y, clp);
+    float wB = 2.0 / 5.0 * d2 - 1.0;
+    float wA = lob * d2 - 1.0;
+    wB *= wB;
+    wA *= wA;
+    wB = 25.0 / 16.0 * wB - (25.0 / 16.0 - 1.0);
+    float w = wB * wA;
+    aC += c * w;
+    aW += w;
+}
+
+#ifdef RTE_PREMUL
+/* v (0..1) rounded to the nearest half float, ties to even, in exact float arithmetic (the step a
+ * power of two): the rgba16f store then has nothing left to round, so every driver stores the same
+ * (a driver may round toward zero there; lavapipe does) and rte::easu_rcas can match it */
+float rte_half(float v)
+{
+    int e = int(floatBitsToUint(v) >> 23) - 127;
+    float q = exp2(float(max(e, -14) - 10));
+    return roundEven(v / q) * q;
+}
+#endif
+
+void main()
+{
+    ivec2 op = ivec2(gl_GlobalInvocationID.xy);
+    if (op.x >= int(p.dstW) || op.y >= int(p.dstH)) {
+        return;
+    }
+    vec2 pp = (vec2(op) + 0.5) / float(p.f) - 0.5;
+    vec2 fp = floor(pp);
+    pp -= fp;
+    ivec2 f0 = ivec2(fp);
+    //    b c
+    //  e f g h
+    //  i j k l
+    //    n o
+    vec4 bC = tex(f0 + ivec2(0, -1)), cC = tex(f0 + ivec2(1, -1));
+    vec4 eC = tex(f0 + ivec2(-1, 0)), fC = tex(f0), gC = tex(f0 + ivec2(1, 0)), hC = tex(f0 + ivec2(2, 0));
+    vec4 iC = tex(f0 + ivec2(-1, 1)), jC = tex(f0 + ivec2(0, 1)), kC = tex(f0 + ivec2(1, 1)), lC = tex(f0 + ivec2(2, 1));
+    vec4 nC = tex(f0 + ivec2(0, 2)), oC = tex(f0 + ivec2(1, 2));
+    float bL = luma(bC), cL = luma(cC), eL = luma(eC), fL = luma(fC), gL = luma(gC), hL = luma(hC);
+    float iL = luma(iC), jL = luma(jC), kL = luma(kC), lL = luma(lC), nL = luma(nC), oL = luma(oC);
+    vec2 dir = vec2(0.0);
+    float len = 0.0;
+    easuSet(dir, len, pp, true, false, false, false, bL, eL, fL, gL, jL);
+    easuSet(dir, len, pp, false, true, false, false, cL, fL, gL, hL, kL);
+    easuSet(dir, len, pp, false, false, true, false, fL, iL, jL, kL, nL);
+    easuSet(dir, len, pp, false, false, false, true, gL, jL, kL, lL, oL);
+    vec2 dir2 = dir * dir;
+    float dirR = dir2.x + dir2.y;
+    bool zro = dirR < 1.0 / 32768.0;
+    dirR = inversesqrt(max(dirR, 1.0 / 32768.0));
+    dirR = zro ? 1.0 : dirR;
+    dir.x = zro ? 1.0 : dir.x;
+    dir *= dirR;
+    len = len * 0.5;
+    len *= len;
+    float stretch = (dir.x * dir.x + dir.y * dir.y) / max(max(abs(dir.x), abs(dir.y)), 1.0 / 65536.0);
+    vec2 len2 = vec2(1.0 + (stretch - 1.0) * len, 1.0 - 0.5 * len);
+    float lob = 0.5 + ((1.0 / 4.0 - 0.04) - 0.5) * len;
+    float clp = 1.0 / lob;
+    vec4 min4 = min(min(fC, gC), min(jC, kC));
+    vec4 max4 = max(max(fC, gC), max(jC, kC));
+    vec4 aC = vec4(0.0);
+    float aW = 0.0;
+    easuTap(aC, aW, vec2(0.0, -1.0) - pp, dir, len2, lob, clp, bC);
+    easuTap(aC, aW, vec2(1.0, -1.0) - pp, dir, len2, lob, clp, cC);
+    easuTap(aC, aW, vec2(-1.0, 1.0) - pp, dir, len2, lob, clp, iC);
+    easuTap(aC, aW, vec2(0.0, 1.0) - pp, dir, len2, lob, clp, jC);
+    easuTap(aC, aW, vec2(0.0, 0.0) - pp, dir, len2, lob, clp, fC);
+    easuTap(aC, aW, vec2(-1.0, 0.0) - pp, dir, len2, lob, clp, eC);
+    easuTap(aC, aW, vec2(1.0, 1.0) - pp, dir, len2, lob, clp, kC);
+    easuTap(aC, aW, vec2(2.0, 1.0) - pp, dir, len2, lob, clp, lC);
+    easuTap(aC, aW, vec2(2.0, 0.0) - pp, dir, len2, lob, clp, hC);
+    easuTap(aC, aW, vec2(1.0, 0.0) - pp, dir, len2, lob, clp, gC);
+    easuTap(aC, aW, vec2(1.0, 2.0) - pp, dir, len2, lob, clp, oC);
+    easuTap(aC, aW, vec2(0.0, 2.0) - pp, dir, len2, lob, clp, nC);
+    vec4 r = min(max4, max(min4, aC / aW));
+#ifdef RTE_PREMUL
+    imageStore(uDst, op, vec4(rte_half(r.r), rte_half(r.g), rte_half(r.b), rte_half(r.a)));
+#else
+    ivec2 nq = f0 + ivec2(pp.x >= 0.5 ? 1 : 0, pp.y >= 0.5 ? 1 : 0);
+    vec3 nc = texelFetch(uSrc, rte_addr(nq), 0).rgb;
+    imageStore(uDst, op, vec4(r.a > 1.0 / 512.0 ? min(r.rgb / r.a, vec3(1.0)) : nc, r.a));
+#endif
+}

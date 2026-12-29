@@ -1,0 +1,72 @@
+#version 450
+/*
+ * RTE - Runtime Texture Enhancement
+ * Copyright (C) 2026 Press5elect
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * Additional terms (GPL-3.0 section 7(b)): keep the attribution "RTE by Press5elect"; see NOTICE.
+ * Additional terms (GPL-3.0 section 7(b)): keep the attribution "OGBox by Press5elect" for the
+ * filter taken from OGBox's tex/texup_glsl.h; see NOTICE.
+ *
+ * Real-ESRGAN's last pass: its colour (esr.comp ESR_LAST's 4x image), resampled to p.f (4x as it
+ * is, 2x the 2 x 2 average, 6x Catmull-Rom at (o + 0.5) 2/3 - 0.5, addressed as the texture is),
+ * each within [0, alpha] of OGBox's edge-directed filter at p.f, whose alpha it keeps; then
+ * unpremultiplied as the edge filter does. Its reference is rte::esr_merge (rte/reference.h).
+ *
+ *   binding 0  rgba16f, the network's colour (4 p.srcW x 4 p.srcH, premultiplied)
+ *   binding 1  rgba8, the result (p.dstW x p.dstH)
+ *   binding 2  the original texture (p.srcW x p.srcH, p.wrap)
+ */
+#extension GL_GOOGLE_include_directive : require
+layout(local_size_x = 8, local_size_y = 8) in;
+#include "rte_common.glsl"
+layout(set = 0, binding = 0) uniform sampler2D uNet;
+layout(set = 0, binding = 1, rgba8) uniform writeonly image2D uDst;
+layout(set = 0, binding = 2) uniform sampler2D uOrig;
+
+#define RTE_EDGE_SRC uOrig
+#include "edge_lanczos2.glsl"
+
+vec3 net(int x, int y)
+{
+    const int nw = 4 * int(p.srcW), nh = 4 * int(p.srcH);
+    x = (p.wrap & 1u) != 0u ? ((x % nw) + nw) % nw : clamp(x, 0, nw - 1);
+    y = (p.wrap & 2u) != 0u ? ((y % nh) + nh) % nh : clamp(y, 0, nh - 1);
+    return texelFetch(uNet, ivec2(x, y), 0).rgb;
+}
+
+vec4 catmull(float t)
+{
+    const float t2 = t * t, t3 = t2 * t;
+    return 0.5 * vec4(-t3 + 2.0 * t2 - t, 3.0 * t3 - 5.0 * t2 + 2.0, -3.0 * t3 + 4.0 * t2 + t, t3 - t2);
+}
+
+void main()
+{
+    ivec2 op = ivec2(gl_GlobalInvocationID.xy);
+    if (op.x >= int(p.dstW) || op.y >= int(p.dstH)) {
+        return;
+    }
+    vec3 cn;
+    vec4 r = up_pm(op, cn);
+    vec3 c;
+    if (p.f == 4u) {
+        c = net(op.x, op.y);
+    } else if (p.f == 2u) {
+        c = 0.25 * (net(2 * op.x, 2 * op.y) + net(2 * op.x + 1, 2 * op.y) + net(2 * op.x, 2 * op.y + 1) +
+                    net(2 * op.x + 1, 2 * op.y + 1));
+    } else {
+        const vec2 u = (vec2(op) + 0.5) * (2.0 / 3.0) - 0.5, b = floor(u), t = u - b;
+        const vec4 wx = catmull(t.x), wy = catmull(t.y);
+        const ivec2 bi = ivec2(b);
+        c = vec3(0.0);
+        for (int j = 0; j < 4; j++) {
+            vec3 row = vec3(0.0);
+            for (int i = 0; i < 4; i++) {
+                row += wx[i] * net(bi.x + i - 1, bi.y + j - 1);
+            }
+            c += wy[j] * row;
+        }
+    }
+    r.rgb = min(max(c, vec3(0.0)), vec3(r.a));
+    imageStore(uDst, op, up_store(r, cn));
+}

@@ -1,0 +1,186 @@
+#version 450
+/*
+ * RTE - Runtime Texture Enhancement
+ * Copyright (C) 2026 Press5elect
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * Additional terms (GPL-3.0 section 7(b)): keep the attribution "RTE by Press5elect"; see NOTICE.
+ *
+ * fsrcnn.comp in half precision (shaderFloat16), for the same network, tile and result:
+ *  - two output channels at once: each weight pair is one 32-bit word of two halves (Backend packs
+ *    them after the level tables), so a multiply-add is one packed f16vec2 operation, which RDNA
+ *    runs as one instruction (v_pk_fma_f16);
+ *  - the layers kept in shared memory as channel pairs (f16vec2: half fsrcnn.comp's 23 KB), each
+ *    input value read once for all its outputs (fsrcnn.comp reads it once an output);
+ *  - layer 8 and the level correction in 32 bits, as fsrcnn.comp has them.
+ * Its result is within RTE_GPU_TOL_FSRCNN16 of fsrcnn.comp's (tests/gpu fsrcnn16).
+ *
+ *   binding 0  the input: p.mode 0, an RGBA texture (its premultiplied luma); 1, a luma image (.r)
+ *   binding 1  r32f, the output, p.dstW x p.dstH = p.srcW s x p.srcH s
+ *   binding 3  the buffer as fsrcnn.comp reads it, then the packed halves (Backend: fsrcnn16_pack)
+ * Dispatch: ceil(srcW / 8) x ceil(srcH / 8) workgroups (not the output's size).
+ */
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_shader_explicit_arithmetic_types_float16 : require
+#extension GL_EXT_control_flow_attributes : require
+layout(local_size_x = 8, local_size_y = 8) in;
+#include "rte_common.glsl"
+layout(set = 0, binding = 0) uniform sampler2D uIn;
+layout(set = 0, binding = 1, r32f) uniform writeonly image2D uDst;
+layout(set = 0, binding = 3, std430) readonly buffer RteFsrcnn { uint wu[]; };
+
+const int T = 8, R = 6, NI = T + 2 * R, N1 = T + 8;
+const int SHARED = 8272;                                 /* rte::kFsrcnnShared */
+const int LEVELS = 256;                                  /* rte::kFsrcnnLevels */
+const int M2 = SHARED + 56 * 4 + 1, M3 = SHARED + 56 * 9 + 1, M4 = SHARED + 56 * 16 + 1;
+const int T0 = M2 + M3 + M4;
+/* the packed halves (words): after the tables; a model's 4136 + 56 h, h = ceil(s^2 / 2) */
+const int P0 = T0 + (LEVELS + 1) * (4 + 9 + 16);
+const int PM = 4136, P2 = P0, P3 = P2 + PM + 56 * 2, P4 = P3 + PM + 56 * 5;
+/* within a model */
+const int L1W = 0, L1B = 700, L1A = 728, L2W = 756, L2B = 1092, L2A = 1098, L3 = 1104, L3N = 660;
+const int L7W = 3744, L7B = 4080, L7A = 4108, L8W = 4136;
+
+shared float16_t sIn[NI * NI];
+shared f16vec2 sA[6 * N1 * N1];                          /* layers 2, 4, 6: 6 channel pairs a texel */
+shared f16vec2 sB[6 * (N1 - 2) * (N1 - 2)];              /* layers 3 and 5 */
+
+f16vec2 W(int i)
+{
+    return unpackFloat2x16(wu[i]);
+}
+
+int addr(int q, int n, bool wrap)
+{
+    return wrap ? ((q % n) + n) % n : clamp(q, 0, n - 1);
+}
+
+f16vec2 prelu2(f16vec2 x, f16vec2 a)
+{
+    return max(x, f16vec2(0.0)) + a * min(x, f16vec2(0.0));
+}
+
+/* a 3 x 3 layer, 12 to 12, from src (a texel each side more than dst, its width nw + 2) */
+#define LAYER3(SRC, DST, NW, BASE) \
+    { \
+        const int sw = (NW) + 2; \
+        for (int q = int(gl_LocalInvocationIndex); q < (NW) * (NW); q += 64) { \
+            const int y = q / (NW), x = q % (NW); \
+            f16vec2 acc[6]; \
+            [[unroll]] for (int op = 0; op < 6; op++) { \
+                acc[op] = W((BASE) + 648 + op); \
+            } \
+            [[unroll]] for (int ky = 0; ky < 3; ky++) { \
+                [[unroll]] for (int kx = 0; kx < 3; kx++) { \
+                    const int at = ((y + ky) * sw + x + kx) * 6, k = ky * 3 + kx; \
+                    [[unroll]] for (int cp = 0; cp < 6; cp++) { \
+                        const f16vec2 v = SRC[at + cp]; \
+                        [[unroll]] for (int op = 0; op < 6; op++) { \
+                            acc[op] = fma(W((BASE) + (op * 12 + 2 * cp) * 9 + k), f16vec2(v.x), acc[op]); \
+                            acc[op] = fma(W((BASE) + (op * 12 + 2 * cp + 1) * 9 + k), f16vec2(v.y), acc[op]); \
+                        } \
+                    } \
+                } \
+            } \
+            [[unroll]] for (int op = 0; op < 6; op++) { \
+                DST[(y * (NW) + x) * 6 + op] = prelu2(acc[op], W((BASE) + 654 + op)); \
+            } \
+        } \
+        barrier(); \
+    }
+
+void main()
+{
+    const int s = int(p.f);
+    const int m = s == 2 ? P2 : s == 3 ? P3 : P4;
+    /* fsrcnn.comp's: the bias of layer 8 (32 bits) and the level table */
+    const int b8 = (s == 2 ? 0 : s == 3 ? M2 : M2 + M3) + SHARED + 56 * s * s;
+    const int tab = T0 + (s == 2 ? 0 : s == 3 ? (LEVELS + 1) * 4 : (LEVELS + 1) * (4 + 9));
+    const ivec2 tile = ivec2(gl_WorkGroupID.xy) * T;
+    const int W0 = int(p.srcW), H0 = int(p.srcH);
+
+    for (int q = int(gl_LocalInvocationIndex); q < NI * NI; q += 64) {
+        const ivec2 at = ivec2(addr(tile.x - R + q % NI, W0, (p.wrap & 1u) != 0u),
+                               addr(tile.y - R + q / NI, H0, (p.wrap & 2u) != 0u));
+        const vec4 c = texelFetch(uIn, at, 0);
+        sIn[q] = float16_t(p.mode == 0u ? 0.299 * (c.r * c.a) + 0.587 * (c.g * c.a) + 0.114 * (c.b * c.a) : c.r);
+    }
+    barrier();
+
+    /* layers 1 (5 x 5, 1 to 56) and 2 (1 x 1, 56 to 12), 4 past the tile's edges */
+    for (int q = int(gl_LocalInvocationIndex); q < N1 * N1; q += 64) {
+        const int y = q / N1, x = q % N1;
+        f16vec2 f1[28];
+        [[unroll]] for (int op = 0; op < 28; op++) {
+            f1[op] = W(m + L1B + op);
+        }
+        [[unroll]] for (int k = 0; k < 25; k++) {
+            const f16vec2 v = f16vec2(sIn[(y + k / 5) * NI + x + k % 5]);
+            [[unroll]] for (int op = 0; op < 28; op++) {
+                f1[op] = fma(W(m + L1W + op * 25 + k), v, f1[op]);
+            }
+        }
+        [[unroll]] for (int op = 0; op < 28; op++) {
+            f1[op] = prelu2(f1[op], W(m + L1A + op));
+        }
+        f16vec2 a2[6];
+        [[unroll]] for (int op = 0; op < 6; op++) {
+            a2[op] = W(m + L2B + op);
+        }
+        [[unroll]] for (int c = 0; c < 56; c++) {
+            const f16vec2 v = f16vec2(f1[c >> 1][c & 1]);
+            [[unroll]] for (int op = 0; op < 6; op++) {
+                a2[op] = fma(W(m + L2W + op * 56 + c), v, a2[op]);
+            }
+        }
+        [[unroll]] for (int op = 0; op < 6; op++) {
+            sA[q * 6 + op] = prelu2(a2[op], W(m + L2A + op));
+        }
+    }
+    barrier();
+
+    /* layers 3 to 6 (3 x 3, 12 to 12) */
+    LAYER3(sA, sB, N1 - 2, m + L3)
+    LAYER3(sB, sA, N1 - 4, m + L3 + L3N)
+    LAYER3(sA, sB, N1 - 6, m + L3 + 2 * L3N)
+    LAYER3(sB, sA, T, m + L3 + 3 * L3N)
+
+    /* layers 7 (1 x 1, 12 to 56) and 8 (1 x 1, 56 to s^2, in 32 bits), this invocation's texel */
+    const ivec2 lp = ivec2(gl_LocalInvocationID.xy), ip = tile + lp;
+    if (ip.x >= W0 || ip.y >= H0) {
+        return;
+    }
+    f16vec2 f7[28];
+    [[unroll]] for (int op = 0; op < 28; op++) {
+        f7[op] = W(m + L7B + op);
+    }
+    [[unroll]] for (int cp = 0; cp < 6; cp++) {
+        const f16vec2 v = sA[(lp.y * T + lp.x) * 6 + cp];
+        [[unroll]] for (int op = 0; op < 28; op++) {
+            f7[op] = fma(W(m + L7W + op * 12 + 2 * cp), f16vec2(v.x), f7[op]);
+            f7[op] = fma(W(m + L7W + op * 12 + 2 * cp + 1), f16vec2(v.y), f7[op]);
+        }
+    }
+    vec2 g7[28];
+    [[unroll]] for (int op = 0; op < 28; op++) {
+        g7[op] = vec2(prelu2(f7[op], W(m + L7A + op)));
+    }
+    const float u = clamp(float(sIn[(lp.y + R) * NI + lp.x + R]), 0.0, 1.0) * float(LEVELS);
+    const int k = min(int(u), LEVELS - 1);
+    const float fr = u - float(k);
+    const float bias = uintBitsToFloat(wu[b8]);
+    for (int op = 0; op < (s * s + 1) / 2; op++) {
+        vec2 acc = vec2(0.0);
+        [[unroll]] for (int c = 0; c < 56; c++) {
+            acc += vec2(W(m + L8W + op * 56 + c)) * g7[c >> 1][c & 1];
+        }
+        [[unroll]] for (int j = 0; j < 2; j++) {
+            const int o = 2 * op + j;
+            if (o < s * s) {
+                const float e0 = uintBitsToFloat(wu[tab + k * s * s + o]);
+                const float e1 = uintBitsToFloat(wu[tab + (k + 1) * s * s + o]);
+                const float v = acc[j] + bias - (e0 + (e1 - e0) * fr);
+                imageStore(uDst, ip * s + ivec2(o % s, o / s), vec4(v, 0.0, 0.0, 0.0));
+            }
+        }
+    }
+}

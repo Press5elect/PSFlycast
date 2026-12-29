@@ -1,0 +1,157 @@
+#version 450
+/*
+ * RTE - Runtime Texture Enhancement
+ * Copyright (C) 2026 Press5elect
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * Additional terms (GPL-3.0 section 7(b)): keep the attribution "RTE by Press5elect"; see NOTICE.
+ *
+ * One layer of Real-ESRGAN's compact network (SRVGGNetCompact, realesr-general-x4v3; the weights
+ * xinntao/Real-ESRGAN's, BSD-3-Clause, licenses/Real-ESRGAN-LICENSE.txt). Its reference is
+ * rte::esr_net (rte/reference.h): a 3 x 3 convolution, padded as the texture samples (wrapped on
+ * an axis that wraps, the edge repeated on one that clamps), then PReLU. Three builds:
+ *
+ *   ESR_FIRST  the texture's premultiplied RGB -> 64 channels      (layer 0)
+ *   (none)     64 -> 64 channels                                    (layers 1..32: p.mode's low bits)
+ *   ESR_LAST   64 -> 48, the pixel shuffle (x4) and the input added: an rgba16f image 4 w x 4 h
+ *
+ * The weights are half pairs (binding 3, rte::esr_words: a layer's [tap][in][out pair], then its
+ * bias and slope pairs); the activations half pairs too (binding 4: two planes of w h 32 words,
+ * a texel's 64 channels together), the arithmetic 32 bits. p.mode: the layer (bits 0..15), the
+ * plane read (bit 16) and written (bit 17). One invocation a texel, all its outputs; a workgroup
+ * an 8 x 8 tile and its 10 x 10 inputs in shared memory. Every weight is read by all 64
+ * invocations at once (one scalar load on AMD).
+ *
+ *   binding 0  the texture (p.srcW x p.srcH, p.wrap): ESR_FIRST's input, ESR_LAST's residual (not
+ *              in the body's build)
+ *   binding 1  rgba16f, ESR_LAST's output (4 p.srcW x 4 p.srcH)
+ *   binding 3  the weights (read)
+ *   binding 4  the activations
+ * Dispatch: ceil(srcW / 8) x ceil(srcH / 8) (p.dstW, p.dstH = p.srcW, p.srcH).
+ */
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_control_flow_attributes : require
+layout(local_size_x = 8, local_size_y = 8) in;
+#include "rte_common.glsl"
+#if defined(ESR_FIRST) || defined(ESR_LAST)
+layout(set = 0, binding = 0) uniform sampler2D uSrc;    /* (not the body's: netStep has no texture) */
+#endif
+#ifdef ESR_LAST
+layout(set = 0, binding = 1, rgba16f) uniform writeonly image2D uDst;
+#endif
+layout(set = 0, binding = 3, std430) readonly buffer RteEsrW { uint wu[]; };
+layout(set = 0, binding = 4, std430) buffer RteEsrA { uint act[]; };
+
+const int L0 = 9 * 3 * 32 + 64;                         /* rte::kEsrL0Words */
+const int LB = 9 * 64 * 32 + 64;                        /* rte::kEsrLayerWords */
+const int LAST = L0 + 32 * LB;                          /* rte::kEsrLastAt */
+const int T = 10;                                       /* the tile and its border */
+
+#ifdef ESR_FIRST
+const int CI = 3, CO = 64, OP = 32;
+shared float sIn[T * T * 3];
+#elif defined(ESR_LAST)
+const int CI = 64, CO = 48, OP = 24;
+shared uint sIn[T * T * 32];
+#else
+const int CI = 64, CO = 64, OP = 32;
+shared uint sIn[T * T * 32];
+#endif
+
+vec2 W(int i)
+{
+    return unpackHalf2x16(wu[i]);
+}
+
+#if defined(ESR_FIRST) || defined(ESR_LAST)
+vec3 premul(ivec2 q)
+{
+    vec4 t = texelFetch(uSrc, q, 0);
+    return t.rgb * t.a;
+}
+#endif
+
+void main()
+{
+    const uint plane = p.srcW * p.srcH * 32u;
+    const uint inAt = (p.mode >> 16 & 1u) * plane, outAt = (p.mode >> 17 & 1u) * plane;
+    const ivec2 g0 = ivec2(gl_WorkGroupID.xy) * 8 - 1;
+    const int li = int(gl_LocalInvocationIndex);
+#ifdef ESR_FIRST
+    for (int i = li; i < T * T; i += 64) {
+        const vec3 c = premul(rte_addr(g0 + ivec2(i % T, i / T)));
+        sIn[3 * i] = c.r;
+        sIn[3 * i + 1] = c.g;
+        sIn[3 * i + 2] = c.b;
+    }
+    const int base = 0;
+#else
+    for (int i = li; i < T * T * 32; i += 64) {
+        const int t = i >> 5;
+        const ivec2 q = rte_addr(g0 + ivec2(t % T, t / T));
+        sIn[i] = act[inAt + (uint(q.y) * p.srcW + uint(q.x)) * 32u + uint(i & 31)];
+    }
+#ifdef ESR_LAST
+    const int base = LAST;
+#else
+    const int base = L0 + (int(p.mode & 0xFFFFu) - 1) * LB;
+#endif
+#endif
+    barrier();
+
+    const ivec2 o = ivec2(gl_GlobalInvocationID.xy);
+    if (o.x >= int(p.srcW) || o.y >= int(p.srcH)) {
+        return;
+    }
+    const ivec2 l = ivec2(gl_LocalInvocationID.xy);
+    float acc[CO];
+    [[unroll]] for (int j = 0; j < OP; j++) {
+        const vec2 b = W(base + 9 * CI * OP + j);
+        acc[2 * j] = b.x;
+        acc[2 * j + 1] = b.y;
+    }
+    for (int ky = 0; ky < 3; ky++) {
+        for (int kx = 0; kx < 3; kx++) {
+            const int at = (l.y + ky) * T + l.x + kx, tw = base + (ky * 3 + kx) * CI * OP;
+#ifdef ESR_FIRST
+            [[unroll]] for (int c = 0; c < 3; c++) {
+                const float v = sIn[3 * at + c];
+                [[unroll]] for (int j = 0; j < OP; j++) {
+                    const vec2 w = W(tw + c * OP + j);
+                    acc[2 * j] += w.x * v;
+                    acc[2 * j + 1] += w.y * v;
+                }
+            }
+#else
+            for (int c2 = 0; c2 < 32; c2++) {
+                const vec2 v = unpackHalf2x16(sIn[at * 32 + c2]);
+                const int t0 = tw + 2 * c2 * OP, t1 = t0 + OP;
+                [[unroll]] for (int j = 0; j < OP; j++) {
+                    const vec2 wa = W(t0 + j), wb = W(t1 + j);
+                    acc[2 * j] += wa.x * v.x;
+                    acc[2 * j + 1] += wa.y * v.x;
+                    acc[2 * j] += wb.x * v.y;
+                    acc[2 * j + 1] += wb.y * v.y;
+                }
+            }
+#endif
+        }
+    }
+#ifdef ESR_LAST
+    /* the pixel shuffle: channel c 16 + i 4 + j is colour c of texel (4 x + j, 4 y + i) */
+    const vec3 rgb = premul(o);
+    [[unroll]] for (int i = 0; i < 4; i++) {
+        [[unroll]] for (int j = 0; j < 4; j++) {
+            const int k = i * 4 + j;
+            imageStore(uDst, o * 4 + ivec2(j, i),
+                       vec4(acc[k] + rgb.r, acc[16 + k] + rgb.g, acc[32 + k] + rgb.b, 1.0));
+        }
+    }
+#else
+    const uint dst = outAt + (uint(o.y) * p.srcW + uint(o.x)) * 32u;
+    [[unroll]] for (int j = 0; j < 32; j++) {
+        const vec2 a = W(base + 9 * CI * OP + OP + j);
+        const vec2 x = vec2(acc[2 * j], acc[2 * j + 1]);
+        act[dst + uint(j)] = packHalf2x16(mix(x, x * a, lessThan(x, vec2(0.0))));
+    }
+#endif
+}

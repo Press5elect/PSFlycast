@@ -1,0 +1,145 @@
+#version 450
+/*
+ * RTE - Runtime Texture Enhancement
+ * Copyright (C) 2026 Press5elect
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * Additional terms (GPL-3.0 section 7(b)): keep the attribution "RTE by Press5elect"; see NOTICE.
+ *
+ * FSRCNN (Dong, Loy and Tang, 2016) with Saafke/FSRCNN_Tensorflow's trained models (Apache-2.0,
+ * licenses/FSRCNN_Tensorflow-LICENSE.txt), on a texture's luma: an 8 x 8 workgroup takes an 8 x 8
+ * tile of the input and writes its (8 s) x (8 s) texels of the output, s = p.f (2, 3 or 4). Every
+ * layer of the tile is kept in shared memory (23 KB), each a texel less past the tile's edges than
+ * the one before: the input 6 past them, layers 1 and 2 4 past, the four 3 x 3 layers down to the
+ * tile. Its reference is rte::fsrcnn_luma (rte/reference.h), with the level correction.
+ *
+ *   binding 0  the input: p.mode 0, an RGBA texture (its premultiplied luma); 1, a luma image (.r)
+ *   binding 1  r32f, the output, p.dstW x p.dstH = p.srcW s x p.srcH s
+ *   binding 3  the weights (rte::fsrcnn_weights, x2, x3, x4) and then the level tables
+ *              (rte::fsrcnn_level_table, x2, x3, x4), as Backend uploads them
+ * Dispatch: ceil(srcW / 8) x ceil(srcH / 8) workgroups (not the output's size).
+ */
+#extension GL_GOOGLE_include_directive : require
+layout(local_size_x = 8, local_size_y = 8) in;
+#include "rte_common.glsl"
+layout(set = 0, binding = 0) uniform sampler2D uIn;
+layout(set = 0, binding = 1, r32f) uniform writeonly image2D uDst;
+layout(set = 0, binding = 3, std430) readonly buffer RteFsrcnn { float wt[]; };
+
+const int T = 8, R = 6, NI = T + 2 * R, N1 = T + 8;
+const int SHARED = 8272;                                 /* rte::kFsrcnnShared */
+const int LEVELS = 256;                                  /* rte::kFsrcnnLevels */
+/* each model's floats: SHARED + 56 s^2 + 1; the tables: (LEVELS + 1) s^2 each */
+const int M2 = SHARED + 56 * 4 + 1, M3 = SHARED + 56 * 9 + 1, M4 = SHARED + 56 * 16 + 1;
+const int T0 = M2 + M3 + M4;
+
+shared float sIn[NI * NI];
+shared float sA[12 * N1 * N1];                           /* layers 2, 4, 6 (16, 12, 8 squared) */
+shared float sB[12 * (N1 - 2) * (N1 - 2)];               /* layers 3 and 5 (14, 10 squared) */
+
+int addr(int q, int n, bool wrap)
+{
+    return wrap ? ((q % n) + n) % n : clamp(q, 0, n - 1);
+}
+
+float prelu(float x, float a)
+{
+    return x > 0.0 ? x : a * x;
+}
+
+/* a 3 x 3 layer, 12 to 12, from src (a texel each side more than dst, its width nw + 2) */
+#define LAYER3(SRC, DST, NW, WOFF) \
+    { \
+        const int sw = (NW) + 2; \
+        for (int q = int(gl_LocalInvocationIndex); q < (NW) * (NW); q += 64) { \
+            const int y = q / (NW), x = q % (NW); \
+            for (int o = 0; o < 12; o++) { \
+                float acc = wt[(WOFF) + 12 * 12 * 9 + o]; \
+                for (int c = 0; c < 12; c++) { \
+                    for (int ky = 0; ky < 3; ky++) { \
+                        for (int kx = 0; kx < 3; kx++) { \
+                            acc += wt[(WOFF) + (o * 12 + c) * 9 + ky * 3 + kx] * SRC[((y + ky) * sw + x + kx) * 12 + c]; \
+                        } \
+                    } \
+                } \
+                DST[(y * (NW) + x) * 12 + o] = prelu(acc, wt[(WOFF) + 12 * 12 * 9 + 12 + o]); \
+            } \
+        } \
+        barrier(); \
+    }
+
+void main()
+{
+    const int s = int(p.f);
+    const int m = s == 2 ? 0 : s == 3 ? M2 : M2 + M3;
+    const int tab = T0 + (s == 2 ? 0 : s == 3 ? (LEVELS + 1) * 4 : (LEVELS + 1) * (4 + 9));
+    const ivec2 tile = ivec2(gl_WorkGroupID.xy) * T;
+    const int W = int(p.srcW), H = int(p.srcH);
+
+    /* the input, R past the tile's edges as the source's addressing gives it */
+    for (int q = int(gl_LocalInvocationIndex); q < NI * NI; q += 64) {
+        const ivec2 at = ivec2(addr(tile.x - R + q % NI, W, (p.wrap & 1u) != 0u),
+                               addr(tile.y - R + q / NI, H, (p.wrap & 2u) != 0u));
+        const vec4 c = texelFetch(uIn, at, 0);
+        sIn[q] = p.mode == 0u ? 0.299 * (c.r * c.a) + 0.587 * (c.g * c.a) + 0.114 * (c.b * c.a) : c.r;
+    }
+    barrier();
+
+    /* layers 1 (5 x 5, 1 to 56) and 2 (1 x 1, 56 to 12), 4 past the tile's edges */
+    const int w1 = m, b1 = w1 + 56 * 25, a1 = b1 + 56, w2 = a1 + 56, b2 = w2 + 12 * 56, a2 = b2 + 12;
+    for (int q = int(gl_LocalInvocationIndex); q < N1 * N1; q += 64) {
+        const int y = q / N1, x = q % N1;
+        float f1[56];
+        for (int o = 0; o < 56; o++) {
+            float acc = wt[b1 + o];
+            for (int ky = 0; ky < 5; ky++) {
+                for (int kx = 0; kx < 5; kx++) {
+                    acc += wt[w1 + o * 25 + ky * 5 + kx] * sIn[(y + ky) * NI + x + kx];
+                }
+            }
+            f1[o] = prelu(acc, wt[a1 + o]);
+        }
+        for (int o = 0; o < 12; o++) {
+            float acc = wt[b2 + o];
+            for (int c = 0; c < 56; c++) {
+                acc += wt[w2 + o * 56 + c] * f1[c];
+            }
+            sA[q * 12 + o] = prelu(acc, wt[a2 + o]);
+        }
+    }
+    barrier();
+
+    /* layers 3 to 6 (3 x 3, 12 to 12) */
+    const int l3 = a2 + 12, step3 = 12 * 12 * 9 + 24;
+    LAYER3(sA, sB, N1 - 2, l3)
+    LAYER3(sB, sA, N1 - 4, l3 + step3)
+    LAYER3(sA, sB, N1 - 6, l3 + 2 * step3)
+    LAYER3(sB, sA, T, l3 + 3 * step3)
+
+    /* layers 7 (1 x 1, 12 to 56) and 8 (1 x 1, 56 to s^2), this invocation's texel */
+    const ivec2 lp = ivec2(gl_LocalInvocationID.xy), ip = tile + lp;
+    if (ip.x >= W || ip.y >= H) {
+        return;
+    }
+    const int w7 = l3 + 4 * step3, b7 = w7 + 56 * 12, a7 = b7 + 56, w8 = a7 + 56, b8 = w8 + 56 * s * s;
+    float f7[56];
+    for (int o = 0; o < 56; o++) {
+        float acc = wt[b7 + o];
+        for (int c = 0; c < 12; c++) {
+            acc += wt[w7 + o * 12 + c] * sA[(lp.y * T + lp.x) * 12 + c];
+        }
+        f7[o] = prelu(acc, wt[a7 + o]);
+    }
+    /* the level correction: the network's error on a flat field at this texel's level */
+    const float u = clamp(sIn[(lp.y + R) * NI + lp.x + R], 0.0, 1.0) * float(LEVELS);
+    const int k = min(int(u), LEVELS - 1);
+    const float fr = u - float(k);
+    for (int o = 0; o < s * s; o++) {
+        float acc = 0.0;
+        for (int c = 0; c < 56; c++) {
+            acc += wt[w8 + o * 56 + c] * f7[c];
+        }
+        const float e0 = wt[tab + k * s * s + o], e1 = wt[tab + (k + 1) * s * s + o];
+        const float v = acc + wt[b8] - (e0 + (e1 - e0) * fr);
+        imageStore(uDst, ip * s + ivec2(o % s, o / s), vec4(v, 0.0, 0.0, 0.0));
+    }
+}

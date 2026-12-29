@@ -1,0 +1,30 @@
+#version 450
+/*
+ * RTE - Runtime Texture Enhancement
+ * Copyright (C) 2026 Press5elect
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * Additional terms (GPL-3.0 section 7(b)): keep the attribution "RTE by Press5elect"; see NOTICE.
+ * Additional terms (GPL-3.0 section 7(b)): keep the attribution "OGBox by Press5elect" for the
+ * filter taken from OGBox's tex/texup_glsl.h; see NOTICE.
+ *
+ * OGBox's edge-directed Lanczos-2 (tex/texup_glsl.h up(), the arithmetic unchanged) as a compute
+ * pass: one output texel an invocation, the source's level 0 at f times its size, into an rgba8
+ * storage image. Its reference is rte::edge_lanczos2 (rte/reference.h).
+ */
+#extension GL_GOOGLE_include_directive : require
+layout(local_size_x = 8, local_size_y = 8) in;
+#include "rte_common.glsl"
+layout(set = 0, binding = 0) uniform sampler2D uSrc;
+layout(set = 0, binding = 1, rgba8) uniform writeonly image2D uDst;
+
+#define RTE_EDGE_SRC uSrc
+#include "edge_lanczos2.glsl"
+
+void main()
+{
+    ivec2 op = ivec2(gl_GlobalInvocationID.xy);
+    if (op.x >= int(p.dstW) || op.y >= int(p.dstH)) {
+        return;
+    }
+    imageStore(uDst, op, up(op));
+}

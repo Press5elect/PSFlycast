@@ -1,0 +1,149 @@
+#version 450
+/*
+ * RTE - Runtime Texture Enhancement
+ * Copyright (C) 2026 Press5elect
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * Additional terms (GPL-3.0 section 7(b)): keep the attribution "RTE by Press5elect"; see NOTICE.
+ * Additional terms (GPL-3.0 section 7(b)): keep the attribution "OGBox by Press5elect" for the
+ * encoder, OGBox's tex/texbc.h HLE_TEXBC_GLSL, copied below unchanged; see NOTICE.
+ *
+ * Block compression of an upscaled image into the game's own format (BC1, BC2 or BC3: push
+ * constant mode 1..3), one invocation a 4 x 4 block. The image is binding 0, srcW x srcH texels;
+ * a block reaching past its edge repeats the last row or column (only the texels inside are ever
+ * sampled). The blocks go to binding 3 as 32-bit words, row by row (dstW x dstH blocks), 2 words
+ * a BC1 block and 4 a BC2 or BC3 block, in the layout tex/texbc.h describes; the caller copies
+ * the buffer into the BC image. Its reference is rte::bc_encode (rte/reference.h), which gives the
+ * same words bit for bit (integer arithmetic only).
+ */
+#extension GL_GOOGLE_include_directive : require
+layout(local_size_x = 8, local_size_y = 8) in;
+#include "rte_common.glsl"
+layout(set = 0, binding = 0) uniform sampler2D uSrc;
+layout(std430, set = 0, binding = 3) writeonly buffer RteBlocks { uint words[]; } uOut;
+
+/* ---- OGBox tex/texbc.h HLE_TEXBC_GLSL, unchanged ---- */
+uint tbc_pack(ivec3 e) {
+  uvec3 u = (uvec3(e) * uvec3(31u, 63u, 31u) + 127u) / 255u;
+  return u.r << 11 | u.g << 5 | u.b;
+}
+ivec3 tbc_unpack(uint c) {
+  ivec3 q = ivec3(int(c >> 11) & 31, int(c >> 5) & 63, int(c) & 31);
+  return ivec3(q.r << 3 | q.r >> 2, q.g << 2 | q.g >> 4, q.b << 3 | q.b >> 2);
+}
+uvec2 tbc_color(uvec4 px[16], bool punch) {
+  uint n = 0u, usem = 0u;
+  ivec3 mn = ivec3(255), mx = ivec3(0);
+  for (int i = 0; i < 16; i++) {
+    if (!punch || px[i].a >= 128u) {
+      usem |= 1u << i;
+      n++;
+      mn = min(mn, ivec3(px[i].rgb));
+      mx = max(mx, ivec3(px[i].rgb));
+    }
+  }
+  bool three = punch && n < 16u;
+  if (n == 0u) return uvec2(0u, 0xFFFFFFFFu);
+  ivec3 ce = (mn + mx) >> 1;
+  int crg = 0, cbg = 0, crb = 0;
+  for (int i = 0; i < 16; i++) {
+    if ((usem & (1u << i)) != 0u) {
+      ivec3 d = ivec3(px[i].rgb) - ce;
+      crg += d.r * d.g;
+      cbg += d.b * d.g;
+      crb += d.r * d.b;
+    }
+  }
+  ivec3 dd = (mx - mn) >> 4;
+  mn += dd;
+  mx -= dd;
+  ivec3 e0 = mx, e1 = mn;
+  bool flat_g = mx.g == mn.g;
+  if (!flat_g && crg < 0) { e0.r = mn.r; e1.r = mx.r; }
+  if (!flat_g ? cbg < 0 : crb < 0) { e0.b = mn.b; e1.b = mx.b; }
+  uint c0 = tbc_pack(e0), c1 = tbc_pack(e1);
+  if (three ? c0 > c1 : c0 < c1) { uint t = c0; c0 = c1; c1 = t; }
+  ivec3 p[4];
+  p[0] = tbc_unpack(c0);
+  p[1] = tbc_unpack(c1);
+  if (three) { p[2] = (p[0] + p[1]) / 2; p[3] = p[2]; }
+  else { p[2] = (2 * p[0] + p[1]) / 3; p[3] = (p[0] + 2 * p[1]) / 3; }
+  int ncol = c0 == c1 ? 1 : three ? 3 : 4;
+  uint idx = 0u;
+  for (int i = 0; i < 16; i++) {
+    uint best = 0u;
+    if ((usem & (1u << i)) == 0u) {
+      best = 3u;
+    } else {
+      int bd = 0x7FFFFFFF;
+      for (int c = 0; c < ncol; c++) {
+        ivec3 d = ivec3(px[i].rgb) - p[c];
+        int dist = d.r * d.r + d.g * d.g + d.b * d.b;
+        if (dist < bd) { bd = dist; best = uint(c); }
+      }
+    }
+    idx |= best << (2 * i);
+  }
+  return uvec2(c0 | c1 << 16, idx);
+}
+uvec2 tbc_alpha4(uvec4 px[16]) {
+  uvec2 o = uvec2(0u);
+  for (int i = 0; i < 16; i++) {
+    uint v = ((px[i].a * 15u + 127u) / 255u) << (4 * (i & 7));
+    if (i < 8) o.x |= v; else o.y |= v;
+  }
+  return o;
+}
+uvec2 tbc_alpha8(uvec4 px[16]) {
+  int a0 = 0, a1 = 255;
+  for (int i = 0; i < 16; i++) { a0 = max(a0, int(px[i].a)); a1 = min(a1, int(px[i].a)); }
+  int pal[8];
+  pal[0] = a0;
+  pal[1] = a1;
+  for (int k = 2; k < 8; k++) pal[k] = ((8 - k) * a0 + (k - 1) * a1) / 7;
+  int npal = a0 == a1 ? 1 : 8;
+  uint lo = 0u, hi = 0u;
+  for (int i = 0; i < 16; i++) {
+    uint best = 0u;
+    int bd = 256;
+    for (int k = 0; k < npal; k++) {
+      int d = abs(int(px[i].a) - pal[k]);
+      if (d < bd) { bd = d; best = uint(k); }
+    }
+    int bit = 3 * i;
+    if (bit < 32) {
+      lo |= best << bit;
+      if (bit > 29) hi |= best >> (32 - bit);
+    } else {
+      hi |= best << (bit - 32);
+    }
+  }
+  return uvec2(uint(a0) | uint(a1) << 8 | (lo & 0xFFFFu) << 16, lo >> 16 | hi << 16);
+}
+uvec4 hle_texbc(uint kind, uvec4 px[16]) {
+  if (kind == 1u) return uvec4(tbc_color(px, true), 0u, 0u);
+  uvec2 a = kind == 2u ? tbc_alpha4(px) : tbc_alpha8(px);
+  return uvec4(a, tbc_color(px, false));
+}
+/* ---- end of HLE_TEXBC_GLSL ---- */
+
+void main()
+{
+    uvec2 b = gl_GlobalInvocationID.xy;
+    if (b.x >= p.dstW || b.y >= p.dstH) {
+        return;
+    }
+    ivec2 last = ivec2(int(p.srcW) - 1, int(p.srcH) - 1);
+    uvec4 px[16];
+    for (int i = 0; i < 16; i++) {
+        ivec2 q = min(ivec2(b) * 4 + ivec2(i & 3, i >> 2), last);
+        px[i] = uvec4(clamp(texelFetch(uSrc, q, 0), 0.0, 1.0) * 255.0 + 0.5); /* as OGBox's k_texbc_main */
+    }
+    uvec4 w = hle_texbc(p.mode, px);
+    uint n = p.mode == 1u ? 2u : 4u, o = (b.y * p.dstW + b.x) * n;
+    uOut.words[o] = w.x;
+    uOut.words[o + 1u] = w.y;
+    if (n == 4u) {
+        uOut.words[o + 2u] = w.z;
+        uOut.words[o + 3u] = w.w;
+    }
+}
