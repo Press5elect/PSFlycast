@@ -5,7 +5,10 @@ first. Each later version adds its own paragraph at the top. Say plainly what wa
 
 ## v1.4.8
 
-Test build 145 has not run on a console yet. Its texture upscaling was compared on a PC (the software
+Test build 146 has not run on a console yet. Its Anti-aliasing row was checked on a PC, but MSAA 2x
+only compiled: the PC's Vulkan driver has 4x alone.
+
+Test build 145 was run on a console by Press5elect, who reported on its settings; no measurements. Its texture upscaling was compared on a PC (the software
 Vulkan renderer) on 70 textures from seven games, made smaller, upscaled and held against the
 originals: of eight filters Edge-keeping was closest at 4x, and Real-ESRGAN the sharpest with the best
 edges. In a game with photographic backgrounds and one with 3D scenes the pictures were looked at, and
