@@ -33,6 +33,7 @@
 #include <stb_image.h>
 #ifdef FLYCAST_BIGPICTURE
 #include "../../shell/ps5/ui/ui_osd.h"
+#include "../../shell/ps5/ps5_pictures.h"
 #endif
 
 #include <algorithm>
@@ -541,6 +542,7 @@ bool ImguiTexture::button(const char* str_id, const ImVec2& image_size, const st
 	return ImGui::Button(label.c_str(), image_size);
 }
 
+#ifndef USE_PS5
 static u8 *loadImage(const std::string& path, int& width, int& height)
 {
 	FILE *file = nowide::fopen(path.c_str(), "rb");
@@ -553,6 +555,7 @@ static u8 *loadImage(const std::string& path, int& width, int& height)
 	std::fclose(file);
 	return imgData;
 }
+#endif
 
 int ImguiFileTexture::textureLoadCount;
 
@@ -560,35 +563,16 @@ ImTextureID ImguiFileTexture::getId()
 {
 	if (path.empty())
 		return {};
-	ImTextureID id = imguiDriver->getTexture(path);
 #ifdef USE_PS5
-	// PSFlyCast: a picture that could not be read (missing, cut short, not an image) is tried again
-	// after 5 s, not each frame: it was opened and decoded on the drawing thread every frame.
-	static std::unordered_map<std::string, std::chrono::steady_clock::time_point> failedAt;
-	if (id == ImTextureID())
-	{
-		const auto f = failedAt.find(path);
-		if (f != failedAt.end())
-		{
-			if (std::chrono::steady_clock::now() - f->second < std::chrono::seconds(5))
-				return id;
-			failedAt.erase(f);
-		}
-	}
-#endif
+	// PSFlyCast: read and decoded away from the drawing thread (shell/ps5/ps5_pictures.h).
+	return ps5::pictures::get(path, nearestSampling);
+#else
+	ImTextureID id = imguiDriver->getTexture(path);
 	if (id == ImTextureID() && textureLoadCount < 10)
 	{
 		textureLoadCount++;
 		int width, height;
 		u8 *imgData = loadImage(path, width, height);
-#ifdef USE_PS5
-		if (imgData == nullptr)
-		{
-			if (failedAt.size() > 512)
-				failedAt.clear();
-			failedAt[path] = std::chrono::steady_clock::now();
-		}
-#endif
 		if (imgData != nullptr)
 		{
 			try {
@@ -600,6 +584,7 @@ ImTextureID ImguiFileTexture::getId()
 		}
 	}
 	return id;
+#endif
 }
 
 std::future<ImguiStateTexture::LoadedPic> ImguiStateTexture::asyncLoad;

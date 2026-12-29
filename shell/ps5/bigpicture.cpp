@@ -48,6 +48,7 @@
 #include "achievements/achievements.h"
 #include "ps5_frontend.h"
 #include "ps5_folders.h"
+#include "ps5_pictures.h"
 #include "ui/ui.h"
 #include "ui/ui_osd.h"
 #include "ps5_border.h"
@@ -1977,6 +1978,46 @@ std::string cleanTitle(const std::string& name)
 	return out;
 }
 
+// The pictures in the covers folder, by name in lower case. Each game's three possible files were
+// looked for on the drawing thread, for the whole library when its list changed and for every game
+// on screen whenever a download arrived.
+struct
+{
+	std::unordered_map<std::string, std::string> byName;
+	unsigned generation = 0;
+	double listedAt = -100;
+} coverFiles;
+
+std::string lowerCase(std::string s)
+{
+	for (char& c : s)
+		c = (char)tolower((unsigned char)c);
+	return s;
+}
+
+void listCovers()
+{
+	coverFiles.generation = ps5::covers::generation();
+	coverFiles.listedAt = timeNow;
+	coverFiles.byName.clear();
+	const std::string folder = ps5::folders::coversPrefix();
+	if (DIR *dir = opendir(folder.c_str()))
+	{
+		while (const dirent *entry = readdir(dir))
+			coverFiles.byName.emplace(lowerCase(entry->d_name), folder + entry->d_name);
+		closedir(dir);
+	}
+}
+
+// A game's picture there, by its file name without the extension; none: empty.
+std::string coverFile(const std::string& base)
+{
+	for (const char *ext : { ".png", ".jpg", ".jpeg" })
+		if (const auto it = coverFiles.byName.find(lowerCase(base) + ext); it != coverFiles.byName.end())
+			return it->second;
+	return "";
+}
+
 // The games of every source: the scanner's (the games folder, the USB
 // folders) and the network list. True when the list was made again.
 bool refreshGames(bool networkOpen)
@@ -2051,20 +2092,14 @@ bool refreshGames(bool networkOpen)
 	// Every game's cover is asked for now, in the list's order, not only those on screen, as
 	// OGBox does it (OGBox by Press5elect): the covers arrive in the background while the
 	// library is browsed. The downloader asks each game once and skips those it found nothing for.
+	listCovers();
 	if (ps5::options().covers)
 		for (const Game& g : games)
 		{
 			if (!collectionCovers(g))
 				continue;
 			const std::string base = get_file_basename(g.media.fileName);
-			bool have = false;
-			for (const char *ext : { ".png", ".jpg", ".jpeg" })
-				if (file_exists(ps5::folders::coversPrefix() + base + ext))
-				{
-					have = true;
-					break;
-				}
-			if (!have)
+			if (coverFile(base).empty())
 				ps5::covers::request(base, g.title);
 		}
 	return true;
@@ -2092,22 +2127,15 @@ void ensureArt(Game& g)
 // asked for (shell/ps5/ps5_covers.cpp).
 const std::string& userCover(Game& g)
 {
-	const unsigned generation = ps5::covers::generation();
-	if (g.coverGeneration == generation)
+	// (Downloads can arrive many a second: the folder is listed once a second at the most.)
+	if (coverFiles.generation != ps5::covers::generation() && timeNow >= coverFiles.listedAt + 1)
+		listCovers();
+	if (g.coverGeneration == coverFiles.generation)
 		return g.cover;
-	g.coverGeneration = generation;
-	g.cover.clear();
+	g.coverGeneration = coverFiles.generation;
 	const std::string base = get_file_basename(g.media.fileName);
-	for (const char *ext : { ".png", ".jpg", ".jpeg" })
-	{
-		const std::string p = ps5::folders::coversPrefix() + base + ext;
-		if (file_exists(p))
-		{
-			g.cover = p;
-			return g.cover;
-		}
-	}
-	if (collectionCovers(g))
+	g.cover = coverFile(base);
+	if (g.cover.empty() && collectionCovers(g))
 		ps5::covers::request(base, !g.art.name.empty() ? g.art.name : g.title);
 	return g.cover;
 }
@@ -4886,6 +4914,7 @@ void drawShelves(ImDrawList *dl, Game *focused, bool selectDisk)
 			const Layer card = beginLayer(dl);
 			if (near > 0.02f)
 			{
+constexpr int GridAhead = 4;	// rows
 				const float breath = motion() == MotionFull ? 0.78f + 0.22f * std::sin((float)timeNow * 2.4f) : 1.f;
 				glow(dl, cx, cy, cardW + grow, cardH + grow, 14, alpha(col::accent, near * breath), 22);
 			}
@@ -4947,6 +4976,12 @@ void drawGrid(ImDrawList *dl, Game *focused)
 	const ImVec2 cs = textSize(regular(), 24, count.c_str());
 	text(dl, regular(), 24, W - 96 - cs.x, top + 98, col::faint, count.c_str());
 
+	// The covers of the next rows, both ways, are read before they come into view.
+	const int firstRow = (int)lib.flatScroll, lastRow = (int)(lib.flatScroll + visibleRows);
+	for (int row = std::max(0, firstRow - GridAhead); row <= std::min(rows - 1, lastRow + GridAhead); row++)
+		if (row < firstRow || row > lastRow)
+			for (int i = row * GridColumns; i < std::min((row + 1) * GridColumns, (int)lib.flat.size()); i++)
+				ps5::pictures::get(coverPath(games[lib.flat[i]]), false, true);
 	const float gap = 24;
 	const float cardW = (W - 192 - gap * (GridColumns - 1)) / GridColumns;
 	const float cardH = cardW;
@@ -5389,8 +5424,8 @@ struct CoverUi
 // is drawn keeps the old one.
 void forgetPicture(const std::string& file)
 {
-	if (imguiDriver != nullptr)
-		imguiDriver->deleteTexture(file);
+	ps5::pictures::forget(file);
+	coverFiles.listedAt = -100;		// listed again at once
 	ambient = Ambient{};
 }
 

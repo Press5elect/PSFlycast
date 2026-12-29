@@ -8,6 +8,8 @@
 #   ui        the settings table is whole, and pictures of every screen of the new interface
 #   folders   the folders engine (ps5_folders.cpp), under ASan and UBSan
 #   covers    the cover matching (ps5_covers_match.cpp), under ASan and UBSan
+#   pictures  the interface's picture files (ps5_pictures.cpp): ASan and UBSan, TSan, then the time the
+#             drawing thread waits in a scroll through a library, before and now
 #   news      "What's new" from the notes and the README (ps5_news.cpp), under ASan and UBSan
 #   gamehacking  what is read of GameHacking.org's pages (ps5_gamehacking_logic.h), ASan and UBSan
 #   menu-release  the press that closes the menu does not reach the game (ps5_release_gate.h)
@@ -44,6 +46,7 @@ run interface python3 "$here/../tools/interface-inventory.py" check
 run ui bash "$here/ui/run.sh" "$work/ui"
 run folders bash "$here/folders/run-folders-tests.sh" "$work/folders"
 run covers bash "$here/covers/run-covers-tests.sh" "$work/covers"
+run pictures bash "$here/pictures/run.sh" "$work/pictures"
 run news bash "$here/news/run-news-tests.sh" "$work/news"
 run gamehacking bash "$here/gamehacking/run.sh" "$work/gamehacking"
 run update bash "$here/update/run-update-tests.sh" "$work/update"
