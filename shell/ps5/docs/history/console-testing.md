@@ -5,9 +5,11 @@ first. Each later version adds its own paragraph at the top. Say plainly what wa
 
 ## v1.4.8
 
-Test build 142 has not run on a console yet. Its picture was measured on a PC (the software Vulkan
-renderer, seven games' 3D, against the same moment drawn at 8640 lines): closest are 9x and then 6x, then
-4.5x with MSAA 4x and SMAA. MSAA was run through the Vulkan validation layer, also while being
+Test build 143 has not run on a console yet. Its picture was measured on a PC (the software Vulkan
+renderer, seven games' 3D, against the same moment drawn at 8640 lines): on a 4K screen 9x and then 6x are
+closest, then 4.5x with MSAA 4x and SMAA. In four of the games every size from 4.5x to 10x was also brought
+down to 1080, 1440 and 2160 lines: with Lanczos each size is closer than the one below it on all three.
+Output resolution at 1440p and 1080p has only been compiled. MSAA was run through the Vulkan validation layer, also while being
 switched on and off in a game: no message that drawing without it does not give too. What MSAA and the
 presets cost on the console's GPU is not known.
 

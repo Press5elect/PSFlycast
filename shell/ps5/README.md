@@ -93,8 +93,11 @@ Added:
 
 - **MSAA 4x** (Settings > Video, a game's too; off by default): the edges of 3D shapes are smoothed as
   they are drawn, and textures stay as sharp as they are. For Per-triangle and Per-strip sorting.
-- **Supersampling presets**: Quality (9x, Lanczos), Smooth (9x, Gaussian), Performance (6x, Lanczos)
-  and Custom.
+- **Output resolution** (Settings > Video): 4K, 1440p or 1080p, for the screen you have. It was always
+  4K, which the console shrinks for a smaller screen.
+- **Supersampling presets** that follow it: Maximum, Quality, Balanced, Smooth, Performance and Custom.
+  Quality draws twice the screen's lines: 9x on a 4K screen, 6x at 1440p, 4.5x at 1080p.
+- **2.25x** Internal resolution, a 1080p screen's own size.
 - **Gaussian** down-sampling, the smoothest.
 
 Changed:
