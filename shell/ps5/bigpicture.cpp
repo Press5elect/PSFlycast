@@ -3950,6 +3950,37 @@ void setGameOptionChoice(const std::string& id, const GameOption& option, int ch
 		config::saveInt(id, option.key, option.values[choice]);
 }
 
+// The value a game that is not running plays with: its own, or the Settings'.
+int storedGameValue(const std::string& id, const GameOption& option)
+{
+	const std::vector<std::string> entries = config::getEntries(id);
+	const auto has = [&](const char *key) { return key != nullptr && std::find(entries.begin(), entries.end(), key) != entries.end(); };
+	if (!option.parts.empty())
+	{
+		std::vector<int> values;
+		for (const GameOption::Part& part : option.parts)
+			values.push_back(!has(part.key) ? partSettingsValue(part)
+					: part.isBool ? (config::loadBool(id, part.key, false) ? 1 : 0) : config::loadInt(id, part.key, 0));
+		return comboOf(option, values);
+	}
+	const char *key = has(option.key) ? option.key : has(oldKeyOf(option.key)) ? oldKeyOf(option.key) : nullptr;
+	if (key == nullptr)
+		return settingsValue(option);
+	const int value = option.isBool ? (config::loadBool(id, key, false) ? 1 : 0) : config::loadInt(id, key, 0);
+	// (An old value that has another name now, a number between two steps; else as it is.)
+	const int choice = choiceOf(option, value);
+	return choice < 0 ? value : option.values[choice];
+}
+
+// Kept in the game's section of emu.cfg only where it differs from the Settings, as Flycast keeps
+// the running game's.
+void setStoredGameValue(const std::string& id, const GameOption& option, int value)
+{
+	clearGameOption(id, option);
+	if (storedGameValue(id, option) != value)
+		setGameOptionChoice(id, option, choiceOf(option, value));
+}
+
 enum DetailsPage { PageActions, PageStates, PageOptions, PageCheats, PageManage };
 // The rows of Manage.
 enum { ManageFavourite, ManageHide, ManageCover, ManageTime, ManageLast, ManageRows };
@@ -4020,7 +4051,6 @@ struct DetailsState
 	unsigned coverGeneration = 0;
 	std::vector<std::pair<int, time_t>> states;		// slot, when saved
 	int deleteArmed = -1;	// the states page's row whose Triangle asked to delete it (from OGBox)
-	bool resetArmed = false;	// the options page: Cross on "All back to the Settings" asked once
 	// The cheats page.
 	std::vector<std::string> cheatFiles;	// closest names first
 	int cheatFile = -1;						// index in cheatFiles; -1 for none
@@ -4168,6 +4198,7 @@ void saveCheatChoice()
 }
 
 void openCover(Game& g);
+void openGameSettingsOf(const Game& g);
 
 void detailsInput(Game& g, bool selectDisk)
 {
@@ -4239,6 +4270,8 @@ void detailsInput(Game& g, bool selectDisk)
 				if (!det.states.empty())
 					det.page = PageStates;
 			}
+			else if (det.action == 2 && hasId)
+				openGameSettingsOf(g);
 			else
 				det.page = det.action == 2 ? PageOptions : det.action == 3 ? PageCheats : PageManage;
 		}
@@ -4286,44 +4319,10 @@ void detailsInput(Game& g, bool selectDisk)
 		}
 		break;
 	}
-	case PageOptions:
-	{
-		const std::vector<GameOption> options = optionsFor(g.media.fileName, true, true);
-		const int n = hasId ? (int)options.size() + 1 : 0;	// and "All back to the Settings"
-		if (in.up && det.row > 0) det.row--;
-		if (in.down && det.row < n - 1) det.row++;
-		if (in.l2) det.row = std::max(0, det.row - 8);
-		if (in.r2) det.row = std::min(std::max(0, n - 1), det.row + 8);
-		if (in.up || in.down || in.l2 || in.r2 || in.back)
-			det.resetArmed = false;
+	case PageOptions:		// (A game with no ID yet: the page says why it has none; the others open the Settings for one game.)
 		if (in.back)
 			det.page = PageActions;
-		else if (hasId && det.row < (int)options.size())
-		{
-			const GameOption& option = options[det.row];
-			int choice = gameOptionChoice(det.gameId, option);
-			const int last = (int)option.values.size() - 1;
-			if (in.left && choice > -1)
-				setGameOptionChoice(det.gameId, option, choice - 1);
-			else if (in.right && choice < last)
-				setGameOptionChoice(det.gameId, option, choice + 1);
-			else if (in.accept)
-				setGameOptionChoice(det.gameId, option, choice >= last ? -1 : choice + 1);
-		}
-		else if (hasId && in.accept)
-		{
-			// Cross once asks, Cross again puts them all back (as Square twice in the quick menu's).
-			if (!det.resetArmed)
-				det.resetArmed = true;
-			else
-			{
-				for (const GameOption& option : options)
-					clearGameOption(det.gameId, option);
-				det.resetArmed = false;
-			}
-		}
 		break;
-	}
 	case PageCheats:
 	{
 		// The rows: the file (a game with an ID); Download or Update (a Dreamcast disc); the pages to
@@ -4539,46 +4538,6 @@ void detailsPanel(ImDrawList *dl, Game& g, float t, bool selectDisk)
 			p.lines.push_back(l);
 		}
 		p.hints = { { { "circle" }, "Back" }, { { "triangle" }, "Delete" }, { { "dpad" }, "Slot" }, { { "cross" }, "Start from it" } };
-	}
-	else if (det.page == PageOptions)
-	{
-		const std::vector<GameOption> options = optionsFor(g.media.fileName, true, true);
-		for (const GameOption& option : options)
-		{
-			const int choice = gameOptionChoice(det.gameId, option);
-			Line l;
-			l.label = option.label;
-			l.value = choice < 0 ? "As in Settings" : option.names[choice];
-			l.kind = Line::Choice;
-			l.marked = choice >= 0;
-			p.lines.push_back(l);
-		}
-		Line all;
-		all.icon = ICON_FA_ROTATE_LEFT;
-		all.label = "All back to the Settings";
-		if (det.resetArmed)
-		{
-			all.value = "Cross again to put all back";
-			all.valueColour = col::warm;
-		}
-		p.lines.push_back(all);
-		const bool onAll = det.row >= (int)options.size();
-		if (onAll)
-			p.hints = { { { "circle" }, "Back" }, { { "cross" }, "Put all back" } };
-		else
-			p.hints = { { { "circle" }, "Back" }, { { "dpad" }, "Change" }, { { "cross" }, "Next" } };
-		// The focused option's description, as the Settings show it.
-		std::string note;
-		if (!onAll && det.row >= 0 && det.row < (int)options.size())
-		{
-			const GameOption& o = options[(size_t)det.row];
-			if (o.desc != nullptr && *o.desc != 0)
-				note = o.desc;
-			if (o.nextStart)
-				note += std::string(note.empty() ? "" : " ") + "Takes effect the next time this game starts.";
-		}
-		p.note = (note.empty() ? "" : note + "\n")
-				+ "A dot: this game's own value. \"As in Settings\": the Settings for every game decide.";
 	}
 	else if (det.page == PageCheats)
 	{
@@ -4914,7 +4873,6 @@ void drawShelves(ImDrawList *dl, Game *focused, bool selectDisk)
 			const Layer card = beginLayer(dl);
 			if (near > 0.02f)
 			{
-constexpr int GridAhead = 4;	// rows
 				const float breath = motion() == MotionFull ? 0.78f + 0.22f * std::sin((float)timeNow * 2.4f) : 1.f;
 				glow(dl, cx, cy, cardW + grow, cardH + grow, 14, alpha(col::accent, near * breath), 22);
 			}
@@ -4956,6 +4914,7 @@ constexpr int GridAhead = 4;	// rows
 // ---- the grid view: every game's cover, eight to a row
 
 constexpr int GridColumns = 8;
+constexpr int GridAhead = 4;	// rows
 
 void drawGrid(ImDrawList *dl, Game *focused)
 {
@@ -4976,12 +4935,6 @@ void drawGrid(ImDrawList *dl, Game *focused)
 	const ImVec2 cs = textSize(regular(), 24, count.c_str());
 	text(dl, regular(), 24, W - 96 - cs.x, top + 98, col::faint, count.c_str());
 
-	// The covers of the next rows, both ways, are read before they come into view.
-	const int firstRow = (int)lib.flatScroll, lastRow = (int)(lib.flatScroll + visibleRows);
-	for (int row = std::max(0, firstRow - GridAhead); row <= std::min(rows - 1, lastRow + GridAhead); row++)
-		if (row < firstRow || row > lastRow)
-			for (int i = row * GridColumns; i < std::min((row + 1) * GridColumns, (int)lib.flat.size()); i++)
-				ps5::pictures::get(coverPath(games[lib.flat[i]]), false, true);
 	const float gap = 24;
 	const float cardW = (W - 192 - gap * (GridColumns - 1)) / GridColumns;
 	const float cardH = cardW;
@@ -5023,6 +4976,12 @@ void drawGrid(ImDrawList *dl, Game *focused)
 			outline(dl, x - grow / 2 - 4, y - grow / 2 - 4, cardW + grow + 8, cardH + grow + 8, alpha(col::text, near), 13, 4);
 	}
 	dl->PopClipRect();
+	// The covers of the next rows, both ways, are read before they come into view.
+	const int firstRow = (int)lib.flatScroll, lastRow = (int)(lib.flatScroll + visibleRows);
+	for (int row = std::max(0, firstRow - GridAhead); row <= std::min(rows - 1, lastRow + GridAhead); row++)
+		if (row < firstRow || row > lastRow)
+			for (int i = row * GridColumns; i < std::min((row + 1) * GridColumns, (int)lib.flat.size()); i++)
+				ps5::pictures::get(coverPath(games[lib.flat[i]]), false, true);
 }
 
 // ---- the list view: titles on the left, the focused game on the right
@@ -7935,19 +7894,27 @@ Row optionRow(const GameOption& option)
 	return r;
 }
 
-// The options the running game's Settings offer: every option it can have of
+// The options a game's Settings offer: every option it can have of
 // its own (its patches only if it has them), the controller's too. Not the
 // vibration and the dead zone: they are the controller's, the same for every
 // game, and stay in the Settings and on the quick menu's Controls page.
-std::vector<GameOption> gameSettingsOptions()
+std::vector<GameOption> gameSettingsOptions(const std::string& fileName)
 {
-	std::vector<GameOption> rows = optionsFor(::settings.content.fileName, false, true);
+	std::vector<GameOption> rows = optionsFor(fileName, false, true);
 	rows.erase(std::remove_if(rows.begin(), rows.end(), [](const GameOption& option) { return option.key == nullptr; }),
 			rows.end());
 	return rows;
 }
 
-// The Settings for the running game (the quick menu's "Game options"): the
+// The game that "Game options" was opened for in its details, while it is not running: its values are
+// read from and kept in its section of emu.cfg. No ID: the running game, whose values are in effect.
+struct StoredGame
+{
+	std::string id, fileName, title;
+	GuiState from = GuiState::Main;		// where its details are
+} storedGame;
+
+// The Settings for one game ("Game options" of the quick menu and of a game's details): the
 // same screen with only the options a game can have of its own, in the
 // Settings' categories, and first what only a game has (its patches, its
 // draw distance). What is the front end's own is the same for every game and
@@ -7962,7 +7929,9 @@ std::vector<Category> buildGameCategories()
 		{ ICON_FA_SLIDERS, "This game" }, { ICON_FA_DISPLAY, "Video" }, { ICON_FA_VOLUME_HIGH, "Audio" },
 		{ ICON_FA_GAMEPAD, "Controls" }, { ICON_FA_MICROCHIP, "System" },
 	};
-	for (const GameOption& option : gameSettingsOptions())
+	const bool stored = !storedGame.id.empty();
+	const std::string& fileName = stored ? storedGame.fileName : ::settings.content.fileName;
+	for (const GameOption& option : gameSettingsOptions(fileName))
 	{
 		int at = ThisGame;
 		// Port A (a light gun, the Twin Stick) is the game's own, and a control.
@@ -7980,15 +7949,20 @@ std::vector<Category> buildGameCategories()
 		// (On a line of its own; a description that ends without a full stop gets one.)
 		const std::string end = r.desc.empty() || r.desc.back() == '.' ? "\n" : ".\n";
 		if (option.patch != nullptr)
-			r.desc += end + "From the community chart's " + ps5::patches::label(::settings.content.fileName, option.patch)
+			r.desc += end + "From the community chart's " + ps5::patches::label(fileName, option.patch)
 					+ "; from the next start of the game.";
-		else if (option.nextStart)
+		else if (option.nextStart && !stored)
 			r.desc += end + "Takes effect the next time this game starts.";
 		r.game = std::make_shared<const GameOption>(option);
 		cats[at].rows.push_back(std::move(r));
 	}
 	cats.erase(std::remove_if(cats.begin(), cats.end(), [](const Category& c) { return c.rows.empty(); }), cats.end());
 	return cats;
+		if (stored)
+		{
+			r.get = [game = r.game, id = storedGame.id] { return storedGameValue(id, *game); };
+			r.set = [game = r.game, id = storedGame.id](int v) { setStoredGameValue(id, *game, v); };
+		}
 }
 
 std::vector<Category> buildCategories()
@@ -9308,11 +9282,13 @@ void leaveSettings()
 {
 	// What was changed is saved: for the running game's Settings, to its
 	// section of emu.cfg (per-game config is on).
-	if (st.dirty)
-	{
+	const bool stored = st.forGame && !storedGame.id.empty();
+	const GuiState from = storedGame.from;
+	if (stored)
+		config::setAutoSave(true);		// writes what was changed
+	else if (st.dirty)
 		SaveSettings();
-		st.dirty = false;
-	}
+	st.dirty = false;
 	st.inRows = false;
 	if (st.forGame)
 	{
@@ -9320,13 +9296,14 @@ void leaveSettings()
 		st.forGame = false;
 		st.cats.clear();
 		st.cat = st.keptCat;
+		storedGame = {};
 		st.row = st.keptRow;
 		st.shownCat = -1;
 	}
 	// They open at the home again.
 	st.area = AreaHome;
 	st.query.clear();
-	gui_setState(game_started ? GuiState::Commands : GuiState::Main);
+	gui_setState(stored ? from : game_started ? GuiState::Commands : GuiState::Main);
 }
 
 // Opens the Settings for the running game (the quick menu's "Game options").
@@ -9334,9 +9311,14 @@ void leaveSettings()
 // for this game only: per-game config is on, so SaveSettings writes the
 // game's section of emu.cfg, with an entry for each option that differs from
 // the Settings. Circle and OPTIONS go back to the quick menu.
-void openGameSettings()
+// With a game: for that one, which is not running, from its details; closed, they go back there.
+void openGameSettings(const StoredGame& game = {})
 {
-	config::Settings::instance().setPerGameConfig(true);
+	storedGame = game;
+	if (game.id.empty())
+		config::Settings::instance().setPerGameConfig(true);
+	else
+		config::setAutoSave(false);		// one write of emu.cfg for all that is changed
 	if (!st.forGame)
 	{
 		st.keptCat = st.cat;
@@ -9358,6 +9340,15 @@ void openGameSettings()
 void settingsHome(ImDrawList *dl)
 {
 	const auto& defs = areaDefs();
+// "Game options" of a game's details: the same screen as the quick menu's.
+void openGameSettingsOf(const Game& g)
+{
+	if (game_started && ::settings.content.path == g.media.path)
+		openGameSettings();
+	else
+		openGameSettings({ det.gameId, g.media.fileName, g.title, gui_state });
+}
+
 	const int areas = (int)defs.size();
 	const int cards = areas + 1;		// the last is the pinned rows
 	const int cols = 4;
@@ -9875,7 +9866,8 @@ void settings()
 		const float sx = listX + textSize(bold(), 54, "Settings").x + 32, sh = 40, sy = top - 10 + 31 - sh / 2;
 		rect(dl, sx, sy, ss.x + 36, sh, col::accent, sh / 2);
 		text(dl, bold(), 22, sx + 18, sy + (sh - ss.y) / 2, col::text, scope);
-		const std::string title = !::settings.content.title.empty() ? ::settings.content.title : ::settings.content.fileName;
+		const std::string title = !storedGame.title.empty() ? storedGame.title
+				: !::settings.content.title.empty() ? ::settings.content.title : ::settings.content.fileName;
 		const float tx = sx + ss.x + 36 + 24;
 		const std::string shown = fit(regular(), 26, title, W - 96 - tx);
 		text(dl, regular(), 26, tx, sy + (sh - textSize(regular(), 26, shown.c_str()).y) / 2, col::dim, shown.c_str());
@@ -10824,7 +10816,7 @@ void toolsPage(ImDrawList *dl, float px, float pw, float top)
 int ownOptions()
 {
 	int own = 0;
-	for (const GameOption& option : gameSettingsOptions())
+	for (const GameOption& option : gameSettingsOptions(::settings.content.fileName))
 		own += option.get() != settingsValue(option) ? 1 : 0;
 	return own;
 }
