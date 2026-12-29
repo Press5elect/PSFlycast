@@ -459,6 +459,7 @@ void TextureEnhancer::update(FlightManager *flightManager)
 	if (impl->setting == 0 || impl->failed)
 		return;
 
+	const auto began = std::chrono::steady_clock::now();
 	VulkanContext *context = VulkanContext::Instance();
 	rte::vk::Host host;
 	host.getInstanceProcAddr = VULKAN_HPP_DEFAULT_DISPATCHER.vkGetInstanceProcAddr;
@@ -504,8 +505,9 @@ void TextureEnhancer::update(FlightManager *flightManager)
 	impl->measureBegan = std::chrono::steady_clock::now();
 	impl->busyBegan = gputime::busyNs.load(std::memory_order_relaxed);
 	gputime::wantedToo.store(config.spread, std::memory_order_relaxed);
-	say("upscaled %u times by the graphics chip (RTE by Press5elect), %s, %u MiB at most", Factor,
-			config.spread ? "Real-ESRGAN" : "edge-keeping", (u32)(Budget >> 20));
+	say("upscaled %u times by the graphics chip (RTE by Press5elect), %s, %u MiB at most, ready in %.0f ms", Factor,
+			config.spread ? "Real-ESRGAN" : "edge-keeping", (u32)(Budget >> 20),
+			std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
 }
 
 void TextureEnhancer::defined(Texture *texture, u32 width, u32 height, u32 levels, vk::Format format, const void *data, size_t size)
