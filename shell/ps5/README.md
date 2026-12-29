@@ -42,8 +42,14 @@ everything in it.
 
 ## Status
 
-Latest release: **v1.4.7** (build 140). It is built
+Latest release: **v1.4.8** (build 148). It is built
 on Flycast's `dev` branch, the one Flycast's nightly builds are made from.
+
+v1.4.8's code was tested on a console as its test build 147, and works; the release differs from it in
+its version number and documents only. Nothing was measured, and what was tried was not reported one by
+one. So these are not confirmed on a console by themselves: each choice of Anti-aliasing (MSAA 2x has not been
+seen drawn on a PC either), what they and Texture Upscaling cost the GPU, Output Resolution at 1440p and
+1080p, and how much less of the processor Windows CE games need.
 
 v1.4.7 was tested on a console before it was published, and works. Measured with its test build 138: a game at 100% of full speed over ten minutes of play with
 the graphics driver's new waiting and its new thread, and a Windows CE game at 100% over 45 seconds,
@@ -105,13 +111,13 @@ Added:
 Changed:
 
 - **Choices that made next to no difference to the picture are gone**, after measuring them on seven games' 3D
-  against the same moment drawn at 8640 lines. Screen upscaling: FSR 1 is FSR 1 (soft) now, which is
-  closer to the game, and CAS has one strength; Sharpening is NIS's. Down-sampling: Bilinear is Soft now, and Sharp is
-  called Lanczos. A setting saved with one of these keeps working.
-- **Fewer settings for the picture.** SMAA and Down-sampling are part of Anti-aliasing. xBRZ is a choice of Texture
-  upscaling and has no size settings of its own. Upscaling is called Screen upscaling. What you had set is kept.
-- **Game options on a game's page** open the same screen as the quick menu's, before the game has run too.
-- **Lanczos down-sampling** reads every pixel it should above three times the screen's size.
+  against the same moment drawn at 8640 lines. In Screen Upscaling, FSR 1 is FSR 1 (soft) now, which is
+  closer to the game, and CAS has one strength; Sharpening is NIS's.
+- **Fewer settings for the picture.** SMAA and Down-sampling are part of Anti-Aliasing. xBRZ is a choice of Texture
+  Upscaling and has no size settings of its own. Upscaling is called Screen Upscaling. What you had set is kept.
+- **Game options on a game's page** open the same screen as the quick menu's, with the game not running.
+  (An arcade or network game has to be started once first, as before.)
+- **libsmb2** of 29 December: a network share is closed properly after an open or a connection that fails.
 - **Less processor use while a game waits.** Many games, Windows CE ones most of all, spend much of the
   console's time going round a loop until the next picture or the next key, and the emulator ran every
   round of it. It now goes straight to the next event when a round is seen to change nothing. On a PC
@@ -123,8 +129,8 @@ Fixed:
 - **The Library stuttered while scrolling** through covers, the Grid most of all: each cover was read and
   decoded while the screen waited for it. That is done beside the screen now, and the next rows' covers
   are ready before they show. Covers not seen for a while no longer stay in memory.
-- **What the Settings say about a setting**: every choice is listed (Texture Upscaling said "4, Off to
-  xBRZ"), and descriptions, when a change takes effect and which games it is for match what it does.
+- **What the Settings say about a setting**: every choice is listed (a long list was cut
+  to its first and last), and descriptions, when a change takes effect and which games it is for match what it does.
 - **A game that moves its picture by a few pixels** was moved by too little above Native resolution, and
   a picture as large as the screen was blurred by half a pixel in doing so.
 
@@ -325,56 +331,6 @@ Fixed:
 - **Smaller fixes:** long Japanese names cut between characters, a library rebuilt when a drive
   with as many games is swapped, two mods of the same name, the network settings written whole,
   names a share lists checked, the speed figure after a state load.
-
-## New in v1.4.3
-
-Added:
-
-- **Extended storage** (`/mnt/ext0`, `/mnt/ext1`: an M.2 drive, or a USB drive set as extended
-  storage) is used as the USB drives are: its game folders at the top (flycast, dreamcast, dc,
-  naomi, atomiswave, arcade) are in the library, and Folders and Look For My Files offer it for
-  game folders, BIOS files, save states, covers, cheats and texture packs.
-- **What's new** (Settings > System > Updates): the last versions' notes, newest first, as Added,
-  Changed and Fixed, scrolled with up and down (L1 and R1 a page at a time).
-- **The update screen shows every newer version's notes in full**, not only the newest's first
-  lines, so what an update brings can be read before it is installed.
-
-Changed:
-
-- **Flycast** is its `dev` branch at d025d7726 (29 November 2026): the full MMU emulated for the
-  games that need it (on demand; the others are as fast as before), the SH4's multiply-and-
-  accumulate saturation, the sound chip's DMA abort, games with a generic ID told apart by their
-  disc's volume name, achievements and broadband adapter fixes, and Spanish.
-- **The graphics driver** frees the memory of destroyed buffers before taking more, and waits for
-  the GPU and tries again when memory runs short (Crux2's fix): a high internal resolution, which
-  remakes large render targets, no longer leaves memory held.
-- **The Library's focus is on the game played last** when PSFlyCast starts and when a game is left,
-  in every view, until a button is pressed.
-- **Smaller:** the translations of Flycast's desktop screens (which the PS5 does not show) are no
-  longer in the program, about 1 MB.
-
-Fixed:
-
-- **A crash when a second game was started** after the first was quit: Flycast now makes
-  the emulated machine at each game's start and ends it at its end, and the recompiler's code went
-  to a new place for the second game while it still jumped into the first one's. The code stays in
-  one place for the whole run, as on other systems.
-- **A crash when a game could not be loaded** after another had been played (its file gone, an
-  archive's unpacking cancelled): the machine of the game before was ended a second time.
-- **Rewind only worked for the first game** of a run.
-- **Memory lost with each game** left while a frame waited to be drawn (8 MiB a game).
-- **An update stopped while its files were put in place** (the title closed, the power lost) left
-  the title part old and part new, said it was up to date, and could keep it from starting: the
-  next start now puts this version's files back.
-- **L2 could restart PSFlyCast** without being pressed again, when it was still held from a page
-  or letter jump while a setting waited for a restart.
-- **Settings left at their defaults** for the run if reading the defaults at start failed.
-- **Arcade games that link several boards** waited 5 seconds for boards a console cannot start;
-  an arcade printer's print-out is saved to PSFlyCast's data folder.
-- **Logs and texture dumps "on a USB drive"** go to USB drives only, not to extended storage; the
-  profiles dialog no longer stays open after the quick menu is left with the touch pad; games in
-  PSFlyCast's own folder count as Console wherever PSFlyCast is installed; a search with nothing
-  typed shows no empty results; a long hold of up or down no longer speeds a first left or right.
 
 ## Older versions
 

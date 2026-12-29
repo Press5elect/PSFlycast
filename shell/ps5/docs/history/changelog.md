@@ -1,8 +1,58 @@
 # Older versions
 
-The README's notes of v1.4.1 and earlier, as they were released. The newest versions' notes stay
+The README's notes of v1.4.3 and earlier, as they were released. The newest versions' notes stay
 in the README (shell/ps5/README.md), which the title's folder carries; move a version here when it
 is no longer one of the last five.
+
+## New in v1.4.3
+
+Added:
+
+- **Extended storage** (`/mnt/ext0`, `/mnt/ext1`: an M.2 drive, or a USB drive set as extended
+  storage) is used as the USB drives are: its game folders at the top (flycast, dreamcast, dc,
+  naomi, atomiswave, arcade) are in the library, and Folders and Look For My Files offer it for
+  game folders, BIOS files, save states, covers, cheats and texture packs.
+- **What's new** (Settings > System > Updates): the last versions' notes, newest first, as Added,
+  Changed and Fixed, scrolled with up and down (L1 and R1 a page at a time).
+- **The update screen shows every newer version's notes in full**, not only the newest's first
+  lines, so what an update brings can be read before it is installed.
+
+Changed:
+
+- **Flycast** is its `dev` branch at d025d7726 (29 November 2026): the full MMU emulated for the
+  games that need it (on demand; the others are as fast as before), the SH4's multiply-and-
+  accumulate saturation, the sound chip's DMA abort, games with a generic ID told apart by their
+  disc's volume name, achievements and broadband adapter fixes, and Spanish.
+- **The graphics driver** frees the memory of destroyed buffers before taking more, and waits for
+  the GPU and tries again when memory runs short (Crux2's fix): a high internal resolution, which
+  remakes large render targets, no longer leaves memory held.
+- **The Library's focus is on the game played last** when PSFlyCast starts and when a game is left,
+  in every view, until a button is pressed.
+- **Smaller:** the translations of Flycast's desktop screens (which the PS5 does not show) are no
+  longer in the program, about 1 MB.
+
+Fixed:
+
+- **A crash when a second game was started** after the first was quit: Flycast now makes
+  the emulated machine at each game's start and ends it at its end, and the recompiler's code went
+  to a new place for the second game while it still jumped into the first one's. The code stays in
+  one place for the whole run, as on other systems.
+- **A crash when a game could not be loaded** after another had been played (its file gone, an
+  archive's unpacking cancelled): the machine of the game before was ended a second time.
+- **Rewind only worked for the first game** of a run.
+- **Memory lost with each game** left while a frame waited to be drawn (8 MiB a game).
+- **An update stopped while its files were put in place** (the title closed, the power lost) left
+  the title part old and part new, said it was up to date, and could keep it from starting: the
+  next start now puts this version's files back.
+- **L2 could restart PSFlyCast** without being pressed again, when it was still held from a page
+  or letter jump while a setting waited for a restart.
+- **Settings left at their defaults** for the run if reading the defaults at start failed.
+- **Arcade games that link several boards** waited 5 seconds for boards a console cannot start;
+  an arcade printer's print-out is saved to PSFlyCast's data folder.
+- **Logs and texture dumps "on a USB drive"** go to USB drives only, not to extended storage; the
+  profiles dialog no longer stays open after the quick menu is left with the touch pad; games in
+  PSFlyCast's own folder count as Console wherever PSFlyCast is installed; a search with nothing
+  typed shows no empty results; a long hold of up or down no longer speeds a first left or right.
 
 ## New in v1.4.1
 

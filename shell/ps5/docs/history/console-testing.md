@@ -5,7 +5,10 @@ first. Each later version adds its own paragraph at the top. Say plainly what wa
 
 ## v1.4.8
 
-Test build 147 has not run on a console yet. In a scroll through 240 covers on a PC, the longest the
+Build 148, the release, is test build 147 with its version number and documents changed.
+
+Test build 147 was tested on a console by Press5elect (29 December) and reported working as a whole, without
+figures; what was tried was not reported one by one. In a scroll through 240 covers on a PC, the longest the
 drawing thread waited for them went from about 100 ms to 3 ms.
 
 Test build 146 was run on a console by Press5elect, who reported on its settings and a slow Grid; no
@@ -19,7 +22,7 @@ edges. In a game with photographic backgrounds and one with 3D scenes the pictur
 the first was run through the Vulkan validation layer. On that PC it takes 0.05 to 0.25 ms of the processor
 a picture in four games. What it costs the console's GPU is not known; OGBox runs it there at 2 ms a frame.
 
-Test build 143 has not run on a console either. Its picture was measured on a PC (the software Vulkan
+Of test build 143 nothing was reported from a console. Its picture was measured on a PC (the software Vulkan
 renderer, seven games' 3D, against the same moment drawn at 8640 lines): on a 4K screen 9x and then 6x are
 closest, then 4.5x with MSAA 4x and SMAA. In four of the games every size from 4.5x to 10x was also brought
 down to 1080, 1440 and 2160 lines: with Lanczos each size is closer than the one below it on all three.
@@ -27,7 +30,7 @@ Output resolution at 1440p and 1080p has only been compiled. MSAA was run throug
 switched on and off in a game: no message that drawing without it does not give too. What MSAA and the
 presets cost on the console's GPU is not known.
 
-Build 141 has not run on a console either. Its skipping of loops that only wait was tested on a PC with
+Of build 141 nothing was reported from a console. Its skipping of loops that only wait was tested on a PC with
 14 games: the pictures at the same moments are the same as before in 12 of them; the other two differ
 by a random choice and by a fraction of a second of loading.
 
