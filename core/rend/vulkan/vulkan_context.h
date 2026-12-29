@@ -239,7 +239,8 @@ private:
 	bool InitInstance(const char** extensions, uint32_t extensions_count);
 	void InitImgui();
 	void DoSwapAutomation();
-	void DrawFrame(vk::ImageView imageView, const vk::Extent2D& extent, float aspectRatio);
+	// gameExtent: the size of the game's own picture, where imageView is one down-sampled from it (PS5)
+	void DrawFrame(vk::ImageView imageView, const vk::Extent2D& extent, float aspectRatio, const vk::Extent2D& gameExtent);
 	vk::SurfaceKHR GetSurface() const { return *surface; }
 
 	bool HasSurfaceDimensionChanged() const;

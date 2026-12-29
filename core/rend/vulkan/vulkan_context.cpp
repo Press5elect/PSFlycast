@@ -1558,7 +1558,8 @@ static int ps5PictureBox(int width, int height, float aspectRatio, int& dx, int&
 }
 #endif
 
-void VulkanContext::DrawFrame(vk::ImageView imageView, const vk::Extent2D& extent, float aspectRatio)
+void VulkanContext::DrawFrame(vk::ImageView imageView, const vk::Extent2D& extent, float aspectRatio,
+		const vk::Extent2D& gameExtent)
 {
 	QuadVertex vtx[4] {
 		{ -1, -1, 0, 0, 0 },
@@ -1569,6 +1570,9 @@ void VulkanContext::DrawFrame(vk::ImageView imageView, const vk::Extent2D& exten
 	float shiftX, shiftY;
 	getVideoShift(shiftX, shiftY);
 #ifdef USE_PS5
+	// The game's shift is in pixels of its own picture: here in those of the one shown.
+	shiftX *= (float)extent.width / gameExtent.width;
+	shiftY *= (float)extent.height / gameExtent.height;
 	int dx = 0;
 	int dy = 0;
 	int plainDx = 0, plainDy = 0;
@@ -1594,6 +1598,13 @@ void VulkanContext::DrawFrame(vk::ImageView imageView, const vk::Extent2D& exten
 			shiftX += ox * (float)extent.width / std::max(1, (int)width - bx * 2);
 			shiftY -= oy * (float)extent.height / std::max(1, (int)height - by * 2);
 		}
+	}
+	if (!config::Rotate90 && (int)width > dx * 2 && (int)height > dy * 2)
+	{
+		// By whole pixels of the screen: half of one would blur a picture shown 1:1.
+		const float perX = (width - dx * 2) / (float)extent.width, perY = (height - dy * 2) / (float)extent.height;
+		shiftX = std::round(shiftX * perX) / perX;
+		shiftY = std::round(shiftY * perY) / perY;
 	}
 #endif
 	vtx[0].x = vtx[2].x = -1.f + shiftX * 2.f / extent.width;
@@ -1675,7 +1686,11 @@ void VulkanContext::DrawFrame(vk::ImageView imageView, const vk::Extent2D& exten
 		QuadPipeline *pipeline = config::Rotate90 ? quadAccurateRotatePipeline.get() : quadAccuratePipeline.get();
 		QuadDrawer *drawer = config::Rotate90 ? quadAccurateRotateDrawer.get() : quadAccurateDrawer.get();
 		pipeline->BindPipeline(commandBuffer);
-		drawer->Draw(commandBuffer, imageView, vtx, !config::LinearInterpolation, lastFrameAccuracy.flicker);
+		FrameAccuracy accuracy = lastFrameAccuracy;
+		// Its distances are in pixels of the game's picture: here in those of the one shown.
+		accuracy.flicker[0] *= (float)extent.height / gameExtent.height;
+		accuracy.quantAux[0] *= (float)extent.height / gameExtent.height;
+		drawer->Draw(commandBuffer, imageView, vtx, !config::LinearInterpolation, accuracy.flicker);
 		return;
 	}
 	if (config::Rotate90)
@@ -1820,7 +1835,7 @@ void VulkanContext::PresentFrame(vk::Image image, vk::ImageView imageView, const
 			BeginRenderPass();
 
 			if (lastFrameView) // Might have been nullified if swap chain recreated
-				DrawFrame(shown, shownExtent, aspectRatio);
+				DrawFrame(shown, shownExtent, aspectRatio, extent);
 
 			BeginMenusLayer();
 #ifdef USE_PS5
@@ -1861,7 +1876,7 @@ void VulkanContext::ReleaseGameResources()
 void VulkanContext::PresentLastFrame()
 {
 	if (lastFrameView && IsValid())
-		DrawFrame(lastFrameView, lastFrameExtent, lastFrameAR);
+		DrawFrame(lastFrameView, lastFrameExtent, lastFrameAR, lastFrameExtent);
 }
 
 void VulkanContext::term()
