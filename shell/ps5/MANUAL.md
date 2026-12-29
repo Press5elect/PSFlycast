@@ -866,11 +866,11 @@ stretches the picture to fit, whatever Widescreen says. All of it is yours to ch
 for every game or for one. (A console that already has PSFlyCast only takes
 the new defaults for what it still had at the old ones.)
 
-- **Internal resolution.** 5x and up is more than a 4K screen shows, and the
-  extra is used to smooth edges. 9x (4320 lines) is exactly twice 4K, which
-  smooths best; 10x (4800 lines) draws more still, but a 4K screen shows no
-  more of it than of 9x. If a game slows down or stays black, go lower, and use
-  per-triangle Transparency sorting at the highest settings.
+- **Internal resolution.** 2.25x is a 1080p screen's own size, 3x a 1440p one's and
+  4.5x a 4K one's. Every size above your screen's makes the picture cleaner still, up
+  to the largest, 10x (see Supersampling below): most of the way is made by twice the
+  screen's lines, and each further step gives less. If a game slows down or stays
+  black, go lower, and use per-triangle Transparency sorting at the highest settings.
 - **Transparency sorting.** Per-triangle orders see-through surfaces one
   triangle at a time, which is right for most games and fast. Per-pixel orders
   them at every pixel: the most accurate, and the heaviest, since it keeps
@@ -888,7 +888,8 @@ the new defaults for what it still had at the old ones.)
   edges clean and sharpens the result, instead of the plain stretch. It is
   the way to a sharp 4K picture when a high internal resolution is too heavy
   - with per-pixel sorting above all: try 3x or 4x with FSR 1. It does
-  nothing at 5x and up, where the picture is already larger than the screen.
+  nothing once the picture is as large as the screen (4.5x for 4K, 3x for 1440p, 2.25x
+  for 1080p).
 - **Frame generation** (experimental): Off, Light or Full; off by default. A
   game that draws 30 pictures a second is shown each one twice on a 60 Hz
   TV, and four times at 120 Hz; a 60 fps game twice at 120 Hz. With this on,
@@ -1013,18 +1014,31 @@ at the TV's next fixed step. Turn it on, start PSFlyCast again, and look at
 Settings > About > Display: it says "variable refresh" when the console
 allowed it. If the picture stutters more than before, turn it off.
 
+**Output resolution** (Settings > Video; from the next start). The picture PSFlyCast hands to
+the console: 4K, 1440p or 1080p. The console does not say which screen it is connected to, so
+choose your screen's own. At 4K on a smaller screen the picture is right too, but the console
+shrinks it, in its own way; at the screen's own size PSFlyCast does it with the filter you
+chose, and the GPU has less to do. Not yet run on a console at 1440p or 1080p.
+
 **Supersampling** (Settings > Video). Draws the game larger than the screen and brings
 the picture down to it with a filter: the cleanest and crispest picture, for much more
 GPU work. A preset is an Internal resolution and a Down-sampling filter together:
 
-| Preset | Drawn at | Filter |
-|---|---|---|
-| Quality | 9x (4320 lines) | Lanczos |
-| Smooth | 9x | Gaussian |
-| Performance | 6x (2880 lines) | Lanczos |
+| Preset | On a 1080p screen | On a 1440p screen | On a 4K screen | Filter |
+|---|---|---|---|---|
+| Maximum | 10x (4800 lines) | 10x | 10x | Lanczos |
+| Quality | 4.5x (2160 lines) | 6x (2880 lines) | 9x (4320 lines) | Lanczos |
+| Balanced | 4x (1920 lines) | 4.5x (2160 lines) | 7x (3360 lines) | Lanczos |
+| Smooth | 4.5x | 6x | 9x | Gaussian |
+| Performance | 3x (1440 lines) | 4x (1920 lines) | 6x (2880 lines) | Lanczos |
 
-**Custom** is your own two values, and gives back those you had before a preset. 9x is
-exactly twice a 4K screen's lines. If a game slows down or its transparent parts glitch,
+The screen is your Output resolution. Quality is twice its lines. On a 1080p or 1440p screen
+there is a lot left above that, for a GPU with room to spare: any larger Internal resolution, or
+Maximum.
+
+**Custom** is your own two values, and gives back those you had before a preset. If you change
+Output resolution, a preset in the Settings becomes the new screen's; a value of your own, or a
+game's own, stays as it is. If a game slows down or its transparent parts glitch,
 choose Performance, or Per-triangle under Transparency sorting: per-pixel sorting needs
 several times the memory and work at these sizes.
 
@@ -1039,8 +1053,8 @@ does not smooth what is inside a texture (fences, leaves). Not yet run on a cons
 
 **SMAA** smooths the jagged edges the game leaves, textures' too, at the size the picture
 is shown, after the down-sampling, or before it is upscaled when the picture is smaller
-than the screen. At 4.5x (a 4K screen's own size), MSAA and SMAA together come closest to
-a supersampled picture. At 9x neither is needed. A game can have its own values for all
+than the screen. At the screen's own size, MSAA and SMAA together come closest to
+a supersampled picture. At twice the screen's lines and up neither is needed. A game can have its own values for all
 of these.
 
 **HDR** (Settings > Video, off by default; from OGBox). The picture goes to an
@@ -1063,12 +1077,12 @@ Italian) if you had not changed it. Settings > System > Language changes it.
 
 **More ways to upscale and to tune the picture.** Besides FSR 1, **Upscaling**
 offers **CAS** (AMD Contrast Adaptive Sharpening), **NIS** (NVIDIA Image Scaling)
-and **Sharp bilinear** (square, clean pixels for 2D games at Native or 2x; from 3x up it
-looks like Off on a 4K screen). **Sharpening** (Soft,
+and **Sharp bilinear** (square, clean pixels for 2D games at Native or 2x; from half the
+screen's lines up it looks like Off). **Sharpening** (Soft,
 Normal, Sharp) sets how much NIS sharpens. Off is the closest to the game, a little soft;
 CAS and FSR 1 (soft) are crisper; FSR 1 (sharp) and NIS sharpen most, and add grain that
-is not in the game. None of them is used from 4.5x up, where the picture needs no
-stretching on a 4K screen: a larger Internal resolution is the better way to a sharper
+is not in the game. None of them is used once the picture is as large as the
+screen: a larger Internal resolution is the better way to a sharper
 picture. **Film grain** (Off,
 Light, Medium, Strong) lays fine grain over the picture, and **Brightness**,
 **Contrast**, **Colour** and **Gamma** tune it. All of them can be chosen

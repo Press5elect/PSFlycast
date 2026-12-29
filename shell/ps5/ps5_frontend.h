@@ -130,6 +130,8 @@ struct Options
 	int source = 4;			// the library filter last open: 0 console, 1 USB, 2 share, 3 disc drive, 4 all
 	int startPage = 0;		// the first place on start: 0 Home, 1 the Library
 	bool classicUi = false;	// the Settings as before the new interface (frontend.cfg only: classic_ui = 1)
+	int outputLines = 2160;	// the lines of the picture handed to the console: 2160, 1440 or 1080 (from the next start)
+	int presetLines = 2160;	// the outputLines the Supersampling preset in the Settings was last fitted to
 	bool hz120 = true;		// take the display's 119.88 Hz mode where it has one
 	bool groupDiscs = true;	// the discs of one game are one entry in the library
 	bool showHidden = false;	// hidden games are listed after all, dimmed
@@ -196,6 +198,8 @@ struct Options
 	int defaults = 0;
 };
 Options& options();
+// The lines PSFlyCast draws for: outputLines as it was when it started.
+int screenLines();
 void loadOptions(const std::string& dir);
 void saveOptions();
 

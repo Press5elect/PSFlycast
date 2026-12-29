@@ -50,8 +50,12 @@ row("rend.Resolution", "choice", "E", "Internal Resolution",
     "Internal render resolution. Higher is better, but more demanding on the GPU. Values higher than your display resolution "
     "(but no more than double your display resolution) can be used for supersampling, which provides high-quality "
     "antialiasing without reducing sharpness.", "F", was="Internal resolution",
-    choices=["Native (480p)", "2x (960p)", "3x (1440p)", "4x (1920p)", "4.5x (2160p)", "5x (2400p)", "6x (2880p)", "7x (3360p)",
-             "8x (3840p)", "9x (4320p)", "10x (4800p)"], flags="g", demo=4)
+    choices=["Native (480p)", "2x (960p)", "2.25x (1080p)", "3x (1440p)", "4x (1920p)", "4.5x (2160p)", "5x (2400p)", "6x (2880p)", "7x (3360p)",
+             "8x (3840p)", "9x (4320p)", "10x (4800p)"], flags="g", demo=5)
+row("ps5.outputresolution", "choice", "M", "Output Resolution",
+    "The resolution sent to the TV. Choose the screen's own on a 1080p or 1440p TV: the picture is then brought down with the "
+    "filter chosen here, and the GPU has less to do.", was="Output resolution",
+    choices=["4K (3840 x 2160)", "1440p (2560 x 1440)", "1080p (1920 x 1080)"], flags="r", demo=0)
 row("ps5.upscaling", "choice", "E", "Upscaling",
     "How a picture smaller than the screen is stretched to it. Off is the closest to the game; CAS and FSR 1 Soft are "
     "crisper; FSR 1 Sharp and NIS sharpen most, and add grain. Sharp Bilinear keeps pixels square in 2D games.",
@@ -61,9 +65,8 @@ row("ps5.sharpening", "range", "M", "Sharpening", "Strength of NIS sharpening.",
     flags="g", demo=50, unit="%", lo=0, hi=100, step=10)
 row("ps5.supersampling", "choice", "E", "Supersampling",
     "Draw games larger than the screen, then bring the picture down with a filter. Cleanest and crispest, for much more GPU "
-    "work. Performance is the lightest.",
-    was="Supersampling", choices=["Quality (9x, Lanczos)", "Smooth (9x, Gaussian)", "Performance (6x, Lanczos)", "Custom"],
-    flags="g", demo=3)
+    "work. The presets follow the Output Resolution; Performance is the lightest.",
+    was="Supersampling", choices=["Maximum", "Quality", "Balanced", "Smooth", "Performance", "Custom"], flags="g", demo=5)
 row("ps5.downsampling", "choice", "M", "Down-Sampling",
     "How a picture rendered larger than the screen is reduced. Soft averages the pixels, Lanczos keeps edges crisp, "
     "Gaussian is the smoothest.", was="Down-sampling", choices=["Soft", "Lanczos", "Gaussian"], flags="g", demo=0)
@@ -172,7 +175,7 @@ section("Frame Rate")
 row("ps5.framePacing", "choice", "M", "Frame Pacing",
     "Synchronizes the frame rate with the screen refresh rate. Sync to Display is the smoothest.", "f", was="Frame pacing",
     choices=["Off", "VSync", "Sync to Display"], flags="g", demo=2)
-row("ps5.hz120", "toggle", "M", "120 Hz Output", "Output 4K at 120 Hz on a TV that supports it.", was="120 Hz output", flags="r", demo=1)
+row("ps5.hz120", "toggle", "M", "120 Hz Output", "Output at 120 Hz on a TV that supports it.", was="120 Hz output", flags="r", demo=1)
 row("ps5.vrr", "toggle", "M", "Variable Refresh Rate",
     "Show each frame as soon as it is ready, on a VRR display with 120 Hz output. Experimental.", was="Variable refresh rate",
     flags="r", demo=1)

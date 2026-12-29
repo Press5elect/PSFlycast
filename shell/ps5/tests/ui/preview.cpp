@@ -275,7 +275,7 @@ int main(int argc, char **argv)
 	for (const pui::Setting& s : pui::settings())
 		values[s.id] = s.demo;
 	// A few settings changed from their default, for the dots and the Changed card.
-	values["rend.Resolution"] = 4;
+	values["rend.Resolution"] = 5;
 	values["ps5.smaa"] = 1;
 	values["rend.WideScreen"] = 0;
 	values["ps5.upscaling"] = 3;
@@ -283,7 +283,7 @@ int main(int argc, char **argv)
 	std::map<std::string, int> defaults;
 	for (const pui::Setting& s : pui::settings())
 		defaults[s.id] = s.demo;
-	defaults["rend.Resolution"] = 3;
+	defaults["rend.Resolution"] = 4;
 	defaults["ps5.smaa"] = 0;
 	host.get = [](const pui::Setting& s) { return values[s.id]; };
 	host.set = [](const pui::Setting& s, int v) { values[s.id] = v; };

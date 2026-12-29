@@ -42,6 +42,7 @@
 #include "ps5_card_sync.h"
 #include "ps5_hdr.h"
 #include "ps5_aa.h"
+#include "ps5_supersampling.h"
 #include "ps5_notify.h"
 #include "rend/soft/soft_renderer.h"
 #include "achievements/achievements.h"
@@ -3258,6 +3259,23 @@ GameOption originalLook()
 	return o;
 }
 
+// "4.5x" for 2160 lines.
+std::string timesNative(int lines)
+{
+	char text[16];
+	snprintf(text, sizeof(text), "%gx", lines / 480.);
+	return text;
+}
+
+const char *internalResolutionWords()
+{
+	const std::string lines = std::to_string(ps5::screenLines());
+	static const std::string words = "Internal render resolution. Higher is better, but more demanding on the GPU. Native is the Dreamcast's own 640 x 480. "
+			"Your Output resolution has " + lines + " lines: " + timesNative(ps5::screenLines())
+			+ " draws exactly those, and every size above it makes the picture cleaner still (Supersampling).";
+	return words.c_str();
+}
+
 const std::vector<GameOption>& gameOptions()
 {
 	using G = GameOption;
@@ -3285,11 +3303,10 @@ const std::vector<GameOption>& gameOptions()
 				"Maximum number of transparent layers. May need to be increased for some complex scenes. Decreasing it may improve performance.",
 				"config.rend.PerPixelLayers", { "8", "16", "32", "64", "96", "128" }, { 8, 16, 32, 64, 96, 128 },
 				config::PerPixelLayers, G::Video),
-		pick("Internal resolution", "Internal render resolution. Higher is better, but more demanding on the GPU. Native is the Dreamcast's own 640 x 480. On a 4K screen, 4.5x draws the picture at the screen's own 2160 lines, so it is shown without being scaled up or down.",
-				"config.rend.Resolution",
-				{ "Native (480p)", "2x (960p)", "3x (1440p)", "4x (1920p)", "4.5x (2160p)", "5x (2400p)",
+		pick("Internal resolution", internalResolutionWords(), "config.rend.Resolution",
+				{ "Native (480p)", "2x (960p)", "2.25x (1080p)", "3x (1440p)", "4x (1920p)", "4.5x (2160p)", "5x (2400p)",
 						"6x (2880p)", "7x (3360p)", "8x (3840p)", "9x (4320p)", "10x (4800p)" },
-				{ 480, 960, 1440, 1920, 2160, 2400, 2880, 3360, 3840, 4320, 4800 }, config::RenderResolution, G::Video),
+				{ std::begin(ps5::supersampling::Sizes), std::end(ps5::supersampling::Sizes) }, config::RenderResolution, G::Video),
 		onOff("Widescreen", "Draw geometry outside of the normal 4:3 aspect ratio. May produce graphical glitches in the revealed areas.", "config.rend.WideScreen",
 				config::Widescreen, G::Video),
 		[] {
@@ -3407,12 +3424,26 @@ const std::vector<GameOption>& gameOptions()
 		// Rendering larger than the screen (ps5_aa.h). Presets first: a size and the filter that brings
 		// it down; any other pair is the player's own.
 		[] {
+			namespace ss = ps5::supersampling;
+			static const char *const presets[] = { "Maximum", "Quality", "Balanced", "Smooth", "Performance" };
+			static std::string labels[ss::Count];
+			std::vector<const char *> names;
+			std::vector<std::vector<int>> pairs;
+			for (int p = 0; p < ss::Count; p++)
+			{
+				const int lines = ss::linesFor((ss::Preset)p, ps5::screenLines());
+				const int filter = ss::filterFor((ss::Preset)p);
+				labels[p] = std::string(presets[p]) + " (" + timesNative(lines) + (filter == 3 ? ", Gaussian)" : ", Lanczos)");
+				names.push_back(labels[p].c_str());
+				pairs.push_back({ lines, filter });
+			}
+			names.push_back("Custom");
+			pairs.push_back({ GameOption::Any, GameOption::Any });
 			GameOption o = combined("Supersampling",
-					"Draw games larger than the screen and bring the picture down with a filter: the cleanest and crispest picture, for much more GPU work. If a game slows down or glitches, choose Performance or Per-triangle sorting. Custom is your own Internal resolution and Down-sampling.",
-					{ "Quality (9x, Lanczos)", "Smooth (9x, Gaussian)", "Performance (6x, Lanczos)", "Custom" },
+					"Draw games larger than the screen and bring the picture down with a filter: the cleanest and crispest picture, for more GPU work. The presets are for your Output resolution: Quality and Smooth draw twice its lines, Balanced one and a half times, Performance a third more, Maximum as many as there are. If a game slows down or glitches, choose a lighter one or Per-triangle sorting. Custom is your own Internal resolution and Down-sampling.",
+					names,
 					{ part("config.rend.Resolution", config::RenderResolution), part("ps5.Downsampling", ps5::aa::Downsampling) },
-					{ { 4320, 2 }, { 4320, 3 }, { 2880, 2 }, { GameOption::Any, GameOption::Any } },
-					GameOption::Video);
+					pairs, GameOption::Video);
 			// Custom gives back the pair there was before a preset was chosen.
 			const int custom = (int)o.combos.size() - 1;
 			o.set = [custom, get = o.get, preset = o.set](int v) {
@@ -3438,7 +3469,7 @@ const std::vector<GameOption>& gameOptions()
 				"How a picture larger than the screen is brought down to it. Soft averages every pixel a screen pixel covers; Lanczos keeps edges crisp; Gaussian is the smoothest.",
 				"ps5.Downsampling", { "Soft", "Lanczos", "Gaussian" }, { 0, 2, 3 }, ps5::aa::Downsampling, G::Video), { { 1, 0 } }),
 		pick("MSAA",
-				"Smooth the edges of 3D shapes as they are drawn (multisampling), without softening textures. Works with Per-triangle and Per-strip sorting, not Per-pixel. Goes well with SMAA at 4.5x.",
+				"Smooth the edges of 3D shapes as they are drawn (multisampling), without softening textures. Works with Per-triangle and Per-strip sorting, not Per-pixel. Goes well with SMAA at the screen's own size.",
 				"config.rend.MultiSampling", { "Off", "4x" }, { 1, 4 }, config::MultiSampling, G::Video),
 		onOff("SMAA",
 				"Smooth the jagged edges the game leaves, textures' too, at the size the picture is shown; on a picture smaller than the screen, before it is upscaled.",
@@ -7877,9 +7908,21 @@ std::vector<Category> buildCategories()
 		video.rows.push_back(r);
 	}
 	{
+		// The size of the picture handed to the console. It tells a title 3840 x 2160 whatever the
+		// screen is (PS5_Vulkan's findings), so the player says it.
+		Row r{ Row::Choice, "Output resolution",
+				"The resolution sent to the TV. On a 1080p or 1440p screen choose its own: PSFlyCast then brings the picture down itself, with the filter you choose, instead of the console, and the GPU has less to do. The Supersampling presets follow it. Takes effect the next time PSFlyCast starts." };
+		r.choices = { "4K (3840 x 2160)", "1440p (2560 x 1440)", "1080p (1920 x 1080)" };
+		r.values = { 2160, 1440, 1080 };
+		r.get = [] { return ps5::options().outputLines; };
+		r.set = [](int v) { ps5::options().outputLines = v; ps5::saveOptions(); };
+		r.restart = true;
+		video.rows.push_back(r);
+	}
+	{
 		// The front end's own: the driver takes the mode, or not, when Flycast starts.
 		Row r{ Row::Toggle, "120 Hz output",
-				"Output 4K at 120 Hz on a TV that supports it. Takes effect the next time PSFlyCast starts; About shows the current mode." };
+				"Output at 120 Hz on a TV that supports it. Takes effect the next time PSFlyCast starts; About shows the current mode." };
 		r.get = [] { return ps5::options().hz120 ? 1 : 0; };
 		r.set = [](int v) { ps5::options().hz120 = v != 0; ps5::saveOptions(); };
 		video.rows.push_back(r);

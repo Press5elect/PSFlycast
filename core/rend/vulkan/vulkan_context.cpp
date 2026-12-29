@@ -230,7 +230,9 @@ static vk::UniqueSurfaceKHR createPs5DisplaySurface(vk::Instance instance)
 	const vk::DisplayModePropertiesKHR *best = &modes[0];
 	auto score = [](const vk::DisplayModePropertiesKHR& m) {
 		const auto& p = m.parameters;
-		const int area = (int)(p.visibleRegion.width * p.visibleRegion.height);
+		// The Settings' Output resolution, or else the largest; the fastest of those.
+		const int area = (int)(p.visibleRegion.width * p.visibleRegion.height)
+				+ ((int)p.visibleRegion.height == ps5::screenLines() ? 1 << 28 : 0);
 		const int hz = (int)p.refreshRate;	// millihertz
 		return (long long)area * 1000000 + hz;
 	};

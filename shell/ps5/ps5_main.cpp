@@ -32,6 +32,8 @@
 #include "ps5_build.h"
 #include "ps5_diag.h"
 #include "ps5_frontend.h"
+#include "ps5_aa.h"
+#include "ps5_supersampling.h"
 #include "ps5_disc.h"
 #include "ps5_folders.h"
 #include "oslib/storage.h"
@@ -117,6 +119,12 @@ Options& options()
 	return currentOptions;
 }
 
+int screenLines()
+{
+	static const int lines = currentOptions.outputLines;
+	return lines;
+}
+
 void loadOptions(const std::string& dir)
 {
 	optionsFile = dir + "frontend.cfg";
@@ -161,6 +169,10 @@ void loadOptions(const std::string& dir)
 			currentOptions.defaults = value;
 		else if (!strcmp(key, "hz120"))
 			currentOptions.hz120 = value != 0;
+		else if (!strcmp(key, "output_lines"))
+			currentOptions.outputLines = value == 1080 || value == 1440 ? value : 2160;
+		else if (!strcmp(key, "preset_lines"))
+			currentOptions.presetLines = value == 1080 || value == 1440 ? value : 2160;
 		else if (!strcmp(key, "group_discs"))
 			currentOptions.groupDiscs = value != 0;
 		else if (!strcmp(key, "show_hidden"))
@@ -374,7 +386,7 @@ void saveOptions()
 			"disc_drive = %d\ndisc_speed = %d\nthreaded_recording = %d\ngpu_wait_spin_us = %d\ngpu_wait_sleep_us = %d\n"
 			"short_queue = %d\nnet_buffers = %d\nlogs = %d\nlog_place = %d\nlog_sync = %d\n"
 			"menu_vibration = %d\ncircle_confirms = %d\nstart_page = %d\nclassic_ui = %d\n"
-			"sinden = %d\nsinden_border = %d\nsinden_offset_x = %d\nsinden_offset_y = %d\n",
+			"sinden = %d\nsinden_border = %d\nsinden_offset_x = %d\nsinden_offset_y = %d\noutput_lines = %d\npreset_lines = %d\n",
 			currentOptions.view, (int)currentOptions.covers, (int)currentOptions.usb, (int)currentOptions.ramCache,
 			currentOptions.source, currentOptions.defaults, (int)currentOptions.hz120, (int)currentOptions.groupDiscs,
 			currentOptions.skin, currentOptions.accent, currentOptions.backdrop, currentOptions.motion,
@@ -387,7 +399,8 @@ void saveOptions()
 			currentOptions.gpuWaitSleepUs, (int)currentOptions.shortQueue, (int)currentOptions.netBuffers,
 			(int)currentOptions.logs, currentOptions.logPlace, currentOptions.logSync,
 			(int)currentOptions.menuVibration, (int)currentOptions.circleConfirms, currentOptions.startPage, (int)currentOptions.classicUi,
-			currentOptions.sinden, currentOptions.sindenBorder, currentOptions.sindenOffsetX, currentOptions.sindenOffsetY);
+			currentOptions.sinden, currentOptions.sindenBorder, currentOptions.sindenOffsetX, currentOptions.sindenOffsetY,
+			currentOptions.outputLines, currentOptions.presetLines);
 	// The quick menu's arrangement: only the kinds that were moved or hidden.
 	int used = length;
 	for (int kind = 0; kind < Options::QuickKinds && used > 0 && used < (int)sizeof(text); kind++)
@@ -1191,6 +1204,22 @@ int main(int argc, char *argv[])
 			ps5::diag::mark("settings: widescreen game patches off (v1.3.4 default)");
 		}
 		ps5::options().defaults = 11;
+		ps5::saveOptions();
+	}
+	// A Supersampling preset follows the screen: another Output resolution since the last start
+	// makes it that screen's. (A game's own values stay as they are.)
+	if (ps5::options().presetLines != ps5::screenLines())
+	{
+		const std::pair<int, int> now((int)config::RenderResolution, (int)ps5::aa::Downsampling);
+		const auto fitted = ps5::supersampling::forScreen(now, ps5::options().presetLines, ps5::screenLines());
+		if (fitted != now)
+		{
+			config::RenderResolution.set(fitted.first);
+			SaveSettings();
+		}
+		ps5::diag::mark("settings: %d lines sent to the screen, %d before; internal resolution %d lines, %d before",
+				ps5::screenLines(), ps5::options().presetLines, fitted.first, now.first);
+		ps5::options().presetLines = ps5::screenLines();
 		ps5::saveOptions();
 	}
 	// What a new install has for each setting, for the Settings' "changed from default".
