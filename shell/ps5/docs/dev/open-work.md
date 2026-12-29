@@ -13,6 +13,7 @@ Builds 94 to 101 (v1.3.5 to v1.3.9) have not been run on a console. What each ne
 | 95, v1.3.6 | the elevation helper's counted root references (protocol 2); the boot log ring; finding servers |
 | 96, v1.3.7 | 4 MiB network buffers (a share's speed); driver patches 0003 and 0004; payload SDK `e105cf6` |
 | 97, v1.3.8 | the log settings; fewer writes (library file, pipeline cache, states, configs) |
+| 142, v1.4.8 test build | the picture and the GPU figure at each Supersampling preset, and at 4.5x with MSAA 4x (Per-triangle; the log's `MSAA 4x`) and SMAA; that a saved FSR 1, Bilinear or CAS shows as its new name. MSAA has run on a PC's software renderer only |
 | 141, v1.4.8 test build | the CPU figure of the frame rate line in Windows CE games, against build 140 at the same place and the same SH4 clock (the log's `busy:` lines); that nothing stops or runs at a wrong speed: `core/hw/sh4/dyna/waitloop.cpp` skips the rounds of loops that change nothing, `idle.h` the idle loop of the Windows CE kernel |
 | 140, v1.4.7 (reported working as a whole) | on firmware 14.20 to 14.42, `usb: sandbox elevation granted` and a trophy notification. PSFlyCast asks for no fixed address, so the random ones of firmware 14 should not matter; no log from there yet. An arcade twin-stick game with a ninth button: Triangle is it, in a new layout and in one saved before |
 | 137, v1.4.6 | the release: build 136's code, the version and its notes |
@@ -191,6 +192,10 @@ Move Management does not receive it yet (its PROTOCOL.md).
   `nfs://` folders in `network.cfg` and in Settings > Library > Network, and libnfs's licence
   (LGPL-2.1) in `release/components.json`.
 - **Debanding** (OGBox's): not asked for in the end; SSAA and SMAA are in (build after 99).
+- **Lanczos 3, a Kaiser sinc and Mitchell-Netravali down-sampling, and SMAA Ultra**: made and measured for v1.4.8
+  (seven games' 3D against 8640 lines), and left out. Lanczos 3 and Kaiser differ from Lanczos 2 by at most 7 of
+  255 in all but one pixel in a thousand, and are less close; Mitchell lies within 10 of both Lanczos and the
+  Gaussian; Ultra is as close as High.
 - **FSR's picture zoomed about its middle** (Press5elect, 2026-11-15, the same as GitHub issue 4's
   "stretched"): with FSR the picture shows its middle, larger (about 1.12 across and 1.5 down at
   4x on a 4K screen), at every internal resolution; CAS shows it right. Not found yet. Checked: the

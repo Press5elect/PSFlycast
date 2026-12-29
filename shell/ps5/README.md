@@ -89,13 +89,31 @@ build, as does Settings > About.
 
 ## New in v1.4.8
 
+Added:
+
+- **MSAA 4x** (Settings > Video, a game's too; off by default): the edges of 3D shapes are smoothed as
+  they are drawn, and textures stay as sharp as they are. For Per-triangle and Per-strip sorting.
+- **Supersampling presets**: Quality (9x, Lanczos), Smooth (9x, Gaussian), Performance (6x, Lanczos)
+  and Custom.
+- **Gaussian** down-sampling, the smoothest.
+
 Changed:
 
+- **Choices that made next to no difference to the picture are gone**, after measuring them on seven games' 3D
+  against the same moment drawn at 8640 lines. Upscaling: FSR 1 is FSR 1 (soft) now, which is
+  closer to the game, and CAS has one strength; Sharpening is NIS's. Down-sampling: Bilinear is Soft now, and Sharp is
+  called Lanczos. A setting saved with one of these keeps working.
+- **Lanczos down-sampling** reads every pixel it should above three times the screen's size.
 - **Less processor use while a game waits.** Many games, Windows CE ones most of all, spend much of the
   console's time going round a loop until the next picture or the next key, and the emulator ran every
   round of it. It now goes straight to the next event when a round is seen to change nothing. On a PC
   the emulator's thread needs 25 to 78% less time in the six Windows CE games tried, and a third to
   three quarters less in three of the eight others; in games that don't wait like this it is as before.
+
+Fixed:
+
+- **A game that moves its picture by a few pixels** was moved by too little above Native resolution, and
+  a picture as large as the screen was blurred by half a pixel in doing so.
 
 ## New in v1.4.7
 
