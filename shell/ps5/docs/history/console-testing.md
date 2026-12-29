@@ -5,7 +5,11 @@ first. Each later version adds its own paragraph at the top. Say plainly what wa
 
 ## v1.4.8
 
-Test build 146 has not run on a console yet. Its Anti-aliasing row was checked on a PC, but MSAA 2x
+Test build 147 has not run on a console yet. In a scroll through 240 covers on a PC, the longest the
+drawing thread waited for them went from about 100 ms to 3 ms.
+
+Test build 146 was run on a console by Press5elect, who reported on its settings and a slow Grid; no
+measurements. Its Anti-aliasing row was checked on a PC, but MSAA 2x
 only compiled: the PC's Vulkan driver has 4x alone.
 
 Test build 145 was run on a console by Press5elect, who reported on its settings; no measurements. Its texture upscaling was compared on a PC (the software
