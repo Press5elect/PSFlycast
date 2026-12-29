@@ -190,6 +190,9 @@ public:
 		// Enabling texture upscaling or dumping also disables this mode.
 		return (tcw.PixelFmt == PixelPal4 || tcw.PixelFmt == PixelPal8)
 				&& config::TextureUpscale == 1
+#ifdef USE_RTE
+				&& config::TextureUpscaleGpu == 0
+#endif
 				&& !config::DumpTextures
 				&& !custom_texture.enabled()
 				&& tsp.FilterMode <= 1

@@ -448,6 +448,7 @@ constexpr bool Clipping = true;
 #ifndef LIBRETRO
 extern Option<int> TextureUpscale;
 extern Option<int> MaxFilteredTextureSize;
+extern Option<int> TextureUpscaleGpu;	// 0: off, 1: edge-keeping, 2: Real-ESRGAN (rend/vulkan/texture_enhancer.h). Replaces TextureUpscale
 extern Option<int> PerPixelLayers;
 #endif
 extern Option<float> ExtraDepthScale;

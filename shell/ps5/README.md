@@ -93,6 +93,9 @@ Added:
 
 - **MSAA 4x** (Settings > Video, a game's too; off by default): the edges of 3D shapes are smoothed as
   they are drawn, and textures stay as sharp as they are. For Per-triangle and Per-strip sorting.
+- **Texture upscaling on the GPU** (Settings > Video, a game's too; off by default): the game's textures
+  are redrawn four times larger. Edge-keeping gives smooth, clean edges at little cost; Real-ESRGAN, a
+  trained network, also redraws the detail, over the frames that follow. It is OGBox's, through RTE.
 - **Output resolution** (Settings > Video): 4K, 1440p or 1080p, for the screen you have. It was always
   4K, which the console shrinks for a smaller screen.
 - **Supersampling presets** that follow it: Maximum, Quality, Balanced, Smooth, Performance and Custom.
@@ -106,6 +109,7 @@ Changed:
   against the same moment drawn at 8640 lines. Upscaling: FSR 1 is FSR 1 (soft) now, which is
   closer to the game, and CAS has one strength; Sharpening is NIS's. Down-sampling: Bilinear is Soft now, and Sharp is
   called Lanczos. A setting saved with one of these keeps working.
+- **Pixel art upscaling** is the new name of the xBRZ texture upscaling. It works as before.
 - **Lanczos down-sampling** reads every pixel it should above three times the screen's size.
 - **Less processor use while a game waits.** Many games, Windows CE ones most of all, spend much of the
   console's time going round a loop until the next picture or the next key, and the emulator ran every
@@ -1227,6 +1231,7 @@ What is in this build, and whose it is:
 | Network shares | [libsmb2](https://github.com/sahlberg/libsmb2), by Ronnie Sahlberg | LGPL-2.1 |
 | Game videos, the Sinden Lightgun's camera | [FFmpeg](https://ffmpeg.org) n9.1 (libavformat, libavcodec, libavutil; H.264, AAC, MP3 and MJPEG decoding only), built from its source by `shell/ps5/tools/build-ffmpeg.sh` | LGPL-2.1-or-later |
 | RAR archives (`shell/ps5/third_party/unarr`) | [libunarr](https://github.com/selmf/unarr), by the unarr project, unmodified (RAR reader only) | LGPL-3.0 |
+| Texture upscaling (`shell/ps5/third_party/rte`) | RTE by Press5elect, with parts of OGBox by Press5elect, unmodified; with Real-ESRGAN's trained network (BSD 3-Clause), FSRCNN's (Apache 2.0), AMD FSR 1 (MIT) and a port of xBRZ (GPL-3.0) | GPL-3.0-or-later |
 | Frame generation, second way: AMD FSR3's optical flow (`shell/ps5/third_party/ps5-framegen`) | [ps5-framegen](https://github.com/Swordpdf/ps5-framegen) by swordpdf, unmodified, with AMD's FidelityFX SDK 2.3.0 shaders | GPL-3.0-or-later; AMD's shaders MIT |
 | Frame generation, third way: MihawkGen (`shell/ps5/third_party/mihawkgen`) | [PS5_MihawkGen](https://github.com/mihawk-99/PS5_MihawkGen) by Mihawk, unmodified, with its trained network | GPL-3.0-or-later |
 | Upscaling (`shell/ps5/fsr`) | [FidelityFX Super Resolution 1.0](https://github.com/GPUOpen-Effects/FidelityFX-FSR), by AMD | MIT |

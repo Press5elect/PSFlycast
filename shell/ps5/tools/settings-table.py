@@ -113,11 +113,16 @@ row("rend.TextureFiltering", "choice", "M", "Texture Filtering",
 row("rend.Mipmaps", "toggle", "X", "Mipmaps",
     "Use smaller versions of textures when they appear farther away. Disable for a sharper but noisier picture.", was="Mipmaps",
     flags="g", demo=1)
-row("rend.TextureUpscale", "choice", "X", "Texture Upscaling",
-    "Upscale textures with the xBRZ algorithm. Only on fast platforms and for certain 2D games", "F", was="Texture upscaling",
+row("rend.TextureUpscaleGpu", "choice", "M", "Texture Upscaling",
+    "Redraw the game's textures 4x larger on the GPU. Edge-Keeping: Smoother, cleaner edges, at little cost. Real-ESRGAN: "
+    "A trained network that also redraws the detail; uses more of the GPU. Replaces Pixel Art Upscaling.",
+    choices=["Off", "Edge-Keeping", "Real-ESRGAN"], flags="g", demo=0)
+row("rend.TextureUpscale", "choice", "X", "Pixel Art Upscaling",
+    "Upscale textures with the xBRZ algorithm. Only for certain 2D games. Uses the CPU. Has no effect while Texture Upscaling "
+    "is on.", "f", was="Texture upscaling",
     choices=["Off", "2x", "4x", "6x"], flags="g")
-row("rend.MaxFilteredTextureSize", "choice", "X", "Texture Max Size",
-    "Textures larger than this dimension squared will not be upscaled", "F", was="Upscale textures up to",
+row("rend.MaxFilteredTextureSize", "choice", "X", "Pixel Art Max Size",
+    "Textures larger than this dimension squared will not be upscaled by Pixel Art Upscaling", "f", was="Upscale textures up to",
     choices=["64", "128", "256", "512", "1024"], flags="g", demo=2)
 row("rend.CustomTextures", "toggle", "M", "Load Custom Textures",
     "Load custom/high-res textures from data/textures/<game id>.", "F", was="Custom textures", flags="g")

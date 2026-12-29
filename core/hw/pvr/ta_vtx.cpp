@@ -10,7 +10,12 @@
 #include "Renderer_if.h"
 #include "cfg/option.h"
 
+#ifdef USE_RTE
+#include "rend/TexCache.h"
+#endif
+
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 #define TACALL DYNACALL
@@ -1194,6 +1199,53 @@ private:
 static void getRegionTileClipping(u32& xmin, u32& xmax, u32& ymin, u32& ymax);
 static void getRegionSettings(int passNumber, RenderPass& pass);
 
+#ifdef USE_RTE
+static void collectTextureTiles(const std::vector<PolyParam>& polys, int first, int end, rend_context& ctx)
+{
+	for (int i = first; i < end; i++)
+	{
+		const PolyParam& pp = polys[i];
+		if (!pp.pcw.Texture || pp.texture == nullptr || pp.count != 4 || pp.isNaomi2())
+			continue;
+		const Vertex *v = &ctx.verts[pp.first];
+		const float width = pp.texture->width, height = pp.texture->height;
+		const auto [left, right] = std::minmax({ v[0].u, v[1].u, v[2].u, v[3].u });
+		const auto [top, bottom] = std::minmax({ v[0].v, v[1].v, v[2].v, v[3].v });
+		TextureTile tile{ pp.texture };
+		const float edges[4] = { left * width, top * height, right * width, bottom * height };
+		// Whole texels only, and at least 4 of them
+		bool flat = edges[0] > -0.1f && edges[1] > -0.1f && edges[2] < width + 0.1f && edges[3] < height + 0.1f;
+		for (float edge : edges)
+			flat = flat && std::abs(edge - std::round(edge)) < 0.1f;
+		if (!flat || edges[2] - edges[0] < 3.5f || edges[3] - edges[1] < 3.5f)
+			continue;
+		tile.u0 = (u16)std::lround(edges[0]);
+		tile.v0 = (u16)std::lround(edges[1]);
+		tile.u1 = (u16)std::lround(edges[2]);
+		tile.v1 = (u16)std::lround(edges[3]);
+		// Each corner at a corner, u along x and v along y
+		int corners = 0;
+		bool xSet[2]{}, ySet[2]{};
+		for (int j = 0; j < 4 && flat; j++)
+		{
+			const bool r = v[j].u * width > (tile.u0 + tile.u1) / 2.f;
+			const bool b = v[j].v * height > (tile.v0 + tile.v1) / 2.f;
+			corners |= 1 << (r * 2 + b);
+			float& x = r ? tile.x1 : tile.x0;
+			float& y = b ? tile.y1 : tile.y0;
+			flat = std::abs(v[j].u * width - (r ? tile.u1 : tile.u0)) < 0.1f
+					&& std::abs(v[j].v * height - (b ? tile.v1 : tile.v0)) < 0.1f
+					&& (!xSet[r] || std::abs(x - v[j].x) < 0.1f) && (!ySet[b] || std::abs(y - v[j].y) < 0.1f);
+			x = v[j].x;
+			y = v[j].y;
+			xSet[r] = ySet[b] = true;
+		}
+		if (flat && corners == 15)
+			ctx.textureTiles.push_back(tile);
+	}
+}
+#endif
+
 static void parseRenderPass(RenderPass& pass, const RenderPass& previousPass, rend_context& ctx, bool primRestart)
 {
 	const bool perPixel = config::RendererType == RenderType::OpenGL_OIT
@@ -1202,6 +1254,14 @@ static void parseRenderPass(RenderPass& pass, const RenderPass& previousPass, re
 			|| config::RendererType == RenderType::Metal_OIT;
 	const bool mergeTranslucent = config::PerStripSorting || perPixel;
 
+#ifdef USE_RTE
+	if (config::TextureUpscaleGpu != 0 && !ctx.isRTT)
+	{
+		collectTextureTiles(ctx.global_param_op, previousPass.op_count, pass.op_count, ctx);
+		collectTextureTiles(ctx.global_param_pt, previousPass.pt_count, pass.pt_count, ctx);
+		collectTextureTiles(ctx.global_param_tr, previousPass.tr_count, pass.tr_count, ctx);
+	}
+#endif
 	if (config::RenderResolution > 480 && !config::EmulateFramebuffer && config::FixUpscaleBleedingEdge)
 	{
 		fix_texture_bleeding(ctx.global_param_op, previousPass.op_count, pass.op_count, ctx);

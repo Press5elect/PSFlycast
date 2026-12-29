@@ -55,3 +55,11 @@ else()
         target_compile_definitions(${PROJECT_NAME} PRIVATE ImTextureID=ImU64)
     endif()
 endif()
+
+# Larger versions of the game's textures (texture_enhancer.h): the PS5 title's, and a PC build's with -DUSE_RTE=ON
+if(FLYCAST_PS5 OR USE_RTE)
+    target_sources(${PROJECT_NAME} PRIVATE
+            texture_enhancer.cpp
+            texture_enhancer.h)
+    include(${CMAKE_SOURCE_DIR}/shell/ps5/rte.cmake)
+endif()

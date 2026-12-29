@@ -564,6 +564,9 @@ vk::CommandBuffer TextureDrawer::BeginRenderPass()
 		pvrWidth = wpo2;
 		pvrHeight = hpo2;
 		texture = textureCache->getRTTexture(textureAddr, rendContext->fb_W_CTRL.fb_packmode, wpo2, hpo2);
+#ifdef USE_RTE
+		texture->forgetEnhanced();
+#endif
 		if (textureCache->IsInFlight(texture, false))
 		{
 			texture->readOnlyImageView = *texture->imageView;

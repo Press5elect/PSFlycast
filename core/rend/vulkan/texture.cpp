@@ -19,6 +19,9 @@
     along with Flycast.  If not, see <https://www.gnu.org/licenses/>.
 */
 #include "texture.h"
+#ifdef USE_RTE
+#include "rte/vk.h"
+#endif
 #include "frame_counters.h"
 
 #include <algorithm>
@@ -220,6 +223,11 @@ void Texture::UploadToGPU(int width, int height, const u8 *data, bool mipmapped,
 	else
 		isNew = false;
 	SetImage(dataSize, data, isNew, mipmapped && !mipmapsIncluded);
+#ifdef USE_RTE
+	// (Only the textures of the cache are given a flight manager.)
+	if (flightManager != nullptr && TextureEnhancer::Instance() != nullptr)
+		TextureEnhancer::Instance()->defined(this, width, height, mipmapLevels, format, data, dataSize);
+#endif
 }
 
 bool Texture::canUploadRows(int width, int height) const
@@ -288,6 +296,9 @@ bool Texture::uploadCustomTexture(const PreparedCustomTexture& customTexture, bo
 	if (!(bool)commandBuffer || customTexture.bytes.size() > UINT32_MAX)
 		return false;
 	validatePreparedCustomTexture(customTexture);
+#ifdef USE_RTE
+	forgetEnhanced();
+#endif
 	const vk::Format newFormat = customVkFormat(customTexture.nativeFormat);
 	if (newFormat == vk::Format::eUndefined || (image && flightManager == nullptr))
 		return false;
@@ -394,6 +405,9 @@ bool Texture::useGpuPreloadedTexture(const GpuPreloadedTexture::Ptr& texture)
 			return false;
 		deferDeleteResource(flightManager);
 	}
+#ifdef USE_RTE
+	forgetEnhanced();
+#endif
 	vulkanGpuPreloadedTexture = vulkanTexture.get();
 	format = vulkanTexture->texture.format;
 	extent = vulkanTexture->texture.extent;
@@ -407,6 +421,9 @@ bool Texture::useGpuPreloadedTexture(const GpuPreloadedTexture::Ptr& texture)
 
 bool Texture::Delete()
 {
+#ifdef USE_RTE
+	forgetEnhanced();
+#endif
 	vulkanGpuPreloadedTexture = nullptr;
 	return BaseTextureCacheData::Delete();
 }
@@ -430,6 +447,35 @@ vk::ImageView Texture::GetReadOnlyImageView() const
 		return vulkanGpuPreloadedTexture->texture.GetReadOnlyImageView();
 	return readOnlyImageView ? readOnlyImageView : imageView.get();
 }
+
+vk::ImageView Texture::GetPolygonImageView() const
+{
+#ifdef USE_RTE
+	if (enhancerId != TextureEnhancer::None && !readOnlyImageView && TextureEnhancer::Instance() != nullptr)
+	{
+		const vk::ImageView enhanced = TextureEnhancer::Instance()->view(this);
+		if (enhanced)
+			return enhanced;
+	}
+#endif
+	return GetReadOnlyImageView();
+}
+
+#ifdef USE_RTE
+bool Texture::enhancerSource(rte::vk::Source& source) const
+{
+	if (!image || customTextureResource || vulkanGpuPreloadedTexture != nullptr)
+		return false;
+	source.image = *image;
+	source.view = *imageView;
+	source.format = (VkFormat)format;
+	source.w = extent.width;
+	source.h = extent.height;
+	source.levels = mipmapLevels;
+	source.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+	return true;
+}
+#endif
 
 CustomTextureCapabilities Texture::getCustomTextureCapabilities()
 {

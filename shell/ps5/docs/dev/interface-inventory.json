@@ -1004,6 +1004,7 @@
   "Z / C"
  ],
  "acknowledged": {
+  "Upscale textures up to": "\"Upscale pixel art up to\": it goes with Pixel art upscaling, the new name of the xBRZ texture upscaling",
   "Sharp (SSAA, Lanczos)": "Down-sampling's Sharp is called Lanczos now (the same value)",
   "Soft (SSAA)": "Down-sampling's Soft is called Soft",
   "Bilinear": "Down-sampling's Bilinear is Soft now: the same picture up to twice the screen's size, and Soft's is better beyond",

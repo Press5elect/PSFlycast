@@ -135,7 +135,7 @@ void DescriptorSets::bindPerPolyDescriptorSets(vk::CommandBuffer cmdBuffer, cons
 		if (poly.texture != nullptr)
 		{
 			imageInfo = vk::DescriptorImageInfo(samplerManager->GetSampler(poly, punchThrough),
-					((Texture *)poly.texture)->GetReadOnlyImageView(), vk::ImageLayout::eShaderReadOnlyOptimal);
+					((Texture *)poly.texture)->GetPolygonImageView(), vk::ImageLayout::eShaderReadOnlyOptimal);
 			if (!poly.isNaomi2())
 			{
 				vk::DescriptorSet& sharedSet = textureDescSets[TextureKey{ imageInfo.sampler, imageInfo.imageView }];

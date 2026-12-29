@@ -112,7 +112,7 @@ void OITDescriptorSets::bindPerPolyDescriptorSets(vk::CommandBuffer cmdBuffer, c
 		vk::DescriptorImageInfo imageInfo0;
 		if (poly.texture != nullptr)
 		{
-			imageInfo0 = vk::DescriptorImageInfo{ samplerManager->GetSampler(poly, punchThrough, false), ((Texture *)poly.texture)->GetReadOnlyImageView(),
+			imageInfo0 = vk::DescriptorImageInfo{ samplerManager->GetSampler(poly, punchThrough, false), ((Texture *)poly.texture)->GetPolygonImageView(),
 					vk::ImageLayout::eShaderReadOnlyOptimal };
 			writeDescriptorSets.emplace_back(perPolyDescSet, 0, 0, vk::DescriptorType::eCombinedImageSampler, imageInfo0);
 		}
@@ -123,7 +123,7 @@ void OITDescriptorSets::bindPerPolyDescriptorSets(vk::CommandBuffer cmdBuffer, c
 		vk::DescriptorImageInfo imageInfo1;
 		if (poly.texture1 != nullptr)
 		{
-			imageInfo1 = vk::DescriptorImageInfo{ samplerManager->GetSampler(poly, punchThrough, true), ((Texture *)poly.texture1)->GetReadOnlyImageView(),
+			imageInfo1 = vk::DescriptorImageInfo{ samplerManager->GetSampler(poly, punchThrough, true), ((Texture *)poly.texture1)->GetPolygonImageView(),
 				vk::ImageLayout::eShaderReadOnlyOptimal };
 			writeDescriptorSets.emplace_back(perPolyDescSet, 1, 0, vk::DescriptorType::eCombinedImageSampler, imageInfo1);
 		}

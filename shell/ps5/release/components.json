@@ -644,6 +644,48 @@
    ]
   },
   {
+   "id": "rte",
+   "name": "RTE by Press5elect, with parts from OGBox by Press5elect (the Texture upscaling setting), and in it Real-ESRGAN's and FSRCNN's trained networks, FidelityFX Super Resolution 1.0 and a port of xBRZ",
+   "kind": "code",
+   "licence": "GPL-3.0-or-later, with BSD-3-Clause, Apache-2.0, MIT and GPL-3.0 parts",
+   "copyright": [
+    "Copyright (C) 2026 Press5elect",
+    "Copyright (c) 2021, Xintao Wang (Real-ESRGAN)",
+    "Copyright (c) 2021 Advanced Micro Devices, Inc. (FidelityFX Super Resolution)",
+    "Saafke (FSRCNN_Tensorflow's trained models)",
+    "Copyright (C) Zenju (xBRZ)"
+   ],
+   "texts": [
+    {
+     "from": "shell/ps5/third_party/rte/LICENSE",
+     "to": "GPL-3.0.txt"
+    },
+    {
+     "from": "shell/ps5/third_party/rte/NOTICE",
+     "to": "RTE-NOTICE.txt"
+    },
+    {
+     "from": "shell/ps5/third_party/rte/licenses/Real-ESRGAN-LICENSE.txt",
+     "to": "Real-ESRGAN-LICENSE.txt"
+    },
+    {
+     "from": "shell/ps5/third_party/rte/licenses/FSRCNN_Tensorflow-LICENSE.txt",
+     "to": "FSRCNN_Tensorflow-LICENSE.txt"
+    },
+    {
+     "from": "shell/ps5/third_party/rte/licenses/FidelityFX-FSR-LICENSE.txt",
+     "to": "FidelityFX-FSR-LICENSE.txt"
+    }
+   ],
+   "source": {
+    "kind": "in-tree"
+   },
+   "modifications": "Unmodified: RTE at d3f971bac14743280e1bac1dc5bb33a3c1f3d49c, in shell/ps5/third_party/rte, without its C interface, tests and examples. core/rend/vulkan/texture_enhancer.cpp drives it.",
+   "files": [
+    "eboot.bin"
+   ]
+  },
+  {
    "id": "mihawkgen",
    "name": "MihawkGen (the third way of making frames between the game's: a trained network)",
    "kind": "code",

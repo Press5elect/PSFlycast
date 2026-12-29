@@ -705,6 +705,10 @@ bool BaseTextureCacheData::Update()
 
 	// Figure out if we really need to use a 32-bit pixel buffer
 	bool textureUpscaling = config::TextureUpscale > 1
+#ifdef USE_RTE
+			// The graphics chip does it instead
+			&& config::TextureUpscaleGpu == 0
+#endif
 			// Don't process textures that are too big
 			&& (int)(width * height) <= config::MaxFilteredTextureSize * config::MaxFilteredTextureSize
 			// Don't process YUV textures

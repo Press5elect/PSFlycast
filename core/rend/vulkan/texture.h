@@ -22,6 +22,7 @@
 #include "vulkan_context.h"
 #include "buffer.h"
 #include "rend/TexCache.h"
+#include "texture_enhancer.h"
 
 #include <algorithm>
 #include <cmath>
@@ -35,6 +36,9 @@
 void setImageLayout(vk::CommandBuffer const& commandBuffer, vk::Image image, vk::Format format, u32 mipmapLevels, vk::ImageLayout oldImageLayout, vk::ImageLayout newImageLayout);
 
 class VulkanGpuPreloadedTexture;
+#ifdef USE_RTE
+namespace rte::vk { struct Source; }
+#endif
 
 class Texture final : public BaseTextureCacheData
 {
@@ -60,6 +64,9 @@ public:
 		std::swap(customTextureResource, other.customTextureResource);
 		std::swap(vulkanGpuPreloadedTexture, other.vulkanGpuPreloadedTexture);
 	}
+#ifdef USE_RTE
+	~Texture() override { forgetEnhanced(); }
+#endif
 
 	void UploadToGPU(int width, int height, const u8 *data, bool mipmapped, bool mipmapsIncluded = false) override;
 	bool canUploadRows(int width, int height) const override;
@@ -76,6 +83,8 @@ public:
 	vk::ImageView GetImageView() const;
 	vk::Image GetImage() const;
 	vk::ImageView GetReadOnlyImageView() const;
+	// What a polygon reads: the texture, or its upscaled image
+	vk::ImageView GetPolygonImageView() const;
 	void SetCommandBuffer(vk::CommandBuffer commandBuffer, FlightManager *manager = nullptr) {
 		this->commandBuffer = commandBuffer;
 		this->flightManager = manager;
@@ -83,6 +92,15 @@ public:
 	bool Force32BitTexture(TextureType type) const override { return !VulkanContext::Instance()->IsFormatSupported(type); }
 	vk::Extent2D getSize() const { return extent; }
 	void deferDeleteResource(FlightManager *manager);
+#ifdef USE_RTE
+	// Its picture is no longer one that can be upscaled
+	void forgetEnhanced() {
+		if (enhancerId != TextureEnhancer::None && TextureEnhancer::Instance() != nullptr)
+			TextureEnhancer::Instance()->forget(this);
+	}
+	bool enhancerSource(rte::vk::Source& source) const;
+	u32 enhancerId = TextureEnhancer::None;
+#endif
 
 private:
 	void Init(u32 width, u32 height, vk::Format format ,u32 dataSize, bool mipmapped, bool mipmapsIncluded);

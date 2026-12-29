@@ -7,8 +7,8 @@
 	For the overlay's GPU usage. Every submission to the graphics queue gets a timestamp before its
 	first command buffer and one after its last (two small command buffers of their own, so that the
 	renderers know nothing of it), and the time covered by any of them is added up: work that
-	overlaps counts once. Measured only while the overlay asks for it (wanted), else nothing is
-	recorded.
+	overlaps counts once. Measured only while the overlay (wanted) or the texture upscaling (wantedToo)
+	asks for it, else nothing is recorded.
 */
 #pragma once
 #include "vulkan.h"
@@ -22,6 +22,7 @@
 namespace gputime
 {
 inline std::atomic<bool> wanted{false};			// the overlay shows it
+inline std::atomic<bool> wantedToo{false};		// the texture upscaling shares what is left (texture_enhancer.cpp)
 inline std::atomic<uint64_t> busyNs{0};			// only grows
 
 class Timer
@@ -66,7 +67,7 @@ public:
 		collect();
 		// (Half of the slots at most are out, so that a slot's command buffers have long ended when it is
 		// used again.) Too many are: this submission is not measured.
-		if (!wanted.load(std::memory_order_relaxed) || next - first >= Slots / 2)
+		if ((!wanted.load(std::memory_order_relaxed) && !wantedToo.load(std::memory_order_relaxed)) || next - first >= Slots / 2)
 			return;
 		const uint32_t slot = (uint32_t)(next % Slots);
 		try {

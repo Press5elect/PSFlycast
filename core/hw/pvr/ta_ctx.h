@@ -242,6 +242,15 @@ struct Rect
 	}
 };
 
+// A flat piece of a texture, as 2D backgrounds and sprites are put together: its texels, and
+// where their edges are on the screen. (Only with rend.TextureUpscaleGpu, see rend/vulkan/texture_enhancer.h)
+struct TextureTile
+{
+	BaseTextureCacheData *texture;
+	u16 u0, v0, u1, v1;
+	float x0, y0, x1, y1;	// at u0, v0, u1, v1
+};
+
 struct rend_context
 {
 	f32 fZ_max;
@@ -274,6 +283,7 @@ struct rend_context
 	std::vector<PolyParam> global_param_tr;
 	std::vector<RenderPass> render_passes;
 	std::vector<SortedTriangle> sortedTriangles;
+	std::vector<TextureTile> textureTiles;
 
 	std::vector<N2Matrix> matrices;
 	std::vector<N2LightModel> lightModels;
@@ -289,6 +299,7 @@ struct rend_context
 		global_param_mvo_tr.clear();
 		render_passes.clear();
 		sortedTriangles.clear();
+		textureTiles.clear();
 
 		// Reserve space for background poly
 		global_param_op.emplace_back();

@@ -65,6 +65,14 @@ protected:
 		viewport.height = h;
 	}
 
+	// The textures are about to be made again: what is being drawn has to end first
+	bool texturesReset() const {
+#ifdef USE_RTE
+		if (textureEnhancer.settingChanged())
+			return true;
+#endif
+		return resetTextureCache;
+	}
 	void CheckFogTexture();
 	void CheckPaletteTexture();
 	bool presentFramebuffer();
@@ -91,6 +99,10 @@ protected:
 	CommandPool texCommandPool;
 	std::vector<std::unique_ptr<Texture>> framebufferTextures;
 	int framebufferTexIndex = 0;
+#ifdef USE_RTE
+	// (Before the textures, which leave it when they go)
+	TextureEnhancer textureEnhancer;
+#endif
 	TextureCache textureCache;
 	vk::Extent2D viewport;
 	vk::CommandBuffer texCommandBuffer;

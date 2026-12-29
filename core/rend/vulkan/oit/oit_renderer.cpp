@@ -83,7 +83,7 @@ public:
 				BaseInit(screenDrawer.GetRenderPass(), 2);
 				emulateFramebuffer = config::EmulateFramebuffer;
 			}
-			else if (ctx->rend.isRTT || resetTextureCache) {
+			else if (ctx->rend.isRTT || texturesReset()) {
 				screenDrawer.EndFrame();
 			}
 			BaseVulkanRenderer::Process(ctx);

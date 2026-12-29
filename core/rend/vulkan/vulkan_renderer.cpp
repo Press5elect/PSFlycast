@@ -73,6 +73,9 @@ void BaseVulkanRenderer::Term()
 #endif
 	framebufferDrawer.reset();
 	quadPipeline.reset();
+#ifdef USE_RTE
+	textureEnhancer.term();
+#endif
 	textureCache.Clear();
 	clearGpuPreloadedTextures();
 	fogTexture = nullptr;
@@ -132,6 +135,10 @@ void BaseVulkanRenderer::gameEnded()
 		// The drawers end what they have open first (VulkanRenderer, OITVulkanRenderer).
 		clearTextureCache();
 		clearGpuPreloadedTextures();
+#ifdef USE_RTE
+		GetContext()->WaitIdle();
+		textureEnhancer.term();
+#endif
 		// Copies of the frame buffer: kept until the frames that may show them are done.
 		const size_t copies = framebufferTextures.size();
 		if (!framebufferTextures.empty())
@@ -152,6 +159,7 @@ void BaseVulkanRenderer::saySettings()
 			"NIS", "CAS" };
 	static const char *const generation[] = { "off", "light", "full" };
 	static const char *const filtering[] = { "the game's", "nearest", "linear" };
+	static const char *const textures[] = { "off", "edge-keeping", "Real-ESRGAN" };
 	auto onOff = [](bool on) { return on ? "on" : "off"; };
 	const int lines = config::RenderResolution;
 	ps5::diag::mark("settings: %s renderer%s, %d lines (x%.2f), texture filtering %s, anisotropic %dx, accurate mipmaps %s, "
@@ -159,10 +167,11 @@ void BaseVulkanRenderer::saySettings()
 			lines / 480.f, filtering[std::clamp((int)config::TextureFiltering, 0, 2)], (int)config::AnisotropicFiltering,
 			onOff(config::AccurateMipmaps), onOff(config::Widescreen));
 	ps5::diag::mark("settings: 16-bit colour %s, flicker filter %s, framebuffer emulation %s, upscaling %s, frame generation %s, "
-			"vsync %s, threaded %s, duplicate frames %s, sync to display %s", onOff(config::Original16Bit),
+			"vsync %s, threaded %s, duplicate frames %s, sync to display %s, texture upscaling %s", onOff(config::Original16Bit),
 			onOff(config::FlickerFilter), onOff(config::EmulateFramebuffer),
 			upscaling[std::clamp((int)ps5::Upscaling, 0, 8)], generation[std::clamp((int)ps5::FrameGeneration, 0, 2)],
-			onOff(config::VSync), onOff(config::ThreadedRendering), onOff(config::DupeFrames), onOff(ps5::SyncToDisplay));
+			onOff(config::VSync), onOff(config::ThreadedRendering), onOff(config::DupeFrames), onOff(ps5::SyncToDisplay),
+			textures[std::clamp((int)config::TextureUpscaleGpu, 0, 2)]);
 }
 
 /*
@@ -309,6 +318,9 @@ BaseTextureCacheData *BaseVulkanRenderer::GetTexture(TSP tsp, TCW tcw, int area)
 	}
 	tf->SetCommandBuffer(nullptr, nullptr);
 	textureCache.SetInFlight(tf);
+#ifdef USE_RTE
+	textureEnhancer.used(tf, tsp);
+#endif
 
 	return tf;
 }
@@ -325,6 +337,14 @@ void BaseVulkanRenderer::Process(TA_context* ctx)
 		textureCache.Clear();
 		resetTextureCache = false;
 	}
+#ifdef USE_RTE
+	if (textureEnhancer.settingChanged())
+	{
+		GetContext()->WaitIdle();
+		textureCache.Clear();
+		textureEnhancer.update(&texCommandPool);
+	}
+#endif
 
 	// Let the driver reuse pool allocations for texture uploads on subsequent frames.
 	texCommandPool.BeginFrame({});
@@ -344,6 +364,10 @@ void BaseVulkanRenderer::Process(TA_context* ctx)
 	// TODO can't update fog or palette twice in multi render
 	CheckFogTexture();
 	CheckPaletteTexture();
+#ifdef USE_RTE
+	if (!ctx->rend.isRTT)
+		textureEnhancer.record(texCommandBuffer, textureCache, ctx->rend);
+#endif
 	texCommandBuffer.end();
 }
 
@@ -526,7 +550,7 @@ public:
 				BaseInit(screenDrawer.GetRenderPass());
 				emulateFramebuffer = config::EmulateFramebuffer;
 			}
-			else if (ctx->rend.isRTT || resetTextureCache) {
+			else if (ctx->rend.isRTT || texturesReset()) {
 				screenDrawer.EndRenderPass();
 			}
 			BaseVulkanRenderer::Process(ctx);

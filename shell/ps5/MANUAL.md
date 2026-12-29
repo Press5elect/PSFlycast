@@ -947,10 +947,23 @@ the new defaults for what it still had at the old ones.)
   frame once from then on.
 - **Anisotropic filtering** at 16x keeps floors and walls sharp into the
   distance.
-- **Texture upscaling** redraws the game's small textures 2 to 6 times
-  larger. It suits flat, drawn art more than photographs. **Upscale textures
-  up to** chooses how large a texture may be and still be upscaled; larger
-  sizes use much more memory and can make a game hitch when it loads them.
+- **Texture upscaling** (Off, Edge-keeping, Real-ESRGAN; off by default)
+  redraws the game's textures four times larger on the GPU (twice, above 512
+  texels), once a texture has kept the same picture for a quarter of a second.
+  **Edge-keeping** makes edges smooth and clean and costs little.
+  **Real-ESRGAN** is a trained network that also redraws the detail: the
+  sharpest, but it guesses, so small lettering or faces can come out a little
+  different. It works through the textures over the frames that follow, in the
+  time the GPU has left; until then a texture is shown with Edge-keeping.
+  Backgrounds put together from small tiles stay with Edge-keeping, as the
+  tiles would no longer match. Textures that change all the time, texture
+  packs and rendered pictures are left as they are. It uses up to 2 GB of
+  memory.
+- **Pixel art upscaling** redraws textures 2 to 6 times larger with xBRZ, on
+  the CPU. It suits flat, drawn 2D art, not photographs or 3D. **Upscale pixel
+  art up to** chooses how large a texture may be and still be upscaled; larger
+  sizes use much more memory and can make a game hitch when it loads them. It
+  has no effect while Texture upscaling is on.
 - **Custom textures.** If you have a texture pack for a game, put it in
   `data/textures/<the game's ID>/` and turn this on. Game details shows the
   ID. No packs come with PSFlyCast.
@@ -1077,8 +1090,8 @@ Italian) if you had not changed it. Settings > System > Language changes it.
 
 **More ways to upscale and to tune the picture.** Besides FSR 1, **Upscaling**
 offers **CAS** (AMD Contrast Adaptive Sharpening), **NIS** (NVIDIA Image Scaling)
-and **Sharp bilinear** (square, clean pixels for 2D games at Native or 2x; from half the
-screen's lines up it looks like Off). **Sharpening** (Soft,
+and **Sharp bilinear** (square, clean pixels for 2D games at Native or 2x; above half the
+screen's lines it looks like Off). **Sharpening** (Soft,
 Normal, Sharp) sets how much NIS sharpens. Off is the closest to the game, a little soft;
 CAS and FSR 1 (soft) are crisper; FSR 1 (sharp) and NIS sharpen most, and add grain that
 is not in the game. None of them is used once the picture is as large as the
