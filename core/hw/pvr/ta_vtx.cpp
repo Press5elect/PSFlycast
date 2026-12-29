@@ -1208,6 +1208,10 @@ static void collectTextureTiles(const std::vector<PolyParam>& polys, int first, 
 		if (!pp.pcw.Texture || pp.texture == nullptr || pp.count != 4 || pp.isNaomi2())
 			continue;
 		const Vertex *v = &ctx.verts[pp.first];
+		// (Most polygons are not upright on the screen, and are done with here.)
+		if (std::abs(v[0].x - v[1].x) >= 0.1f && std::abs(v[0].y - v[1].y) >= 0.1f && std::abs(v[0].x - v[2].x) >= 0.1f
+				&& std::abs(v[0].y - v[2].y) >= 0.1f)
+			continue;
 		const float width = pp.texture->width, height = pp.texture->height;
 		const auto [left, right] = std::minmax({ v[0].u, v[1].u, v[2].u, v[3].u });
 		const auto [top, bottom] = std::minmax({ v[0].v, v[1].v, v[2].v, v[3].v });

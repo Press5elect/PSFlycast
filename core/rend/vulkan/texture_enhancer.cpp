@@ -18,6 +18,7 @@
 
 #include "rte/classifier.h"
 #include "rte/identity.h"
+#include "rte/reference.h"
 #include "rte/scheduler.h"
 #include "rte/vk.h"
 
@@ -120,7 +121,8 @@ struct TextureEnhancer::Impl
 	std::unique_ptr<rte::TextureScheduler> scheduler;
 	std::vector<Texture *> textures;	// by RTE's object
 	std::vector<Picture> pictures;	// too
-	std::unordered_map<u32, Tiles> tiles;	// too
+	std::vector<u32> drawn;			// the pictures of this frame
+	std::unordered_map<u32, Tiles> tiles;	// by RTE's object
 	std::vector<u32> freeIds;
 	TextureCache *textureCache = nullptr;
 
@@ -202,8 +204,13 @@ struct TextureEnhancer::Impl
 			const u32 id = texture == nullptr ? None : static_cast<const Texture *>(texture)->enhancerId;
 			if (id == None)
 				return;
-			pictures[id].drawn = true;
-			pictures[id].alpha = pictures[id].alpha || usesAlpha(list, tsp);
+			Picture& picture = pictures[id];
+			if (!picture.drawn)
+			{
+				picture.drawn = true;
+				drawn.push_back(id);
+			}
+			picture.alpha = picture.alpha || usesAlpha(list, tsp);
 		};
 		const std::pair<int, const std::vector<PolyParam>&> lists[] {
 			{ ListType_Opaque, context.global_param_op },
@@ -222,11 +229,9 @@ struct TextureEnhancer::Impl
 				if (list == ListType_Translucent && (poly.tsp.SrcInstr >= 6 || poly.tsp.DstInstr >= 6))
 					pictureAlpha = true;
 			}
-		for (u32 id = 0; id < pictures.size(); id++)
+		for (u32 id : drawn)
 		{
 			Picture& picture = pictures[id];
-			if (textures[id] == nullptr || !picture.drawn)
-				continue;
 			picture.drawn = false;
 			const bool opaque = !picture.alpha && !pictureAlpha;
 			if (opaque != picture.opaque)
@@ -235,6 +240,7 @@ struct TextureEnhancer::Impl
 				scheduler->defined(id, keyOf(picture), picture.desc);
 			}
 		}
+		drawn.clear();
 	}
 
 	static bool near(float a, float b) { return std::abs(a - b) < 1.f; }
@@ -460,6 +466,7 @@ void TextureEnhancer::update(FlightManager *flightManager)
 	host.physicalDevice = context->GetPhysicalDevice();
 	host.device = context->GetDevice();
 	host.queueFamily = context->GetGraphicsQueueFamilyIndex();
+	host.pipelineCache = context->GetPipelineCache();
 	host.retire = Impl::retire;
 	host.log = [](void *, const char *line) { say("%s", line); };
 	host.user = impl.get();
@@ -482,6 +489,8 @@ void TextureEnhancer::update(FlightManager *flightManager)
 		impl->failed = true;
 		return;
 	}
+	if (config.spread)
+		rte::esr_words();	// the network's weights, unpacked now: 20 ms and more that a picture would wait for
 	impl->flightManager = flightManager;
 	impl->backend->logCaps();
 	impl->scheduler = std::make_unique<rte::TextureScheduler>(config, Objects);
