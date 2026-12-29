@@ -517,7 +517,7 @@ public:
 			if (softwareProcess(ctx))
 				return;
 #endif
-			if (emulateFramebuffer != config::EmulateFramebuffer)
+			if (emulateFramebuffer != config::EmulateFramebuffer || screenDrawer.samplesChanged())
 			{
 				screenDrawer.EndRenderPass();
 				VulkanContext::Instance()->WaitIdle();

@@ -96,12 +96,22 @@ layout (set = 0, binding = 2) uniform sampler2D fog_table;
 layout (set = 0, binding = 3) uniform sampler2D palette;
 #endif
 #if SECACCUM == 1
+#if MULTISAMPLED == 1
+layout (input_attachment_index = 1, set = 0, binding = 4) uniform subpassInputMS secAccum;
+#else
 layout (input_attachment_index = 1, set = 0, binding = 4) uniform subpassInput secAccum;
+#endif
 #endif
 
 // Vertex input
-layout (location = 0) INTERPOLATION in highp vec4 vtx_base;
-layout (location = 1) INTERPOLATION in highp vec4 vtx_offs;
+// Multisampled: read inside the triangle even where it does not cover the middle of the pixel.
+#if MULTISAMPLED == 1
+#define CENTROID centroid
+#else
+#define CENTROID
+#endif
+layout (location = 0) CENTROID INTERPOLATION in highp vec4 vtx_base;
+layout (location = 1) CENTROID INTERPOLATION in highp vec4 vtx_offs;
 layout (location = 2) in highp vec3 vtx_uv;
 )";
 
@@ -280,7 +290,11 @@ void main()
 	//color.rgb = vec3(gl_FragCoord.w * uniformBuffer.sp_FOG_DENSITY / 128.0);
 #else
 	// SECACCUM == 1
+#if MULTISAMPLED == 1
+	highp vec4 color = subpassLoad(secAccum, gl_SampleID);
+#else
 	highp vec4 color = subpassLoad(secAccum);
+#endif
 #endif
 
 	highp float w = 100000.0 * depth;
@@ -809,6 +823,7 @@ vk::UniqueShaderModule ShaderManager::compileShader(const FragmentShaderParams& 
 		.addConstant("SCALE_POS", (int)params.scalePos)
 		.addConstant("DITHERING", (int)params.dithering)
 		.addConstant("SECACCUM", (int)params.secAccum)
+		.addConstant("MULTISAMPLED", (int)params.multisampled)
 		.addSource(GouraudSource)
 		.addSource(FragmentShaderTop)
 		.addSource(FragmentShaderCommon)

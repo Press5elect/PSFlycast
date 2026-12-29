@@ -285,6 +285,7 @@ void PipelineManager::CreateModVolPipeline(ModVolMode mode, int cullMode, bool n
 	  1.0f                                          // lineWidth
 	);
 	vk::PipelineMultisampleStateCreateInfo pipelineMultisampleStateCreateInfo;
+	pipelineMultisampleStateCreateInfo.rasterizationSamples = samples;
 
 	// Depth and stencil
 	vk::StencilOpState stencilOpState;
@@ -445,6 +446,7 @@ void PipelineManager::CreateDepthPassPipeline(int cullMode, bool naomi2)
 	}
 
 	vk::PipelineMultisampleStateCreateInfo pipelineMultisampleStateCreateInfo;
+	pipelineMultisampleStateCreateInfo.rasterizationSamples = samples;
 
 	// Depth and stencil
 	vk::StencilOpState stencilOpState;
@@ -589,6 +591,7 @@ void PipelineManager::CreatePipeline(u32 listType, bool sortTriangles, const Pol
 	}
 
 	vk::PipelineMultisampleStateCreateInfo pipelineMultisampleStateCreateInfo;
+	pipelineMultisampleStateCreateInfo.rasterizationSamples = samples;
 
 	// Depth and stencil
 	vk::CompareOp depthOp;
@@ -696,6 +699,7 @@ void PipelineManager::CreatePipeline(u32 listType, bool sortTriangles, const Pol
 	params.scalePos = scalePos;
 	params.dithering = dithering;
 	params.secAccum = pp.tsp.SrcSelect == 1 && dynamicLocalReadSupported;
+	params.multisampled = samples != vk::SampleCountFlagBits::e1;
 	vk::ShaderModule fragment_module = shaderManager->GetFragmentShader(params);
 
 	std::array<vk::PipelineShaderStageCreateInfo, 2> stages = {

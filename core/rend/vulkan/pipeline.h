@@ -136,6 +136,16 @@ public:
 		}
 	}
 
+	// The samples per pixel of what the pipelines draw into. The device must be idle.
+	void setSamples(vk::SampleCountFlagBits samples)
+	{
+		if (this->samples != samples) {
+			this->samples = samples;
+			depthPassPipelines.clear();
+			Reset();
+		}
+	}
+
 	void setRenderPass(vk::RenderPass renderPass)
 	{
 		if (this->renderPass != renderPass) {
@@ -316,6 +326,7 @@ protected:
 	VulkanContext *GetContext() const { return VulkanContext::Instance(); }
 
 	vk::RenderPass renderPass;
+	vk::SampleCountFlagBits samples = vk::SampleCountFlagBits::e1;
 	ShaderManager *shaderManager = nullptr;
 #ifdef USE_PS5
 	pipelinewarm::Kind warmKind = pipelinewarm::Main;

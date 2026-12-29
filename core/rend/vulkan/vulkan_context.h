@@ -186,6 +186,8 @@ public:
 	const VMAllocator& GetAllocator() const { return allocator; }
 	vk::DeviceSize GetMaxMemoryAllocationSize() const { return maxMemoryAllocationSize; }
 	u32 GetMaxStorageBufferRange() const { return maxStorageBufferRange; }
+	// The samples per pixel to draw with: the wanted number, or the most below it the device can.
+	vk::SampleCountFlagBits GetSampleCount(int wanted) const;
 	u32 GetVendorID() const { return vendorID; }
 	vk::CommandBuffer PrepareOverlay(bool vmu, bool crosshair);
 	void DrawOverlay(float scaling, bool vmu, bool crosshair);
@@ -262,6 +264,7 @@ private:
 	vk::DeviceSize storageBufferAlignment = 0;
 	vk::DeviceSize maxMemoryAllocationSize = 0xFFFFFFFFu;
 	u32 maxStorageBufferRange = 0xFFFFFFFFu;
+	vk::SampleCountFlags sampleCounts = vk::SampleCountFlagBits::e1;
 	bool optimalTilingSupported565 = false;
 	bool optimalTilingSupported1555 = false;
 	bool optimalTilingSupported4444 = false;

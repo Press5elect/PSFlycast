@@ -553,6 +553,8 @@ bool VulkanContext::InitInstance(const char** extensions, uint32_t extensions_co
 		storageBufferAlignment = properties.limits.minStorageBufferOffsetAlignment;
 		maxStorageBufferRange = properties.limits.maxStorageBufferRange;
 		maxSamplerAnisotropy =  properties.limits.maxSamplerAnisotropy;
+		sampleCounts = properties.limits.framebufferColorSampleCounts & properties.limits.framebufferDepthSampleCounts
+				& properties.limits.framebufferStencilSampleCounts & properties.limits.sampledImageColorSampleCounts;
 		vendorID = properties.vendorID;
 		NOTICE_LOG(RENDERER, "Vulkan API %s. Device %s", vulkan11 ? "1.1" : "1.0", properties.deviceName.data());
 
@@ -595,6 +597,14 @@ bool VulkanContext::InitInstance(const char** extensions, uint32_t extensions_co
 		ERROR_LOG(RENDERER, "Unknown error");
 	}
 	return false;
+}
+
+vk::SampleCountFlagBits VulkanContext::GetSampleCount(int wanted) const
+{
+	for (int n : { 8, 4, 2 })
+		if (n <= wanted && (sampleCounts & (vk::SampleCountFlagBits)n))
+			return (vk::SampleCountFlagBits)n;
+	return vk::SampleCountFlagBits::e1;
 }
 
 void VulkanContext::InitImgui()
@@ -827,6 +837,9 @@ bool VulkanContext::InitDevice()
 		}
 
 		samplerAnisotropy = features.samplerAnisotropy;
+		// Drawing with several samples reads the secondary accumulation buffer per sample, in a dynamic rendering pass.
+		if (!features.sampleRateShading || !dynamicLocalReadSupported)
+			sampleCounts = vk::SampleCountFlagBits::e1;
 		fragmentStoresAndAtomics = features.fragmentStoresAndAtomics;
 		if (!fragmentStoresAndAtomics)
 			NOTICE_LOG(RENDERER, "Fragment stores & atomic not supported: no per-pixel sorting");

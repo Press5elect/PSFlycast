@@ -52,6 +52,7 @@ struct FragmentShaderParams
 	bool scalePos;
 	bool dithering;
 	bool secAccum;
+	bool multisampled;
 
 	u32 hash()
 	{
@@ -60,7 +61,7 @@ struct FragmentShaderParams
 			| ((u32)offset << 7) | ((u32)fog << 8) | ((u32)gouraud << 10)
 			| ((u32)bumpmap << 11) | ((u32)clamping << 12) | ((u32)trilinear << 13)
 			| ((u32)palette << 14) | ((u32)scalePos << 16) | ((u32)dithering << 17)
-			| ((u32)secAccum << 18);
+			| ((u32)secAccum << 18) | ((u32)multisampled << 19);
 	}
 };
 

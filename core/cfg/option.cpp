@@ -120,6 +120,7 @@ Option<int> TextureFiltering("rend.TextureFiltering", 0); // Default
 // Picture accuracy: the defaults are how the Dreamcast draws; off gives the older, smoother picture.
 Option<bool> AccurateMipmaps("rend.AccurateMipmaps", false);
 Option<bool> Original16Bit("rend.Original16BitColour", false);
+Option<int> MultiSampling("rend.MultiSampling", 1);
 Option<bool> FlickerFilter("rend.FlickerFilter", false);
 Option<bool> ThreadedRendering("rend.ThreadedRendering", true);
 Option<bool> VblankPacing("");

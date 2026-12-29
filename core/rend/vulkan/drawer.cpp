@@ -203,6 +203,7 @@ void Drawer::Init(SamplerManager *samplerManager, ShaderManager *shaderManager)
 	if (!pipelineManager)
 		pipelineManager = std::make_unique<PipelineManager>();
 	pipelineManager->Init(shaderManager);
+	pipelineManager->setSamples(samples);
 
 	descriptorSets.init(samplerManager, pipelineManager->GetPipelineLayout(), pipelineManager->GetPerFrameDSLayout(), pipelineManager->GetPerPolyDSLayout());
 	renderDelegate->init(this);
@@ -702,11 +703,26 @@ void ScreenDrawer::Init(SamplerManager *samplerManager, ShaderManager *shaderMan
 			commandPool->addToFlight(new Deleter(std::move(colorAttachments)));
 		if (depthAttachment)
 			commandPool->addToFlight(new Deleter(depthAttachment.release()));
+		if (!multisampled.empty())
+			commandPool->addToFlight(new Deleter(std::move(multisampled)));
 	}
 	this->viewport = viewport;
 	frameRendered = false;
 
+	// Only after Term, when no attachment or pipeline is left.
+	if (colorAttachments.empty() && !depthAttachment)
+	{
+		samples = wantedSamples();
+		if (samples != vk::SampleCountFlagBits::e1)
+			NOTICE_LOG(RENDERER, "MSAA %dx", (int)samples);
+	}
 	Drawer::Init(samplerManager, shaderManager);
+}
+
+vk::SampleCountFlagBits ScreenDrawer::wantedSamples()
+{
+	// Framebuffer emulation is about the console's own pixels.
+	return config::EmulateFramebuffer ? vk::SampleCountFlagBits::e1 : VulkanContext::Instance()->GetSampleCount(config::MultiSampling);
 }
 
 void ScreenDrawer::createAttachments(vk::CommandBuffer cmdBuffer)
@@ -717,10 +733,21 @@ void ScreenDrawer::createAttachments(vk::CommandBuffer cmdBuffer)
 				GetContext()->GetPhysicalDevice(), GetContext()->GetDevice());
 		depthAttachment->Init(viewport.width, viewport.height, GetContext()->GetDepthFormat(),
 				vk::ImageUsageFlagBits::eDepthStencilAttachment | vk::ImageUsageFlagBits::eTransientAttachment,
-				"DEPTH ATTACHMENT");
+				"DEPTH ATTACHMENT", samples);
 		setImageLayout(cmdBuffer, depthAttachment->GetImage(), GetContext()->GetDepthFormat(),
 				1, vk::ImageLayout::eUndefined, vk::ImageLayout::eDepthStencilAttachmentOptimal);
 	}
+
+	while (samples != vk::SampleCountFlagBits::e1 && multisampled.size() < GetSwapChainSize())
+	{
+		multisampled.push_back(std::make_unique<FramebufferAttachment>(
+				GetContext()->GetPhysicalDevice(), GetContext()->GetDevice()));
+		multisampled.back()->Init(viewport.width, viewport.height, vk::Format::eR8G8B8A8Unorm,
+				vk::ImageUsageFlagBits::eColorAttachment, "MSAA ATTACHMENT", samples);
+		setImageLayout(cmdBuffer, multisampled.back()->GetImage(), vk::Format::eR8G8B8A8Unorm,
+				1, vk::ImageLayout::eUndefined, vk::ImageLayout::eColorAttachmentOptimal);
+	}
+	multisampledView = multisampled.empty() ? vk::ImageView() : multisampled[GetCurrentImage()]->GetImageView();
 
 	while (colorAttachments.size() < GetSwapChainSize())
 	{
@@ -981,7 +1008,8 @@ void DynamicRender::createAttachments(int index, vk::ImageView imageView, vk::Im
 void DynamicRender::beginRender(vk::CommandBuffer cmdBuffer, int index)
 {
 	if (secAccum && (drawer->viewport.width > secAccum->getExtent().width
-			|| drawer->viewport.height > secAccum->getExtent().height)) {
+			|| drawer->viewport.height > secAccum->getExtent().height
+			|| drawer->samples != secAccumSamples)) {
 		drawer->commandPool->addToFlight(new Deleter(secAccum.release()));
 	}
 	if (!secAccum)
@@ -991,7 +1019,8 @@ void DynamicRender::beginRender(vk::CommandBuffer cmdBuffer, int index)
 		secAccum->Init(drawer->viewport.width, drawer->viewport.height, vk::Format::eR8G8B8A8Unorm,
 				vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eTransientAttachment
 					| vk::ImageUsageFlagBits::eInputAttachment,
-				"2ND ACCUM");
+				"2ND ACCUM", drawer->samples);
+		secAccumSamples = drawer->samples;
 		drawer->secAccumView = secAccum->GetImageView();
 		setImageLayout(cmdBuffer, secAccum->GetImage(), vk::Format::eR8G8B8A8Unorm,
 				1, vk::ImageLayout::eUndefined, vk::ImageLayout::eRenderingLocalReadKHR);
@@ -1007,6 +1036,19 @@ void DynamicRender::beginRender(vk::CommandBuffer cmdBuffer, int index)
 		colorAttachments[0].loadOp = vk::AttachmentLoadOp::eLoad;
 	}
 	colorAttachments[0].storeOp = vk::AttachmentStoreOp::eStore;
+	if (drawer->samples != vk::SampleCountFlagBits::e1)
+	{
+		// The picture before last, drawn over, was written by a pass of its own.
+		const vk::MemoryBarrier memBarrier { vk::AccessFlagBits::eColorAttachmentWrite,
+			vk::AccessFlagBits::eColorAttachmentRead | vk::AccessFlagBits::eColorAttachmentWrite };
+		vkcount::barrier();
+		cmdBuffer.pipelineBarrier(vk::PipelineStageFlagBits::eColorAttachmentOutput,
+				vk::PipelineStageFlagBits::eColorAttachmentOutput, {}, memBarrier, nullptr, nullptr);
+		colorAttachments[0].imageView = drawer->multisampledView;
+		colorAttachments[0].resolveMode = vk::ResolveModeFlagBits::eAverage;
+		colorAttachments[0].resolveImageView = renderTarget;
+		colorAttachments[0].resolveImageLayout = vk::ImageLayout::eColorAttachmentOptimal;
+	}
 
 	colorAttachments[1].imageView = this->secAccum->GetImageView();
 	colorAttachments[1].imageLayout = vk::ImageLayout::eRenderingLocalReadKHR;

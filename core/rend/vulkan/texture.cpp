@@ -712,7 +712,8 @@ void Texture::deferDeleteResource(FlightManager *manager)
 	manager->addToFlight(new ResourceDeleter(this));
 }
 
-void FramebufferAttachment::Init(u32 width, u32 height, vk::Format format, const vk::ImageUsageFlags& usage, const std::string& name)
+void FramebufferAttachment::Init(u32 width, u32 height, vk::Format format, const vk::ImageUsageFlags& usage, const std::string& name,
+		vk::SampleCountFlagBits samples)
 {
 	this->format = format;
 	this->extent = vk::Extent2D { width, height };
@@ -724,7 +725,7 @@ void FramebufferAttachment::Init(u32 width, u32 height, vk::Format format, const
 				vk::BufferUsageFlagBits::eTransferSrc | vk::BufferUsageFlagBits::eTransferDst,
 				vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCached | vk::MemoryPropertyFlagBits::eHostCoherent);
 	}
-	vk::ImageCreateInfo imageCreateInfo(vk::ImageCreateFlags(), vk::ImageType::e2D, format, vk::Extent3D(extent, 1), 1, 1, vk::SampleCountFlagBits::e1,
+	vk::ImageCreateInfo imageCreateInfo(vk::ImageCreateFlags(), vk::ImageType::e2D, format, vk::Extent3D(extent, 1), 1, 1, samples,
 			vk::ImageTiling::eOptimal, usage,
 			vk::SharingMode::eExclusive, nullptr, vk::ImageLayout::eUndefined);
 	image = device.createImageUnique(imageCreateInfo);

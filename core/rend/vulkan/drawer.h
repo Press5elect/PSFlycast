@@ -282,6 +282,9 @@ protected:
 	std::unique_ptr<FramebufferAttachment> depthAttachment;
 	vk::Extent2D viewport;
 	vk::ImageView secAccumView {};
+	// MSAA: what is drawn into (samples per pixel; 1: the colour attachment itself), resolved into the colour attachment.
+	vk::SampleCountFlagBits samples = vk::SampleCountFlagBits::e1;
+	vk::ImageView multisampledView {};
 
 #ifdef USE_PS5
 	// Which recorded pipelines this drawer's manager builds ahead (pipeline_warm.h).
@@ -331,10 +334,17 @@ public:
 
 	void EndRenderPass() override;
 	bool PresentFrame();
+	void Term() {
+		multisampled.clear();
+		Drawer::Term();
+	}
+	// The MSAA setting is no longer what this was made with: Term and Init are due.
+	bool samplesChanged() const { return samples != wantedSamples(); }
 
 protected:
 	vk::CommandBuffer BeginRenderPass() override;
 	u32 GetSwapChainSize() override { return 2; }
+	static vk::SampleCountFlagBits wantedSamples();
 
 private:
 	void createAttachments(vk::CommandBuffer cmdBuffer);
@@ -342,6 +352,8 @@ private:
 	bool frameRendered = false;
 	float aspectRatio = 0.f;
 	bool emulateFramebuffer = false;
+	// One for each colour attachment: a game that does not clear draws over its picture before last.
+	std::vector<std::unique_ptr<FramebufferAttachment>> multisampled;
 };
 
 class TextureDrawer : public Drawer
@@ -429,6 +441,7 @@ private:
 	bool writingSecAccum = false;
 	bool lastDstSelect = false;
 	std::unique_ptr<FramebufferAttachment> secAccum;
+	vk::SampleCountFlagBits secAccumSamples = vk::SampleCountFlagBits::e1;
 	vk::ImageView renderTarget;
 };
 
