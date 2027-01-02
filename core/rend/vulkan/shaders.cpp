@@ -297,7 +297,7 @@ void main()
 #endif
 #endif
 
-	highp float w = 100000.0 * depth;
+	precise highp float w = 100000.0 * depth;	// precise: the same depth in every shader
 	gl_FragDepth = log2(1.0 + max(w, -0.999999)) / 34.0;
 
 #if DITHERING == 1
@@ -352,9 +352,9 @@ layout (push_constant) uniform pushBlock
 void main()
 {
 #if SCALE_POS == 1
-	highp float w = 100000.0 * depth * gl_FragCoord.w;
+	precise highp float w = 100000.0 * (depth * gl_FragCoord.w);
 #else
-	highp float w = 100000.0 * depth;
+	precise highp float w = 100000.0 * depth;
 #endif
 	gl_FragDepth = log2(1.0 + max(w, -0.999999)) / 34.0;
 	FragColor = vec4(0.0, 0.0, 0.0, pushConstants.sp_ShaderColor);

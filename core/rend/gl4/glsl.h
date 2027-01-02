@@ -40,7 +40,8 @@ struct Pixel { \n\
  \n\
 void setFragDepth(float z) \n\
 { \n\
-	float w = 100000.0 * z; \n\
+	/* precise: the compiler may not round it differently in two shaders, or layers at one depth show through each other */ \n\
+	precise float w = 100000.0 * z; \n\
 	gl_FragDepth = log2(1.0 + max(w, -0.999999)) / 34.0; \n\
 } \n\
 \n\
