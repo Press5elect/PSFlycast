@@ -13,6 +13,7 @@ Builds 94 to 101 (v1.3.5 to v1.3.9) have not been run on a console. What each ne
 | 95, v1.3.6 | the elevation helper's counted root references (protocol 2); the boot log ring; finding servers |
 | 96, v1.3.7 | 4 MiB network buffers (a share's speed); driver patches 0003 and 0004; payload SDK `e105cf6` |
 | 97, v1.3.8 | the log settings; fewer writes (library file, pipeline cache, states, configs) |
+| 149, v1.4.9 test build | no white dots on walls and ceilings in games with light maps (Windows CE ones above all), Per-pixel and Per-triangle; shadows and the other games as before |
 | 147, v1.4.8 (reported working as a whole) | in detail: the Library's Grid scrolled from end to end with every cover there: no stutter, none missing for long, and again while covers download; Game options from a game's page: a change is there when the game starts, and in the quick menu's Game options; settings pinned before build 146 |
 | 146, v1.4.8 test build | Anti-aliasing: MSAA 2x (the log says `MSAA 2x`; no PC driver here has it), choosing MSAA with Per-pixel sorting switches to Per-triangle and back, each SSAA choice, a game's own; what each costs the GPU |
 | 145 to 148, v1.4.8 | Texture upscaling, Edge-keeping and Real-ESRGAN: the log's `textures:` lines (how many upscaled and redrawn, none failed, the memory, the GPU time a frame; `ready in`: 0.2 s on a PC, from the second start on less with the pipeline cache), the speed and the GPU figure beside Off, no hitch when a level loads, switching it in a game; at 4K with SSAA too |

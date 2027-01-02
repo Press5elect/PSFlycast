@@ -3,6 +3,14 @@
 The console test record of every version, as the README's Status had it up to v1.3.8, newest
 first. Each later version adds its own paragraph at the top. Say plainly what was not run.
 
+## v1.4.9
+
+Test build 149 has not run on a console yet. The white dots were reported from a console (v1.4.4 to v1.4.8;
+v1.4.3 has none). The game's own shaders, compiled by the title's driver source for a PC card of the
+console's generation, compute the depth in one way in v1.4.3, in two in v1.4.8 (with Scale Vertex Position on
+or off) and in one again in build 149. Those two ways put by hand into a PC build draw the same dots. On the PC's
+software renderer, which never had them, the pictures of four games are unchanged.
+
 ## v1.4.8
 
 Build 148, the release, is test build 147 with its version number and documents changed.

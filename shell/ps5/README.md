@@ -95,6 +95,14 @@ What was run on a console, version by version, and what was not, is in
 If something fails, `flycast-boot.log` says where. Its first lines name the
 build, as does Settings > About.
 
+## New in v1.4.9
+
+Fixed:
+
+- **White dots on walls and ceilings** in games that draw their light as a second layer on top of them,
+  since v1.4.4. The console's graphics driver rounded the depth of the two layers differently, so
+  single pixels of the light were left out.
+
 ## New in v1.4.8
 
 Added:

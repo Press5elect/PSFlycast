@@ -5,7 +5,7 @@ which a release's source notice points to; this page is what a developer needs b
 
 ## The pins
 
-| Part | Where | Revision (build 148) | Moved by |
+| Part | Where | Revision (build 149) | Moved by |
 | --- | --- | --- | --- |
 | Flycast | `upstream` = github.com/flyinghead/flycast, branch `dev` | `fca27f0ac` | a merge commit (`Merge Flycast dev <rev> (<date>)`) |
 | PS5_Vulkan | `../PS5_Vulkan`, unmodified | `7f492b4` | README's checkout line |
@@ -70,6 +70,8 @@ driver build), `meson` and `mako` from pip, and the title's submodules (`git sub
 stops at its own sample's link; the host tool and `libc.prx` are made before that.
 
 ## What each version was built with
+
+v1.4.9 (test build 149) has the parts of v1.4.8. Flycast's `dev` is at `68f21fbe2` on 2 January (sound chip, ARM7 and GD-ROM accuracy, Vulkan texture uploads): not taken, so that the test build differs by its one fix.
 
 v1.4.8 (build 148; test builds 141 to 147) has the parts of v1.4.7, RTE, and libsmb2 `0c773fc` (29 December): nothing newer on 29 December in Flycast's `dev` or the driver.
 
