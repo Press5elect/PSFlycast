@@ -7,8 +7,10 @@ first. Each later version adds its own paragraph at the top. Say plainly what wa
 
 Build 148, the release, is test build 147 with its version number and documents changed.
 
-Test build 147 was tested on a console by Press5elect (29 December) and reported working as a whole, without
-figures; what was tried was not reported one by one. In a scroll through 240 covers on a PC, the longest the
+Test build 147 was tested on a console by Press5elect (29 December) and reported working as a whole. Its
+log: a game at 99% of full speed with SSAA Ultra (6400x4800) and Edge-keeping, the GPU at 70%, Edge-keeping 0.1
+to 0.8 ms a frame, and Game options set on a game's page in use when it started. Real-ESRGAN was tried too,
+without figures. In a scroll through 240 covers on a PC, the longest the
 drawing thread waited for them went from about 100 ms to 3 ms.
 
 Test build 146 was run on a console by Press5elect, who reported on its settings and a slow Grid; no

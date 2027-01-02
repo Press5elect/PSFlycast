@@ -46,10 +46,12 @@ Latest release: **v1.4.8** (build 148). It is built
 on Flycast's `dev` branch, the one Flycast's nightly builds are made from.
 
 v1.4.8's code was tested on a console as its test build 147, and works; the release differs from it in
-its version number and documents only. Nothing was measured, and what was tried was not reported one by
-one. So these are not confirmed on a console by themselves: each choice of Anti-aliasing (MSAA 2x has not been
-seen drawn on a PC either), what they and Texture Upscaling cost the GPU, Output Resolution at 1440p and
-1080p, and how much less of the processor Windows CE games need.
+its version number and documents only. Measured with it: a game at 99% of full speed with SSAA Ultra
+(drawn at 6400x4800) and Edge-keeping texture upscaling, the GPU at 70%, the upscaling itself 0.1 to
+0.8 ms of it. Real-ESRGAN was tried too, without figures. These are not confirmed on a console by
+themselves: the other choices of Anti-aliasing (MSAA 2x has not been seen drawn on a PC either) and what
+they cost the GPU, Output Resolution at 1440p and 1080p, and how much less of the processor Windows CE
+games need.
 
 v1.4.7 was tested on a console before it was published, and works. Measured with its test build 138: a game at 100% of full speed over ten minutes of play with
 the graphics driver's new waiting and its new thread, and a Windows CE game at 100% over 45 seconds,

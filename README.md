@@ -82,7 +82,7 @@ Some additional Flycast features, including online services, netplay and RetroAc
 
 ## Latest release
 
-The latest release is **[v1.4.8](https://github.com/Press5elect/PSFlycast/releases/tag/v1.4.8)** (build 148). Its code was tested on a PS5 as test build 147 before it was published, and works; nothing was measured. **Not** confirmed one by one on a console: each Anti-Aliasing choice (MSAA 2x above all), what they and Texture Upscaling cost the GPU, Output Resolution at 1440p and 1080p, and how much less of the processor Windows CE games need.
+The latest release is **[v1.4.8](https://github.com/Press5elect/PSFlycast/releases/tag/v1.4.8)** (build 148). Its code was tested on a PS5 as test build 147 before it was published, and works. Measured with it: a game at 99% of full speed with SSAA Ultra (drawn at 6400x4800) and Edge-keeping texture upscaling, the GPU at 70%; Real-ESRGAN was tried too, without figures. **Not** confirmed one by one on a console: the other Anti-Aliasing choices (MSAA 2x above all) and what they cost the GPU, Output Resolution at 1440p and 1080p, and how much less of the processor Windows CE games need.
 
 v1.4.7 (build 140) was tested on a PS5 before it was published, and works. Measured with its test build 138: a game at 100% of full speed over ten minutes with the graphics driver's fixes, and a Windows CE game at 100% over 45 seconds. That game then lost its level while playing, which is corrected in the release. **Not** confirmed on a console: USB drives and trophy notifications on firmware 14.20 to 14.42.
 
